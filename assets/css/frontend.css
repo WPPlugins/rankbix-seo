@@ -1,0 +1,41 @@
+/* RankBix SEO - Frontend Breadcrumbs */
+.rankbix-seo-breadcrumbs{display:block;font-size:14px;color:#666;margin:8px 0}
+.rankbix-seo-breadcrumbs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rankbix-seo-breadcrumbs li{font-size:0;display:inline-flex;align-items:center}
+.rankbix-seo-breadcrumbs a,.rankbix-seo-breadcrumbs .current{font-size:14px;line-height:1;display:inline-block}
+.rankbix-seo-breadcrumbs a{color:#1e73be;text-decoration:none}
+.rankbix-seo-breadcrumbs ol li a {font-size: 16px;}
+.rankbix-seo-breadcrumbs a:hover{text-decoration:underline}
+.rankbix-seo-breadcrumbs .current{color:#333;font-weight:700}
+.rankbix-seo-breadcrumbs li+li::before{padding-right: 8px;content:attr(data-sep);color:#bdbdbd;margin:0 8px;font-size:14px}
+@media(max-width:600px){.rankbix-seo-breadcrumbs{font-size:13px}.rankbix-seo-breadcrumbs a,.rankbix-seo-breadcrumbs .current{font-size:13px}.rankbix-seo-breadcrumbs li+li::before{font-size:13px}}
+/* HTML sitemap styling (moved from inline styles in the sitemap class) */
+.rankbix-seo-html-sitemap { max-width:100%; font-family: inherit; }
+.rankbix-seo-html-sitemap .rankbix-seo-sm-section { margin-bottom:32px; }
+.rankbix-seo-html-sitemap .rankbix-seo-sm-section h3 {
+	font-size:16px; font-weight:700; margin:0 0 12px;
+	padding-bottom:8px; border-bottom:2px solid var(--wp-rankbix-seo-color); color:var(--wp-rankbix-seo-color);
+}
+.rankbix-seo-html-sitemap .rankbix-seo-sm-grid {
+	display:grid;
+	gap:6px 24px;
+}
+.rankbix-seo-html-sitemap .rankbix-seo-sm-grid a {
+	display:block; font-size:14px; color:#333; text-decoration:none;
+	padding:4px 0; border-bottom:1px solid #f0f0f0;
+	white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.rankbix-seo-html-sitemap .rankbix-seo-sm-grid a:hover { color:var(--wp-rankbix-seo-color); text-decoration:underline; }
+.rankbix-seo-html-sitemap .rankbix-seo-sm-grid .rankbix-seo-sm-date {
+	display:block; font-size:11px; color:#999; margin-top:1px;
+}
+.rankbix-seo-html-sitemap .rankbix-seo-sm-cat-list { list-style:none; margin:0; padding:0; }
+.rankbix-seo-html-sitemap .rankbix-seo-sm-cat-list li { margin-bottom:6px; }
+.rankbix-seo-html-sitemap .rankbix-seo-sm-cat-list a { color:#333; font-size:14px; text-decoration:none; }
+.rankbix-seo-html-sitemap .rankbix-seo-sm-cat-list a:hover { color:var(--wp-rankbix-seo-color); }
+.rankbix-seo-html-sitemap .rankbix-seo-sm-cat-list .count {
+	font-size:11px; color:#999; margin-left:4px;
+}
+@media(max-width:600px) {
+	.rankbix-seo-html-sitemap .rankbix-seo-sm-grid { grid-template-columns:1fr; }
+}

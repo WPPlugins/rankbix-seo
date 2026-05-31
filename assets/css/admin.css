@@ -1,0 +1,429 @@
+/* RankBix SEO - Admin Pages */
+
+:root {
+    --wp-rankbix-seo-color: #016AEA;
+}
+
+.rankbix-seo-wrap { max-width: 1200px; padding-bottom: 80px; }
+
+.rankbix-seo-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 0 12px;
+    border-bottom: 1px solid #e0e0e0;
+    margin-bottom: 20px;
+}
+
+.rankbix-seo-header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+.rankbix-seo-badge { background: var(--wp-rankbix-seo-color); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+
+.rankbix-seo-nav {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #c3c4c7;
+    flex-wrap: wrap;
+}
+
+.rankbix-seo-nav a {
+    display: inline-block;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #50575e;
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 3px 3px 0 0;
+    position: relative;
+    bottom: -1px;
+}
+
+.rankbix-seo-nav a:hover { color: var(--wp-rankbix-seo-color); }
+.rankbix-seo-nav a.active { background: #fff; border-color: #c3c4c7; color: var(--wp-rankbix-seo-color); border-bottom-color: #fff; }
+
+/* Cards */
+.rankbix-seo-card {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+}
+
+.rankbix-seo-card h3 { margin: 0 0 14px; font-size: 14px; font-weight: 700; }
+.rankbix-seo-card h3 small { font-size: 11px; margin-left: 4px; }
+
+/* Dashboard grid */
+.rankbix-seo-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.rankbix-seo-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 782px) {
+     .rankbix-seo-grid-4 { grid-template-columns: 1fr !important; }
+    .rankbix-seo-row2, .rankbix-seo-row3 { grid-template-columns: 1fr; }
+    .rankbix-seo-wrap { padding-bottom: 120px; }
+}
+.rankbix-seo-tip--notice { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:10px 14px; color:#166534; margin-top:10px; }
+.rankbix-seo-card--muted { background:#f8fafc; margin-top:16px; }
+.rankbix-seo-nowrap { white-space:nowrap; }
+.rankbix-seo-toggle-muted { background:#f5f5f5; color:#333; }
+.rankbix-seo-hit-count { text-align:center; font-weight:700; color:var(--wp-rankbix-seo-color); }
+.rankbix-seo-mono { font-family:monospace; }
+.rankbix-seo-list-compact { font-size:13px; line-height:2.2; }
+.rankbix-seo-active-badge { font-size:11px; font-weight:400; opacity:.8; margin-left:auto; }
+.rankbix-seo-mb-14 { margin-bottom:14px; }
+.rankbix-seo-link-strong { font-weight:700; }
+.rankbix-seo-col-flex { flex:1; min-width:180px; }
+
+/* Stat boxes */
+.rankbix-seo-stat {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 18px 16px;
+    text-align: center;
+}
+.rankbix-seo-stat .num { font-size: 28px; font-weight: 700; color: var(--wp-rankbix-seo-color); }
+.rankbix-seo-stat .lbl { font-size: 12px; color: #666; margin-top: 4px; }
+
+/* Status indicators */
+.rankbix-seo-on  { display:inline-flex;align-items:center;gap:3px;color: #2e7d32; font-weight: 600; }
+.rankbix-seo-off { display:inline-flex;align-items:center;gap:3px;color: #c62828; font-weight: 600; }
+
+/* Settings tabs */
+.rankbix-seo-tabs { display: flex; gap: 2px; border-bottom: 1px solid #c3c4c7; margin-bottom: 0; }
+.rankbix-seo-tab {
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #50575e;
+    background: #f6f7f7;
+    border: 1px solid #c3c4c7;
+    border-bottom: none;
+    border-radius: 3px 3px 0 0;
+    cursor: pointer;
+    position: relative;
+    bottom: -1px;
+}
+.rankbix-seo-tab:hover { color: var(--wp-rankbix-seo-color); }
+.rankbix-seo-tab.active { background: #fff; color: var(--wp-rankbix-seo-color); border-bottom-color: #fff; }
+.rankbix-seo-panel { display: none; }
+.rankbix-seo-panel.active { display: block; }
+
+/* Settings form fields */
+.rankbix-seo-field { margin-bottom: 14px; }
+.rankbix-seo-field:last-child { margin-bottom: 0; }
+.rankbix-seo-field label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 5px; }
+.rankbix-seo-field input[type="text"],
+.rankbix-seo-field input[type="password"],
+.rankbix-seo-field input[type="url"],
+.rankbix-seo-field input[type="number"],
+.rankbix-seo-field textarea,
+.rankbix-seo-field select {
+    font-size: 13px;
+    padding: 7px 10px;
+    border: 1px solid #c3c4c7;
+    border-radius: 3px;
+    width: 100%;
+    max-width: 500px;
+    box-sizing: border-box;
+    font-family: inherit;
+    line-height: normal;
+}
+.rankbix-seo-field textarea { min-height: 80px; resize: vertical; }
+.desc { font-size: 12px; color: #666; margin-top: 4px; }
+.rankbix-seo-tip { font-size: 12px; color: #50575e; background: #f0f6fb; border-left: 3px solid var(--wp-rankbix-seo-color); padding: 8px 12px; border-radius: 0 3px 3px 0; margin-top: 12px; }
+
+/* Buttons */
+.rankbix-seo-btn {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 3px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid #c3c4c7;
+    background: #f6f7f7;
+    color: #2c3338;
+    text-decoration: none;
+    line-height: 1.5;
+}
+.rankbix-seo-btn:hover { background: #ebebeb; color: #2c3338; }
+.rankbix-seo-primary   { background: var(--wp-rankbix-seo-color); color: #fff; border-color: #006799; }
+.rankbix-seo-primary:hover { background: #005d8c; color: #fff; }
+
+/* Redirections table */
+.rankbix-seo-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rankbix-seo-table th { text-align: left; padding: 9px 10px; font-size: 12px; font-weight: 700; color: #50575e; border-bottom: 1px solid #e0e0e0; background: #f8f9fa; }
+.rankbix-seo-table td { padding: 10px; border-bottom: 1px solid #f5f5f5; vertical-align: top; }
+.rankbix-seo-table tr:hover td { background: #fafafa; }
+.rankbix-seo-table tr:last-child td { border-bottom: none; }
+.rankbix-seo-table .from { font-weight: 600; color: #c62828; font-family: monospace; font-size: 12px; }
+.rankbix-seo-table .to   { color: #2e7d32; font-family: monospace; font-size: 12px; }
+.rankbix-seo-badge-301 { background: #e3f2fd; color: #0d47a1; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; }
+.rankbix-seo-badge-302 { background: #fff8e1; color: #e65100; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; }
+.rankbix-seo-badge-307 { background: #fce4ec; color: #880e4f; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; }
+.rankbix-seo-btn.rankbix-seo-sm { font-size: 11px; padding: 3px 8px; }
+.rankbix-seo-btn.rankbix-seo-edit { background: #e3f2fd; color: #0d47a1; border-color: #90caf9; }
+.rankbix-seo-btn.rankbix-seo-danger { background: #fce4ec; color: #c62828; border-color: #ef9a9a; }
+.rankbix-seo-empty { padding: 30px; text-align: center; color: #999; font-size: 13px; }
+
+/* Import zone */
+.rankbix-seo-import-zone {
+    border: 2px dashed #c3c4c7;
+    border-radius: 4px;
+    padding: 18px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    position: relative;
+}
+.rankbix-seo-import-zone:hover { border-color: var(--wp-rankbix-seo-color); }
+.rankbix-seo-import-zone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+}
+
+/* SVG icon tabs and nav */
+.rankbix-seo-tab,
+.rankbix-seo-nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rankbix-seo-tab-icon,
+.rankbix-seo-nav-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    opacity: 0.55;
+    transition: opacity 0.15s;
+}
+
+.rankbix-seo-tab:hover .rankbix-seo-tab-icon,
+.rankbix-seo-tab.active .rankbix-seo-tab-icon,
+.rankbix-seo-nav a:hover .rankbix-seo-nav-icon,
+.rankbix-seo-nav a.active .rankbix-seo-nav-icon {
+    opacity: 1;
+}
+
+/* Plugin header branding bar */
+.rankbix-seo-header-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.rankbix-seo-header-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.rankbix-seo-header-logo svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* Dashboard feature cards with icons */
+.rankbix-seo-module-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 0;
+    border-bottom: 1px solid #f5f5f5;
+    font-size: 13px;
+}
+.rankbix-seo-module-row:last-child { border-bottom: none; }
+
+.rankbix-seo-module-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.rankbix-seo-module-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--wp-rankbix-seo-color);
+    flex-shrink: 0;
+}
+
+/* Quick action buttons with icons */
+.rankbix-seo-action-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid #c3c4c7;
+    background: #f6f7f7;
+    color: #2c3338;
+    transition: background 0.1s;
+}
+.rankbix-seo-action-btn:hover { background: #ebebeb; color: #2c3338; }
+.rankbix-seo-action-btn.primary { background: var(--wp-rankbix-seo-color); color: #fff; border-color: #006799; }
+.rankbix-seo-action-btn.primary:hover { background: #005d8c; color: #fff; }
+.rankbix-seo-action-btn.success { background: #e8f5e9; color: #2e7d32; border-color: #a5d6a7; }
+.rankbix-seo-action-btn.success:hover { background: #d4edda; color: #2e7d32; }
+.rankbix-seo-action-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+/* Breadcrumbs (admin) */
+.rankbix-seo-breadcrumbs{display:block;font-size:14px;color:#666;margin:6px 0}
+.rankbix-seo-breadcrumbs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rankbix-seo-breadcrumbs li{font-size:0;display:inline-flex;align-items:center}
+.rankbix-seo-breadcrumbs a,.rankbix-seo-breadcrumbs .current{font-size:14px;line-height:1;display:inline-block}
+.rankbix-seo-breadcrumbs a{color:#1e73be;text-decoration:none}
+.rankbix-seo-breadcrumbs a:hover{text-decoration:underline}
+.rankbix-seo-breadcrumbs .current{color:#333;font-weight:700}
+.rankbix-seo-breadcrumbs li+li::before{content:attr(data-sep);color:#bdbdbd;margin:0 8px;font-size:14px}
+@media(max-width:600px){.rankbix-seo-breadcrumbs{font-size:13px}.rankbix-seo-breadcrumbs a,.rankbix-seo-breadcrumbs .current{font-size:13px}.rankbix-seo-breadcrumbs li+li::before{font-size:13px}}
+
+/* Utility & helper classes (used by PHP templates to avoid inline styles) */
+.rankbix-seo-header-note { margin-left: auto; color: #aaa; font-size: 12px; }
+.rankbix-seo-row3--mb { margin-bottom: 22px; }
+.rankbix-seo-colstack { display: flex; flex-direction: column; gap: 8px; }
+.rankbix-seo-site-info-table { font-size: 13px; width: 100%; border-collapse: collapse; }
+.rankbix-seo-site-info-key { color: #777; padding: 6px 0; width: 40%; }
+.rankbix-seo-input-small { max-width: 80px; display: inline-block; box-sizing: border-box; }
+.rankbix-seo-note { font-size: 12px; color: #777; margin-top: 0; }
+.rankbix-seo-codevar { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; }
+.rankbix-seo-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rankbix-seo-field-label-strong { font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; }
+
+/* Importer layout */
+.rankbix-seo-import-note { color:#666; font-size:13px; }
+.rankbix-seo-import-empty { background:#fff; border:1px solid #e0e0e0; border-radius:8px; padding:40px; text-align:center; color:#999; }
+.rankbix-seo-import-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:20px; margin-top:20px; }
+.rankbix-seo-import-card { background:#fff; border:1px solid #e0e0e0; border-radius:10px; padding:22px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+.rankbix-seo-mb-sm { margin-bottom:14px; }
+.rankbix-seo-import-title { font-size:16px; font-weight:700; margin-bottom:8px; }
+.rankbix-seo-import-count { font-size:12px; color:#666; }
+.rankbix-seo-import-note--muted { font-size:12px; color:#555; margin-bottom:14px; }
+.rankbix-seo-import-label { display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:14px; cursor:pointer; }
+.rankbix-seo-flex { display:flex; gap:8px; align-items:center; }
+.rankbix-seo-img-preview { max-width:160px; height:auto; border-radius:4px; border:1px solid #ddd; }
+.rankbix-seo-img-preview-sm { max-width:120px; height:auto; border-radius:4px; border:1px solid #ddd; }
+.rankbix-seo-img-preview-lg { max-width:200px; height:auto; border-radius:4px; border:1px solid #ddd; }
+
+/* table header width helpers */
+.rankbix-seo-w-4 { width:4%; }
+.rankbix-seo-w-6 { width:6%; }
+.rankbix-seo-w-14 { width:14%; }
+.rankbix-seo-w-20 { width:20%; }
+.rankbix-seo-w-24 { width:24%; }
+.rankbix-seo-w-30 { width:30%; }
+
+.rankbix-seo-flex-wrap { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.rankbix-seo-mt-10 { margin-top:10px; }
+.rankbix-seo-text-center { text-align: center; }
+.rankbix-seo-score-wrap { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.rankbix-seo-score-large {
+    width:40px;
+    height:40px;
+    border-radius:50%;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    font-size:16px;
+    font-weight:700;
+    color:#fff;
+    background:#bdc3c7;
+}
+.rankbix-seo-score-small { font-size:11px; color:#666; }
+.rankbix-seo-score-large.good { background:#27ae60; }
+.rankbix-seo-score-large.warn { background:#e67e22; }
+.rankbix-seo-score-large.poor { background:#c0392b; }
+.rankbix-seo-score-large.neutral { background:#6b7280; }
+
+/* Ensure score badge looks good in compact table cells */
+.rankbix-seo-bulk-table td .rankbix-seo-score-wrap { justify-content:center; }
+.rankbix-seo-bulk-table td .rankbix-seo-score-small { margin-top:2px; }
+.rankbix-seo-pager { margin-top:16px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.rankbix-seo-page-link { padding:5px 10px; border:1px solid #ddd; border-radius:3px; background:#fff; color:#333; text-decoration:none; font-size:13px; }
+.rankbix-seo-page-link.active { border-color: var(--wp-rankbix-seo-color); background: var(--wp-rankbix-seo-color); color:#fff; }
+.rankbix-seo-ml-6 { margin-left:6px; }
+.rankbix-seo-mt-8 { margin-top:8px; }
+.rankbix-seo-small-note { font-weight:400; color:#999; }
+.rankbix-seo-flex-1 { flex:1; }
+.rankbix-seo-mt-6 { margin-top:6px; }
+.rankbix-seo-muted { color:#aaa; font-size:12px; padding:10px 0; }
+.rankbix-seo-badge-sm { font-size:10px; color:#fff; padding:1px 7px; border-radius:10px; }
+.rankbix-seo-tag-muted { font-size:10px; color:#999; }
+.rankbix-seo-tag-free { font-size:10px; color:#16a34a; font-weight:700; }
+.rankbix-seo-badge-anthropic { background:#7c3aed; }
+.rankbix-seo-badge-openai { background:#16a34a; }
+.rankbix-seo-badge-google { background:#1a73e8; }
+.rankbix-seo-badge-groq { background:#f59e0b; }
+.rankbix-seo-badge-cohere { background:#ea580c; }
+.rankbix-seo-select { width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; background:#fff; }
+.rankbix-seo-grid-gap-6 { display:grid; gap:6px; margin-top:6px; }
+.rankbix-seo-mb-8 { margin-bottom:8px; }
+.rankbix-seo-mb-16 { margin-bottom:16px; }
+.rankbix-seo-hidden { display:none; }
+.rankbix-seo-align-end { align-items:flex-end; }
+.rankbix-seo-flex-grow { flex:1; min-width:240px; }
+.rankbix-seo-grid-4 { display:grid; grid-template-columns: 1fr 1fr 140px 140px; gap:14px; align-items:baseline; }
+.rankbix-seo-mb-12 { margin-bottom:12px; }
+.rankbix-seo-mt-16 { margin-top:16px; }
+.rankbix-seo-error { color:#c0392b; font-size:12px; padding:8px; background:#fce4ec; border-radius:3px; margin-top:8px; }
+.rankbix-seo-avatar-badge { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:50%; color:#fff; font-size:16px; font-weight:700; line-height:1; text-align:center; }
+.rankbix-seo-badge-label { font-size:12px; font-weight:600; margin-left:8px; color:inherit; }
+.rankbix-seo-cornerstone-badge { font-size:11px; font-weight:700; color:#e67e22; margin-left:6px; }
+.rankbix-seo-mt-4 { margin-top:4px; }
+.rankbix-seo-mb-20 { margin-bottom:20px; }
+.rankbix-seo-flex-gap-12 { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+.rankbix-seo-muted-13 { font-size:13px; color:#666; pointer-events:none; }
+.rankbix-seo-search-input { width:100%; max-width:340px; padding:8px 12px; border:1px solid #ddd; border-radius:5px; font-size:13px; margin-bottom:14px; }
+.rankbix-seo-label-block { display:block; margin-bottom:6px; }
+.rankbix-seo-inline-label { display:flex; align-items:center; gap:6px; margin-bottom:5px; }
+.rankbix-seo-mono-input { font-family:monospace; font-size:12px; padding:7px 10px; border:1px solid #ddd; border-radius:4px; box-sizing:border-box; width:100%; }
+.rankbix-seo-import-preview { display:none; margin-top:14px; background:#f8f9fa; border:1px solid #e0e0e0; border-radius:6px; padding:10px; font-size:11px; max-height:180px; overflow-y:auto; }
+.rankbix-seo-import-result { display:none; margin-top:10px; font-size:13px; font-weight:600; }
+
+/* Bulk editor helpers */
+.rankbix-seo-tight-desc { margin-top:-4px; margin-bottom:14px; }
+.rankbix-seo-filters-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+.rankbix-seo-input-medium { min-width:240px; }
+.rankbix-seo-small-muted { font-size:12px; color:#666; }
+.rankbix-seo-bulk-status { font-size:13px; font-weight:400; color:#666; margin-left:auto; }
+
+/* Mobile: stack table rows into labeled cards for redirections list */
+@media (max-width:780px) {
+    .rankbix-seo-table thead { display: none; }
+    .rankbix-seo-table { border: 0; }
+    .rankbix-seo-table tbody tr { display: block; margin-bottom: 12px; border: 1px solid #eee; padding: 10px; border-radius: 6px; background: #fff; }
+    .rankbix-seo-table tbody td { display: flex; justify-content: space-between; padding: 6px 0; border: 0; }
+    .rankbix-seo-table tbody td::before { content: attr(data-label); font-weight:600; color:#666; margin-right:8px; flex-shrink:0; }
+    .rankbix-seo-table tbody td[data-label="Actions"] { display: block; }
+    .rankbix-seo-table tbody td[data-label="Actions"] .rankbix-seo-btn { display:block; width:100%; margin:6px 0; }
+    .rankbix-seo-table tbody td .from, .rankbix-seo-table tbody td .to { word-break:break-all; max-width:66%; }
+}
+
+/* Bulk editor responsive stacking */
+@media (max-width:900px) {
+    .rankbix-seo-table-wrapper { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+    .rankbix-seo-bulk-table thead { display:none; }
+    .rankbix-seo-bulk-table tbody tr { display:block; margin-bottom:14px; border:1px solid #eee; padding:12px; border-radius:6px; background:#fff; }
+    .rankbix-seo-bulk-table tbody td { display:flex; justify-content:space-between; padding:6px 0; border:0; }
+    .rankbix-seo-bulk-table tbody td::before { content: attr(data-label); font-weight:600; color:#666; margin-right:8px; flex-shrink:0; }
+    .rankbix-seo-bulk-table tbody td input[type="text"],
+    .rankbix-seo-bulk-table tbody td textarea { width:100%; max-width:100%; box-sizing:border-box; }
+    .rankbix-seo-bulk-table tbody td textarea { min-height:64px; }
+    .rankbix-seo-bulk-table tbody td .rankbix-seo-char-count { display:block; margin-top:6px; }
+    .rankbix-seo-bulk-table tbody td[data-label="Select"] { display:block; }
+    .rankbix-seo-bulk-table tbody td[data-label="Score"],
+    .rankbix-seo-bulk-table tbody td[data-label="Noindex"] { justify-content:flex-end; }
+}

@@ -1,0 +1,1608 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
+class RankBixSEO_Meta {
+
+    public function __construct() {
+        add_theme_support( 'title-tag' );
+        add_filter( 'pre_get_document_title', [ $this, 'get_title' ], 99 );
+        add_action( 'wp_head',               [ $this, 'output_meta_tags' ], 1 );
+        add_action( 'add_meta_boxes',        [ $this, 'register_meta_box' ] );
+        add_action( 'save_post',             [ $this, 'save_meta_box' ] );
+        add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
+        add_action( 'wp_ajax_rankbix_seo_analyze_keyword',    [ $this, 'ajax_analyze_keyword' ] );
+        add_action( 'wp_ajax_rankbix_seo_ai_meta',            [ $this, 'ajax_ai_meta' ] );
+        add_action( 'wp_ajax_rankbix_seo_link_suggest',       [ $this, 'ajax_link_suggest' ] );
+        add_action( 'wp_ajax_rankbix_seo_get_provider_models', [ $this, 'ajax_get_provider_models' ] );
+        add_filter( 'manage_posts_columns',        [ $this, 'add_score_column' ] );
+        add_filter( 'manage_pages_columns',        [ $this, 'add_score_column' ] );
+        add_action( 'manage_posts_custom_column',  [ $this, 'render_score_column' ], 10, 2 );
+        add_action( 'manage_pages_custom_column',  [ $this, 'render_score_column' ], 10, 2 );
+        add_action( 'restrict_manage_posts',       [ $this, 'cornerstone_filter_dropdown' ] );
+        add_filter( 'parse_query',                 [ $this, 'cornerstone_filter_query' ] );
+    }
+
+    public function enqueue_assets( string $hook ): void {
+        if ( ! in_array( $hook, [ 'post.php', 'post-new.php' ], true ) ) return;
+
+        wp_enqueue_style( 'rankbix-seo-meta-box', RANKBIX_SEO_URL . 'assets/css/meta-box.css', [], RANKBIX_SEO_VERSION );
+        wp_enqueue_media();
+
+        global $post;
+        if ( ! $post ) return;
+
+        $faq_items   = get_post_meta( $post->ID, '_rankbix_seo_faq', true );
+        $howto_steps = get_post_meta( $post->ID, '_rankbix_seo_howto_steps', true );
+        if ( ! is_array( $faq_items ) )   $faq_items   = [];
+        if ( ! is_array( $howto_steps ) ) $howto_steps = [];
+
+        // Define rmsMbTab early — inline onclick handlers on tab buttons fire before
+        // the footer JS loads, so we need the function available immediately.
+        wp_add_inline_script( 'jquery', 'window.rmsMbTab=function(id,btn){'
+            . 'document.querySelectorAll(".rankbix-seo-mb-panel").forEach(function(p){p.classList.remove("active");});'
+            . 'document.querySelectorAll(".rankbix-seo-mb-tab").forEach(function(b){b.classList.remove("active");});'
+            . 'var p=document.getElementById("rankbix-seopanel-"+id);if(p)p.classList.add("active");'
+            . 'if(btn)btn.classList.add("active");};'
+        );
+
+        wp_enqueue_script( 'rankbix-seo-meta-box', RANKBIX_SEO_URL . 'assets/js/meta-box.js', [ 'jquery' ], RANKBIX_SEO_VERSION, true );
+        wp_localize_script( 'rankbix-seo-meta-box', 'rankbixSeoMeta', [
+            'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+            'nonceKw'      => wp_create_nonce( 'rankbix_seo_analyze_keyword' ),
+            'nonceAi'      => wp_create_nonce( 'rankbix_seo_ai_meta' ),
+            'nonceSuggest' => wp_create_nonce( 'rankbix_seo_link_suggest' ),
+            'postId'       => $post->ID,
+            'postTitle'    => get_the_title( $post ),
+            'postContent'  => wp_trim_words( wp_strip_all_tags( $post->post_content ), 80, '' ),
+            'siteName'     => get_bloginfo( 'name' ),
+            'hasFocus'     => (bool) get_post_meta( $post->ID, '_rankbix_seo_focus_keyword', true ),
+            'faqCount'     => count( $faq_items ),
+            'howtoCount'   => count( $howto_steps ),
+            'defaultOg'    => (string) ( wp_get_attachment_image_url( get_option( 'rankbix_seo_og_default_image' ), 'large' ) ?: '' ),
+            'nonceModels'     => wp_create_nonce( 'rankbix_seo_get_provider_models' ),
+            'availableModels' => [],
+            'preferredModels' => [
+                'openai' => (string) get_option( 'rankbix_seo_ai_model_openai', '' ),
+                'claude' => (string) get_option( 'rankbix_seo_ai_model_claude', '' ),
+                'gemini' => (string) get_option( 'rankbix_seo_ai_model_gemini', '' ),
+                'groq'   => (string) get_option( 'rankbix_seo_ai_model_groq', '' ),
+                'cohere' => (string) get_option( 'rankbix_seo_ai_model_cohere', '' ),
+            ],
+        ] );
+    }
+
+    /**
+     * Discover available models for configured AI providers using saved API keys.
+     * Returns an associative array: [ 'openai' => [ 'gpt-4o', ... ], 'gemini' => [...], 'claude' => [...], 'cohere' => [...] ]
+     * This is a best-effort call and will not throw on failure.
+     *
+     * @return array
+     */
+    private function get_provider_models(): array {
+        $models = [];
+
+        // OpenAI
+        $openai_key = trim( get_option( 'rankbix_seo_openai_key', '' ) );
+        if ( $openai_key ) {
+            $resp = wp_remote_get( 'https://api.openai.com/v1/models', [ 'headers' => [ 'Authorization' => 'Bearer ' . $openai_key ], 'timeout' => 10 ] );
+            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
+                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
+                if ( isset( $body['data'] ) && is_array( $body['data'] ) ) {
+                    $models['openai'] = array_map( function( $m ) { return isset( $m['id'] ) ? $m['id'] : $m; }, $body['data'] );
+                }
+            }
+        }
+
+        // Anthropic (Claude)
+        $anthropic = trim( get_option( 'rankbix_seo_anthropic_key', '' ) );
+        if ( $anthropic ) {
+            $resp = wp_remote_get( 'https://api.anthropic.com/v1/models', [ 'headers' => [ 'x-api-key' => $anthropic ], 'timeout' => 10 ] );
+            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
+                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
+                if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
+                    $models['claude'] = array_map( function( $m ) { return isset( $m['id'] ) ? $m['id'] : ( isset( $m['name'] ) ? $m['name'] : $m ); }, $body['models'] );
+                }
+            }
+        }
+
+        // Google Gemini (Generative Language API)
+        $gemini_key = trim( get_option( 'rankbix_seo_gemini_key', '' ) );
+        if ( $gemini_key ) {
+            $resp = wp_remote_get( 'https://generativelanguage.googleapis.com/v1/models', [
+                'timeout' => 10,
+                'headers' => [ 'X-Goog-Api-Key' => $gemini_key ],
+            ] );
+            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
+                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
+                if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
+                    $models['gemini'] = array_map( function( $m ) { return isset( $m['name'] ) ? $m['name'] : $m; }, $body['models'] );
+                }
+            }
+        }
+
+        // Cohere
+        $cohere = trim( get_option( 'rankbix_seo_cohere_key', '' ) );
+        if ( $cohere ) {
+            $resp = wp_remote_get( 'https://api.cohere.com/v1/models', [ 'headers' => [ 'Authorization' => 'Bearer ' . $cohere ], 'timeout' => 10 ] );
+            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
+                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
+                if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
+                    $models['cohere'] = array_map( function( $m ) { return isset( $m['id'] ) ? $m['id'] : ( isset( $m['name'] ) ? $m['name'] : $m ); }, $body['models'] );
+                }
+            }
+        }
+
+        return $models;
+    }
+
+    public function register_meta_box(): void {
+        $cpts = get_post_types( [ 'public' => true ], 'names' );
+        unset( $cpts['attachment'] );
+        foreach ( $cpts as $cpt ) {
+            add_meta_box( 'rankbix_seo_meta_box', __( 'RankBix SEO', 'rankbix-seo' ), [ $this, 'render_meta_box' ], $cpt, 'normal', 'high' );
+        }
+    }
+
+    public function render_meta_box( WP_Post $post ): void {
+        wp_nonce_field( 'rankbix_seo_save_meta', 'rankbix_seo_nonce' );
+
+        $title       = get_post_meta( $post->ID, '_rankbix_seo_title', true );
+        $desc        = get_post_meta( $post->ID, '_rankbix_seo_description', true );
+        $noindex     = get_post_meta( $post->ID, '_rankbix_seo_noindex', true );
+        $focus       = get_post_meta( $post->ID, '_rankbix_seo_focus_keyword', true );
+        $canonical   = get_post_meta( $post->ID, '_rankbix_seo_canonical', true );
+        $focus_multi = get_post_meta( $post->ID, '_rankbix_seo_focus_keywords_extra', true ) ?: '';
+        $cornerstone = get_post_meta( $post->ID, '_rankbix_seo_cornerstone', true );
+        $post_url    = get_permalink( $post );
+        $post_title  = get_the_title( $post );
+
+        $is_wc_product = ( $post->post_type === 'product' ) && function_exists( 'wc_get_product' );
+
+        $faq_items = get_post_meta( $post->ID, '_rankbix_seo_faq', true );
+        if ( ! is_array( $faq_items ) ) $faq_items = [];
+
+        $og_image_id  = get_post_meta( $post->ID, '_rankbix_seo_og_image_id', true );
+        $og_image_url = $this->get_social_preview_image( $post->ID );
+
+        $robots_noindex   = get_post_meta( $post->ID, '_rankbix_seo_noindex',   true );
+        $robots_nofollow  = get_post_meta( $post->ID, '_rankbix_seo_nofollow',  true );
+        $robots_noarchive = get_post_meta( $post->ID, '_rankbix_seo_noarchive', true );
+        $robots_nosnippet = get_post_meta( $post->ID, '_rankbix_seo_nosnippet', true );
+        $robots_maxsnip   = get_post_meta( $post->ID, '_rankbix_seo_maxsnippet', true );
+
+        $schema_type      = get_post_meta( $post->ID, '_rankbix_seo_schema_type', true ) ?: 'auto';
+        $review_rating    = get_post_meta( $post->ID, '_rankbix_seo_review_rating', true );
+        $review_author    = get_post_meta( $post->ID, '_rankbix_seo_review_author', true );
+        $review_item      = get_post_meta( $post->ID, '_rankbix_seo_review_item', true );
+        $product_price    = get_post_meta( $post->ID, '_rankbix_seo_product_price', true );
+        $product_currency = get_post_meta( $post->ID, '_rankbix_seo_product_currency', true ) ?: 'USD';
+        $product_avail    = get_post_meta( $post->ID, '_rankbix_seo_product_avail', true ) ?: 'InStock'; // schema value, not translated
+        $product_brand    = get_post_meta( $post->ID, '_rankbix_seo_product_brand', true );
+
+        $howto_steps = get_post_meta( $post->ID, '_rankbix_seo_howto_steps', true );
+        if ( ! is_array( $howto_steps ) ) $howto_steps = [];
+        $howto_totaltime = get_post_meta( $post->ID, '_rankbix_seo_howto_totaltime', true );
+
+        $toc_enabled = get_post_meta( $post->ID, '_rankbix_seo_toc_enabled', true );
+        $toc_title   = get_post_meta( $post->ID, '_rankbix_seo_toc_title', true ) ?: __( 'Table of Contents', 'rankbix-seo' );
+
+        $home_url = home_url();
+        $internal_count = $external_count = $nofollow_count = 0;
+        if ( $post->post_content ) {
+            preg_match_all( '#href=["\']([^"\']+)["\']#i', $post->post_content, $href_m );
+            foreach ( $href_m[1] ?? [] as $href ) {
+                if ( strpos( $href, $home_url ) === 0 || ( isset( $href[0] ) && $href[0] === '/' ) ) {
+                    $internal_count++;
+                } elseif ( preg_match( '#^https?://#i', $href ) ) {
+                    $external_count++;
+                }
+            }
+            preg_match_all( '#rel=["\'][^"\']*nofollow#i', $post->post_content, $nf_m );
+            $nofollow_count = count( $nf_m[0] );
+        }
+
+        $site_host = wp_parse_url( home_url(), PHP_URL_HOST );
+        ?>
+        <div class="rankbix-seo-mb">
+            <?php if ( $cornerstone ): ?>
+            <div class="rankbix-seo-cornerstone-notice">Cornerstone Content &mdash; This is your most comprehensive resource on its topic.</div>
+            <?php endif; ?>
+
+            <div class="rankbix-seo-mb-tabs">
+                <button class="rankbix-seo-mb-tab active" onclick="rmsMbTab('seo',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'seo', 'SEO' ) ); ?></button>
+                <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('keywords',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'keywords', 'Keywords' ) ); ?></button>
+                <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('ai',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'ai', 'AI Meta' ) ); ?></button>
+                <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('faq',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'faq', 'FAQ Schema' ) ); ?></button>
+                <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('social',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'social', 'Social Preview' ) ); ?></button>
+                <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('schema',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'schema', 'Schema' ) ); ?></button>
+                <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('advanced',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'advanced', 'Advanced' ) ); ?></button>
+                <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('readability',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'readability', 'Readability' ) ); ?></button>
+            </div>
+
+            <!-- SEO tab -->
+            <div id="rankbix-seopanel-seo" class="rankbix-seo-mb-panel active">
+                <div class="rankbix-seo-serp">
+                    <div class="rankbix-seo-serp-site"><?php echo esc_html( get_bloginfo( 'name' ) ); ?> &rsaquo; <?php echo esc_html( $post_title ); ?></div>
+                    <span class="rankbix-seo-serp-title" id="rankbix_seo_prev_title"><?php echo esc_html( $title ?: $post_title ); ?></span>
+                    <div class="rankbix-seo-serp-desc" id="rankbix_seo_prev_desc"><?php echo esc_html( $desc ); ?></div>
+                    <?php if ( $og_image_url ): ?>
+                        <div class="rankbix-seo-mt-8">
+                            <img id="rankbix_seo_prev_img" src="<?php echo esc_url( $og_image_url ); ?>" class="rankbix-seo-img-preview-sm">
+                        </div>
+                    <?php else: ?>
+                        <div class="rankbix-seo-mt-8">
+                            <img id="rankbix_seo_prev_img" src="" class="rankbix-seo-img-preview-sm rankbix-seo-hidden">
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <div class="rankbix-seo-mb-row">
+                    <div>
+                        <label for="rankbix_seo_title">SEO Title <small class="rankbix-seo-small-note">(60-70 chars)</small></label>
+                        <input type="text" id="rankbix_seo_title" name="rankbix_seo_title"
+                               value="<?php echo esc_attr( $title ); ?>"
+                               placeholder="<?php echo esc_attr( $post_title ); ?>"
+                               maxlength="70"
+                               oninput="rmsCount(this,'rankbix_seo_tc',60,70);document.getElementById('rankbix_seo_prev_title').textContent=this.value||'<?php echo esc_js( $post_title ); ?>'">
+								<?php
+								$length = strlen( $title );
+								$class  = $length > 70 ? 'bad' : ( $length >= 60 ? 'good' : 'warn' );
+								?>
+
+								<div class="rankbix-seo-counter <?php echo esc_attr( $class ); ?>" id="rankbix_seo_tc">
+									<?php echo esc_html( $length ); ?>/70
+								</div>
+                    </div>
+                    <div>
+                        <label for="rankbix_seo_focus">Focus Keyword</label>
+                        <input type="text" id="rankbix_seo_focus" name="rankbix_seo_focus_keyword"
+                               value="<?php echo esc_attr( $focus ); ?>"
+                               placeholder="e.g. wordpress seo plugin"
+                               oninput="rmsLiveAnalyze()">
+                    </div>
+                </div>
+                <div class="rankbix-seo-mb-sm">
+                    <label for="rankbix_seo_desc">Meta Description <small class="rankbix-seo-small-note">(120-160 chars)</small></label>
+                    <textarea id="rankbix_seo_desc" name="rankbix_seo_description"
+                              placeholder="Write a compelling meta description..."
+                              maxlength="160"
+                              oninput="rmsCount(this,'rankbix_seo_dc',120,160);document.getElementById('rankbix_seo_prev_desc').textContent=this.value"><?php echo esc_textarea( $desc ); ?></textarea>
+						<?php
+						$length = strlen( $desc );
+						$class  = $length > 160 ? 'bad' : ( $length >= 120 ? 'good' : 'warn' );
+						?>
+
+						<div class="rankbix-seo-counter <?php echo esc_attr( $class ); ?>" id="rankbix_seo_dc">
+							<?php echo esc_html( $length ); ?>/160
+						</div>
+                </div>
+                <div class="rankbix-seo-mb-sm">
+                    <label for="rankbix_seo_canonical">Canonical URL <small class="rankbix-seo-small-note">(leave blank to use post URL)</small></label>
+                    <input type="text" id="rankbix_seo_canonical" name="rankbix_seo_canonical"
+                           value="<?php echo esc_url( $canonical ); ?>"
+                           placeholder="<?php echo esc_url( $post_url ); ?>">
+                </div>
+
+                <?php if ( $is_wc_product ): ?>
+                <div class="rankbix-seo-woo-section">
+                    <h4>WooCommerce Product SEO</h4>
+                    <div class="rankbix-seo-woo-grid">
+                        <div>
+                            <label>Brand</label>
+                            <input type="text" name="rankbix_seo_product_brand" value="<?php echo esc_attr( get_post_meta( $post->ID, '_rankbix_seo_product_brand', true ) ); ?>" placeholder="e.g. Apple">
+                        </div>
+                        <div>
+                            <label>GTIN</label>
+                            <input type="text" name="rankbix_seo_product_gtin" value="<?php echo esc_attr( get_post_meta( $post->ID, '_rankbix_seo_product_gtin', true ) ); ?>" placeholder="012345678901">
+                        </div>
+                        <div>
+                            <label>MPN</label>
+                            <input type="text" name="rankbix_seo_product_mpn" value="<?php echo esc_attr( get_post_meta( $post->ID, '_rankbix_seo_product_mpn', true ) ); ?>" placeholder="Part Number">
+                        </div>
+                        <div>
+                            <label>Condition</label>
+                            <select name="rankbix_seo_product_condition">
+							<?php
+							$cond = get_post_meta( $post->ID, '_rankbix_seo_product_condition', true );
+							$conditions = [
+								'NewCondition'         => 'New',
+								'UsedCondition'        => 'Used',
+								'RefurbishedCondition' => 'Refurbished',
+							];
+
+							foreach ( $conditions as $cv => $cl ) :
+							?>
+							<option value="<?php echo esc_attr( $cv ); ?>" <?php selected( $cond, $cv ); ?>>
+								<?php echo esc_html( $cl ); ?>
+							</option>
+							<?php endforeach; ?>
+						</select>
+                        </div>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <div class="rankbix-seo-flex-wrap rankbix-seo-mt-8">
+                    <label class="rankbix-seo-inline-label">
+                        <input type="checkbox" name="rankbix_seo_cornerstone" value="1" <?php checked( $cornerstone, '1' ); ?>>
+                        <strong>Cornerstone Content</strong>
+                    </label>
+                    <label class="rankbix-seo-inline-label">
+                        <input type="checkbox" name="rankbix_seo_noindex" value="1" <?php checked( $noindex, '1' ); ?>>
+                        Noindex this page
+                    </label>
+                </div>
+            </div>
+
+            <!-- Keywords tab -->
+            <div id="rankbix-seopanel-keywords" class="rankbix-seo-mb-panel">
+                <div class="rankbix-seo-mb-sm">
+                    <label>Focus Keyword</label>
+                    <div class="rankbix-seo-flex">
+                        <input type="text" id="rankbix_seo_kw_display" placeholder="Type a focus keyword..."
+                               value="<?php echo esc_attr( $focus ); ?>"
+                               oninput="document.getElementById('rankbix_seo_focus').value=this.value;rmsLiveAnalyze()"
+                               class="rankbix-seo-flex-1">
+                        <button type="button" class="rankbix-seo-btn rankbix-seo-primary" onclick="rmsRunAnalysis()">Analyze Now</button>
+                    </div>
+                </div>
+                <div id="rankbix_seo_analysis_panel">
+                    <?php if ( $focus ): ?>
+                        <div class="rankbix-seo-muted-13">Loading&hellip;</div>
+                    <?php else: ?>
+                        <div class="rankbix-seo-muted-13 rankbix-seo-text-center">Enter a focus keyword above to run the analysis</div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- AI Meta tab -->
+            <div id="rankbix-seopanel-ai" class="rankbix-seo-mb-panel">
+                <div class="rankbix-seo-ai-box">
+                    <div class="rankbix-seo-ai-header">AI Meta Generator <span id="rankbix_seo_active_badge" class="rankbix-seo-active-badge"></span></div>
+                    <div class="rankbix-seo-ai-body">
+                        <div class="rankbix-seo-flex-gap-12 rankbix-seo-mb-14">
+                            <div>
+                                <label class="rankbix-seo-field-label-strong">AI Provider &amp; Model</label>
+                                <select id="rankbix_seo_ai_provider_model" onchange="rmsOnProviderChange()" class="rankbix-seo-select">
+                                    <option value="">Select AI Provider</option>
+                                    <?php
+                                    $has = [
+                                        'claude' => (bool) get_option( 'rankbix_seo_anthropic_key', '' ),
+                                        'openai' => (bool) get_option( 'rankbix_seo_openai_key', '' ),
+                                        'gemini' => (bool) get_option( 'rankbix_seo_gemini_key', '' ),
+                                        'groq'   => (bool) get_option( 'rankbix_seo_groq_key', '' ),
+                                        'cohere' => (bool) get_option( 'rankbix_seo_cohere_key', '' ),
+                                    ];
+                                    $providers = [
+                                        'claude|claude-haiku-4-5'  => [ 'Claude Haiku',     $has['claude'], 'fast/cheap' ],
+                                        'claude|claude-sonnet-4-5' => [ 'Claude Sonnet',    $has['claude'], 'balanced' ],
+                                        'openai|gpt-4o-mini'       => [ 'GPT-4o Mini',      $has['openai'], 'fast/cheap' ],
+                                        'openai|gpt-4o'            => [ 'GPT-4o',           $has['openai'], 'capable' ],
+                                        'gemini|gemini-1.5-flash'  => [ 'Gemini Flash',     $has['gemini'], 'FREE' ],
+                                        'gemini|gemini-1.5-pro'    => [ 'Gemini Pro',       $has['gemini'], 'FREE' ],
+                                        'groq|llama3-8b-8192'      => [ 'Groq Llama3 8B',  $has['groq'],   'FREE fastest' ],
+                                        'groq|llama3-70b-8192'     => [ 'Groq Llama3 70B', $has['groq'],   'FREE smart' ],
+                                        'cohere|command-r'         => [ 'Cohere Command R', $has['cohere'], 'FREE tier' ],
+                                    ];
+                                    foreach ( $providers as $val => [ $label, $has_key, $note ] ) {
+										$suffix   = $has_key ? " - $note" : ' - key missing';
+										$disabled = $has_key ? '' : 'disabled';
+
+										echo '<option value="' . esc_attr( $val ) . '" ' . esc_attr( $disabled ) . '>' . esc_html( $label . $suffix ) . '</option>' . "\n";
+									}
+                                    ?>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="rankbix-seo-field-label-strong">Tone</label>
+                                <select id="rankbix_seo_ai_tone" class="rankbix-seo-select">
+                                    <option value="professional">Professional</option>
+                                    <option value="conversational">Conversational</option>
+                                    <option value="compelling">Compelling / Sales</option>
+                                    <option value="informative">Informative</option>
+                                    <option value="curiosity">Curiosity / Question</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="rankbix_seo_no_key_warn" class="rankbix-seo-ai-warn">
+                            API key not set. <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings' ) ); ?>" target="_blank" class="rankbix-seo-link-strong">Settings &rarr; Advanced &rarr; AI Keys</a>
+                        </div>
+                        <div class="rankbix-seo-ai-buttons">
+						<button type="button"
+							class="rankbix-seo-btn rankbix-seo-primary"
+							onclick="rmsAiGenerate('both')"
+							id="rankbix_seo_ai_btn_both"
+							disabled>
+							<?php esc_html_e( 'Generate Title + Description', 'rankbix-seo' ); ?>
+						</button>
+
+						<button type="button"
+							class="rankbix-seo-btn rankbix-seo-secondary"
+							onclick="rmsAiGenerate('title')"
+							id="rankbix_seo_ai_btn_title"
+							disabled>
+							<?php esc_html_e( 'Title Only', 'rankbix-seo' ); ?>
+						</button>
+
+						<button type="button"
+							class="rankbix-seo-btn rankbix-seo-secondary"
+							onclick="rmsAiGenerate('desc')"
+							id="rankbix_seo_ai_btn_desc"
+							disabled>
+							<?php esc_html_e( 'Description Only', 'rankbix-seo' ); ?>
+						</button>
+					</div>
+                        <div id="rankbix_seo_ai_title_wrap" class="rankbix-seo-ai-result-wrap">
+                            <label>Suggested SEO Title</label>
+                            <div class="rankbix-seo-ai-result" id="rankbix_seo_ai_title_result"></div>
+                            <button type="button" class="rankbix-seo-btn rankbix-seo-green" onclick="rmsApplyAi('title')">Use This Title</button>
+                        </div>
+                        <div id="rankbix_seo_ai_desc_wrap" class="rankbix-seo-ai-result-wrap">
+                            <label>Suggested Meta Description</label>
+                            <div class="rankbix-seo-ai-result" id="rankbix_seo_ai_desc_result"></div>
+                            <button type="button" class="rankbix-seo-btn rankbix-seo-green" onclick="rmsApplyAi('desc')">Use This Description</button>
+                        </div>
+                        <div id="rankbix_seo_ai_error" class="rankbix-seo-ai-error"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FAQ Schema tab -->
+            <div id="rankbix-seopanel-faq" class="rankbix-seo-mb-panel">
+                <p class="rankbix-seo-muted-13">FAQ items are output as <strong>FAQPage JSON-LD schema</strong> and can earn expandable Q&amp;A rich results in Google.</p>
+                <div id="rankbix_seo_faq_list">
+                    <?php foreach ( $faq_items as $idx => $item ): ?>
+                          <div class="rankbix-seo-faq-item" id="rankbix_seo_faq_<?php echo esc_attr( $idx ); ?>">
+                              <?php echo esc_html__( 'Question', 'rankbix-seo' ); ?> <?php echo esc_html( $idx + 1 ); ?>
+                                <div class="rankbix-seo-mb-8">
+                           <input type="text"
+							name="rankbix_seo_faq[<?php echo esc_attr( $idx ); ?>][q]"
+							value="<?php echo esc_attr( $item['q'] ?? '' ); ?>"
+							placeholder="<?php esc_attr_e( 'e.g. What is RankBix SEO?', 'rankbix-seo' ); ?>">
+                           <textarea
+							name="rankbix_seo_faq[<?php echo esc_attr( $idx ); ?>][a]"
+							placeholder="<?php esc_attr_e( 'Write a clear, helpful answer...', 'rankbix-seo' ); ?>"
+						><?php echo esc_textarea( $item['a'] ?? '' ); ?></textarea>
+                        </div>
+                        <button type="button" class="rankbix-seo-faq-remove" onclick="rmsFaqRemove(this)" title="Remove">&times;</button>
+                    </div>
+                    <?php endforeach; ?>
+                </div>
+                <button type="button" class="rankbix-seo-btn rankbix-seo-primary rankbix-seo-mt-10" onclick="rmsFaqAdd()">Add FAQ Item</button>
+                <?php if ( ! empty( $faq_items ) ): ?>
+                <div class="rankbix-seo-faq-preview">
+                    <strong><?php echo count( $faq_items ); ?> FAQ item<?php echo count( $faq_items ) > 1 ? 's' : ''; ?></strong> will be output as FAQPage schema.
+                    <a href="https://search.google.com/test/rich-results" target="_blank" class="rankbix-seo-ml-6">Test with Google &rarr;</a>
+                </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Social Preview tab -->
+            <div id="rankbix-seopanel-social" class="rankbix-seo-mb-panel">
+                <p class="rankbix-seo-muted-13">Control how your post appears when shared on Facebook, LinkedIn, and Twitter/X.</p>
+                <div class="rankbix-seo-mb-16">
+                    <label class="rankbix-seo-field-label-strong">Social Share Image (OG Image)</label>
+                    <div class="rankbix-seo-flex-gap-12">
+                        <div id="rankbix_seo_og_preview_wrap" <?php echo $og_image_url ? '' : 'class="rankbix-seo-hidden"'; ?>>
+                            <img id="rankbix_seo_og_preview_img" src="<?php echo esc_url( $og_image_url ); ?>" class="rankbix-seo-img-preview-lg">
+                        </div>
+                        <div class="rankbix-seo-flex-grow">
+                            <input type="hidden" name="rankbix_seo_og_image_id" id="rankbix_seo_og_image_id" value="<?php echo esc_attr( $og_image_id ); ?>">
+                            <button type="button" class="rankbix-seo-btn rankbix-seo-secondary" id="rankbix_seo_og_upload_btn" onclick="rmsOgUpload()"><?php echo $og_image_url ? 'Change Image' : 'Select Image'; ?></button>
+                            <?php if ( $og_image_url ): ?>
+                            <button type="button" class="rankbix-seo-btn rankbix-seo-danger rankbix-seo-ml-6" onclick="rmsOgRemove()">&times; Remove</button>
+                            <?php endif; ?>
+                            <p class="rankbix-seo-small-muted">Recommended: 1200&times;630px. Falls back to featured image.</p>
+                        </div>
+                    </div>
+                </div>
+                <label class="rankbix-seo-field-label-strong">Preview</label>
+                <div class="rankbix-seo-social-preview-grid">
+                    <div>
+                        <div class="rankbix-seo-social-preview-label fb">Facebook / LinkedIn</div>
+                        <div class="rankbix-seo-social-card">
+                            <div class="rankbix-seo-social-card-img">
+                                <?php if ( $og_image_url ): ?>
+                                <img src="<?php echo esc_url( $og_image_url ); ?>">
+                                <?php else: ?>
+                                <span class="placeholder">No image selected</span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="rankbix-seo-social-card-body fb">
+                                <div class="rankbix-seo-social-card-domain"><?php echo esc_html( $site_host ); ?></div>
+                                <div id="rankbix_seo_fb_title" class="rankbix-seo-social-card-title fb"><?php echo esc_html( $title ?: $post_title ); ?></div>
+                                <div id="rankbix_seo_fb_desc" class="rankbix-seo-social-card-desc fb"><?php echo esc_html( $desc ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '...' ) ); ?></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="rankbix-seo-social-preview-label tw">Twitter / X</div>
+                        <div class="rankbix-seo-social-card tw">
+                            <div class="rankbix-seo-social-card-img">
+                                <?php if ( $og_image_url ): ?>
+                                <img src="<?php echo esc_url( $og_image_url ); ?>">
+                                <?php else: ?>
+                                <span class="placeholder">No image selected</span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="rankbix-seo-social-card-body tw">
+                                <div id="rankbix_seo_tw_title" class="rankbix-seo-social-card-title tw"><?php echo esc_html( $title ?: $post_title ); ?></div>
+                                <div id="rankbix_seo_tw_desc" class="rankbix-seo-social-card-desc tw"><?php echo esc_html( $desc ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '...' ) ); ?></div>
+                                <div class="rankbix-seo-social-card-host"><?php echo esc_html( $site_host ); ?></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Schema tab -->
+            <div id="rankbix-seopanel-schema" class="rankbix-seo-mb-panel">
+                <div class="rankbix-seo-mb-14">
+                    <label class="rankbix-seo-field-label-strong">Schema Type</label>
+                    <select name="rankbix_seo_schema_type" id="rankbix_seo_schema_type" onchange="rmsSchemaType(this.value)" class="rankbix-seo-select rankbix-seo-input-small">
+                        <option value="auto"    <?php selected( $schema_type, 'auto' ); ?>>Auto (Article / WebPage)</option>
+                        <option value="none"    <?php selected( $schema_type, 'none' ); ?>>None</option>
+                        <option value="review"  <?php selected( $schema_type, 'review' ); ?>>Review</option>
+                        <option value="product" <?php selected( $schema_type, 'product' ); ?>>Product</option>
+                        <option value="howto"   <?php selected( $schema_type, 'howto' ); ?>>HowTo Guide</option>
+                    </select>
+                </div>
+
+                <div id="rankbix_seo_schema_review" class="rankbix-seo-schema-panel rankbix-seo-schema-review <?php echo $schema_type === 'review' ? 'visible' : ''; ?>">
+                    <h4>Review Schema Fields</h4>
+                    <div class="rankbix-seo-schema-grid">
+                        <div><label>Item Reviewed</label><input type="text" name="rankbix_seo_review_item" value="<?php echo esc_attr( $review_item ); ?>" placeholder="e.g. iPhone 16 Pro"></div>
+                        <div><label>Reviewer Name</label><input type="text" name="rankbix_seo_review_author" value="<?php echo esc_attr( $review_author ); ?>" placeholder="Reviewer"></div>
+                        <div><label>Rating (1-5)</label><input type="number" name="rankbix_seo_review_rating" value="<?php echo esc_attr( $review_rating ); ?>" min="1" max="5" step="0.1" placeholder="4.5"></div>
+                    </div>
+                </div>
+
+                <div id="rankbix_seo_schema_product" class="rankbix-seo-schema-panel rankbix-seo-schema-product <?php echo $schema_type === 'product' ? 'visible' : ''; ?>">
+                    <h4>Product Schema Fields</h4>
+                    <div class="rankbix-seo-schema-grid-4">
+                        <div><label>Brand</label><input type="text" name="rankbix_seo_product_brand" value="<?php echo esc_attr( $product_brand ); ?>" placeholder="Apple"></div>
+                        <div><label>Price</label><input type="text" name="rankbix_seo_product_price" value="<?php echo esc_attr( $product_price ); ?>" placeholder="99.99"></div>
+                        <div><label>Currency</label><input type="text" name="rankbix_seo_product_currency" value="<?php echo esc_attr( $product_currency ); ?>" placeholder="USD" maxlength="3"></div>
+                        <div>
+                            <label>Availability</label>
+                            <select name="rankbix_seo_product_avail">
+                                <option value="InStock"       <?php selected( $product_avail, 'InStock' ); ?>>In Stock</option>
+                                <option value="OutOfStock"    <?php selected( $product_avail, 'OutOfStock' ); ?>>Out of Stock</option>
+                                <option value="PreOrder"      <?php selected( $product_avail, 'PreOrder' ); ?>>Pre-Order</option>
+                                <option value="Discontinued"  <?php selected( $product_avail, 'Discontinued' ); ?>>Discontinued</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="rankbix_seo_schema_howto" class="rankbix-seo-schema-panel rankbix-seo-schema-howto <?php echo $schema_type === 'howto' ? 'visible' : ''; ?>">
+                    <h4>HowTo Schema Fields</h4>
+                    <div class="rankbix-seo-mb-10">
+                        <label class="rankbix-seo-field-label-strong">Total Time (ISO 8601)</label>
+                        <input type="text" name="rankbix_seo_howto_totaltime" value="<?php echo esc_attr( $howto_totaltime ); ?>" placeholder="PT30M" class="rankbix-seo-input-small">
+                        <small class="rankbix-seo-small-muted rankbix-seo-ml-6">PT30M = 30 min, PT1H = 1 hr</small>
+                    </div>
+                    <div id="rankbix_seo_howto_steps_list">
+                        <?php foreach ( $howto_steps as $si => $step ): ?>
+                        <div class="rankbix-seo-howto-step">
+                            <div class="rankbix-seo-howto-step-num">
+							<?php
+							printf(
+								/* translators: %d: step number */
+								esc_html__( 'Step %d', 'rankbix-seo' ),
+								esc_html( $si + 1 )
+							);
+							?>
+						</div>
+
+						<input
+							type="text"
+							name="rankbix_seo_howto_steps[<?php echo esc_attr( $si ); ?>][name]"
+							value="<?php echo esc_attr( $step['name'] ?? '' ); ?>"
+							placeholder="<?php esc_attr_e( 'Step name', 'rankbix-seo' ); ?>"
+						>
+
+						<textarea
+							name="rankbix_seo_howto_steps[<?php echo esc_attr( $si ); ?>][text]"
+							placeholder="<?php esc_attr_e( 'Describe this step...', 'rankbix-seo' ); ?>"
+						><?php echo esc_textarea( $step['text'] ?? '' ); ?></textarea>
+
+                            <button type="button" class="rankbix-seo-howto-remove-btn">&times;</button>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <button type="button" class="rankbix-seo-btn rankbix-seo-primary rankbix-seo-mt-6" onclick="rmsHowtoAdd()">Add Step</button>
+                </div>
+            </div>
+
+            <!-- Advanced tab -->
+            <div id="rankbix-seopanel-advanced" class="rankbix-seo-mb-panel">
+                <div class="rankbix-seo-section-box">
+                    <h4>Robots / Indexing</h4>
+                    <div class="rankbix-seo-robots-grid">
+                        <label><input type="checkbox" name="rankbix_seo_noindex"   value="1" <?php checked( $robots_noindex, '1' ); ?>><span><strong>noindex</strong> &mdash; Hide from search engines</span></label>
+                        <label><input type="checkbox" name="rankbix_seo_nofollow"  value="1" <?php checked( $robots_nofollow, '1' ); ?>><span><strong>nofollow</strong> &mdash; Don't follow links</span></label>
+                        <label><input type="checkbox" name="rankbix_seo_noarchive" value="1" <?php checked( $robots_noarchive, '1' ); ?>><span><strong>noarchive</strong> &mdash; No cached version</span></label>
+                        <label><input type="checkbox" name="rankbix_seo_nosnippet" value="1" <?php checked( $robots_nosnippet, '1' ); ?>><span><strong>nosnippet</strong> &mdash; No description snippet</span></label>
+                    </div>
+                    <div class="rankbix-seo-max-snippet-row">
+                        <label class="rankbix-seo-field-label-strong">max-snippet:</label>
+                        <input type="number" name="rankbix_seo_maxsnippet" value="<?php echo esc_attr( $robots_maxsnip ); ?>" min="-1" max="300" placeholder="-1">
+                        <small>-1 = unlimited, 0 = no snippet</small>
+                    </div>
+                </div>
+                <div class="rankbix-seo-section-box">
+                    <h4>Table of Contents</h4>
+                    <label class="rankbix-seo-inline-label rankbix-seo-mb-10">
+                        <input type="checkbox" name="rankbix_seo_toc_enabled" value="1" <?php checked( $toc_enabled, '1' ); ?>>
+                        <span>Auto-insert TOC before first paragraph</span>
+                    </label>
+                    <div class="rankbix-seo-flex">
+                        <label class="rankbix-seo-small-muted">TOC Title:</label>
+                        <input type="text" name="rankbix_seo_toc_title" value="<?php echo esc_attr( $toc_title ); ?>" placeholder="Table of Contents" class="rankbix-seo-input-medium">
+                    </div>
+                    <p class="rankbix-seo-small-muted">Or use shortcode: <code>[rankbix_seo_toc]</code></p>
+                </div>
+                <div class="rankbix-seo-section-box">
+                    <h4>Link Analyser</h4>
+                    <div class="rankbix-seo-link-stats">
+                        <div class="rankbix-seo-link-stat">
+                            <div class="num"><?php echo esc_html( $internal_count ); ?></div>
+                            <div class="lbl">Internal Links</div>
+                            <div class="hint <?php echo $internal_count < 2 ? 'low' : 'ok'; ?>"><?php echo $internal_count < 2 ? 'Add more' : 'Good'; ?></div>
+                        </div>
+                        <div class="rankbix-seo-link-stat">
+                            <div class="num"><?php echo esc_html( max( 0, $external_count ) ); ?></div>
+                            <div class="lbl">External Links</div>
+                        </div>
+                        <div class="rankbix-seo-link-stat">
+                            <div class="num"><?php echo esc_html( $nofollow_count ); ?></div>
+                            <div class="lbl">Nofollow Links</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Readability tab -->
+            <div id="rankbix-seopanel-readability" class="rankbix-seo-mb-panel">
+                <div class="rankbix-seo-read-header">
+                    <div class="rankbix-seo-read-score-box">
+                        <div id="rankbix_seo_read_score" class="score">-</div>
+                        <div class="sub">Flesch Score</div>
+                        <div id="rankbix_seo_read_label" class="grade">Not analysed</div>
+                    </div>
+                    <div>
+                        <button type="button" class="rankbix-seo-btn rankbix-seo-primary" onclick="rmsRunReadability()">Analyse Readability</button>
+                        <p class="rankbix-seo-small-muted">Checks Flesch score, sentence length, passive voice and more.</p>
+                    </div>
+                </div>
+                <div id="rankbix_seo_read_results" class="rankbix-seo-read-results">
+                    <div id="rankbix_seo_read_checks" class="rankbix-seo-mb-12"></div>
+                    <div class="rankbix-seo-read-tip">
+                        <strong>Flesch Reading Ease:</strong> 90-100 = Very Easy, 70-80 = Easy, 60-70 = Standard, 50-60 = Fairly Difficult, 0-50 = Difficult.
+                    </div>
+                </div>
+                <div id="rankbix_seo_read_error" class="rankbix-seo-hidden rankbix-seo-error"></div>
+
+                <div class="rankbix-seo-section-box rankbix-seo-mt-16">
+                    <h4>Secondary Focus Keywords</h4>
+                    <p class="rankbix-seo-muted-13">Up to 4 secondary keywords checked alongside the primary keyword.</p>
+                    <div class="rankbix-seo-kw-extra-wrap">
+                        <?php for ( $ki = 0; $ki < 4; $ki++ ):
+                            $kval = '';
+                            if ( $focus_multi ) {
+                                $kparts = array_map( 'trim', explode( ',', $focus_multi ) );
+                                $kval   = $kparts[ $ki ] ?? '';
+                            }
+                        ?>
+                        <input type="text"
+							name="rankbix_seo_focus_kw_<?php echo esc_attr( $ki + 2 ); ?>"
+							class="rankbix-seo-extra-kw"
+							value="<?php echo esc_attr( $kval ); ?>"
+							placeholder="<?php echo esc_attr( 'Keyword ' . ( $ki + 2 ) ); ?>"
+                            class="rankbix-seo-select rankbix-seo-input-small">
+                        <?php endfor; ?>
+                    </div>
+                    <div id="rankbix_seo_multi_kw_results" class="rankbix-seo-mt-10 rankbix-seo-muted-13"></div>
+                </div>
+
+                <div class="rankbix-seo-section-box">
+                    <div class="rankbix-seo-flex rankbix-seo-mb-10">
+                        <h4>Internal Linking Suggestions</h4>
+                        <button type="button" class="rankbix-seo-btn rankbix-seo-secondary rankbix-seo-sm" onclick="rmsLinkSuggest()">Find Related Posts</button>
+                    </div>
+                    <div id="rankbix_seo_link_suggest_results" class="rankbix-seo-muted-13">Click to find posts you can link to from this content.</div>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+
+    public function get_title(): string {
+        $sep      = get_option( 'rankbix_seo_separator', '–' );
+        $sitename = get_bloginfo( 'name' );
+
+        if ( is_singular() ) {
+            global $post;
+            $custom = get_post_meta( $post->ID, '_rankbix_seo_title', true );
+            if ( $custom ) $title = $this->resolve_template( $custom, $post, $sep, $sitename );
+            else {
+                $tpl = get_option( 'rankbix_seo_tpl_' . $post->post_type, '' );
+                $title = $tpl
+                    ? $this->resolve_template( $tpl, $post, $sep, $sitename )
+                    : get_the_title() . " $sep $sitename";
+            }
+        } elseif ( is_home() || is_front_page() ) {
+            $saved = get_option( 'rankbix_seo_home_title', '' );
+            $title = $saved !== '' ? $saved : "$sitename $sep " . get_bloginfo( 'description' );
+        } elseif ( is_category() || is_tag() || is_tax() ) {
+            $tpl   = get_option( 'rankbix_seo_tpl_taxonomy', '' );
+            $title = $tpl
+                ? $this->resolve_template( $tpl, null, $sep, $sitename )
+                : single_term_title( '', false ) . " $sep $sitename";
+        } elseif ( is_search() ) {
+            /* translators: %s: search query. */
+            $title = sprintf( __( 'Search: %s', 'rankbix-seo' ), get_search_query() ) . " $sep $sitename";
+        } elseif ( is_404() ) {
+            $title = __( 'Page Not Found', 'rankbix-seo' ) . " $sep $sitename";
+        } elseif ( is_author() ) {
+            $title = get_the_author() . " $sep $sitename";
+        } else {
+            $title = get_bloginfo( 'name' );
+        }
+
+        /**
+         * Filter the page title output by RankBix SEO.
+         *
+         * @since 1.3.0
+         * @param string       $title The resolved page title.
+         * @param string       $sep   The title separator character.
+         * @param WP_Post|null $post  Current post object (null on archives/home).
+         */
+        return (string) apply_filters( 'rankbix_seo_title', $title, $sep, $post ?? null );
+    }
+
+    public function resolve_template( string $tpl, ?WP_Post $post, string $sep, string $sitename ): string {
+        $vars = [
+            '%sep%'       => $sep,
+            '%site_name%' => $sitename,
+            '%sitename%'  => $sitename,
+            '%year%'      => gmdate( 'Y' ),
+            '%month%'     => gmdate( 'F' ),
+        ];
+        if ( $post ) {
+            $cats   = get_the_category( $post->ID );
+            $tags   = get_the_tags( $post->ID );
+            $author = get_the_author_meta( 'display_name', $post->post_author );
+            $vars['%post_title%'] = get_the_title( $post );
+            $vars['%title%']      = get_the_title( $post );
+            $vars['%author%']     = $author;
+            $vars['%category%']   = $cats ? $cats[0]->name : '';
+            $vars['%tag%']        = $tags ? $tags[0]->name : '';
+            $vars['%excerpt%']    = has_excerpt( $post ) ? get_the_excerpt( $post ) : wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '' );
+        }
+        if ( is_tax() || is_category() || is_tag() ) {
+            $vars['%term_title%'] = single_term_title( '', false );
+        }
+        return trim( str_replace( array_keys( $vars ), array_values( $vars ), $tpl ) );
+    }
+
+    public function output_meta_tags(): void {
+        $desc = $this->get_description();
+        if ( $desc ) {
+            echo '<meta name="description" content="' . esc_attr( $desc ) . '">' . "\n";
+        }
+
+        if ( is_front_page() || is_home() ) {
+            $verifications = [
+                'google-site-verification' => get_option( 'rankbix_seo_verify_google', '' ),
+                'msvalidate.01'            => get_option( 'rankbix_seo_verify_bing', '' ),
+                'p:domain_verify'          => get_option( 'rankbix_seo_verify_pinterest', '' ),
+                'yandex-verification'      => get_option( 'rankbix_seo_verify_yandex', '' ),
+            ];
+            foreach ( $verifications as $name => $val ) {
+                if ( $val ) {
+                    echo '<meta name="' . esc_attr( $name ) . '" content="' . esc_attr( $val ) . '">' . "\n";
+                }
+            }
+        }
+
+        if ( is_singular() ) {
+            global $post;
+            $directives = [];
+            if ( get_post_meta( $post->ID, '_rankbix_seo_noindex', true ) === '1' )   $directives[] = 'noindex';
+            if ( get_post_meta( $post->ID, '_rankbix_seo_nofollow', true ) === '1' )  $directives[] = 'nofollow';
+            if ( get_post_meta( $post->ID, '_rankbix_seo_noarchive', true ) === '1' ) $directives[] = 'noarchive';
+            if ( get_post_meta( $post->ID, '_rankbix_seo_nosnippet', true ) === '1' ) $directives[] = 'nosnippet';
+            $maxsnip = get_post_meta( $post->ID, '_rankbix_seo_maxsnippet', true );
+            if ( $maxsnip !== '' && $maxsnip !== false ) {
+                $directives[] = 'max-snippet:' . (int) $maxsnip;
+            }
+
+            /**
+             * Filter the robots meta directives for a singular post/page.
+             *
+             * @since 1.3.0
+             * @param string[] $directives Array of directive strings e.g. ['noindex','nofollow'].
+             * @param WP_Post  $post       Current post object.
+             */
+            $directives = (array) apply_filters( 'rankbix_seo_robots_directives', $directives, $post );
+
+            if ( ! empty( $directives ) ) {
+                echo '<meta name="robots" content="' . esc_attr( implode( ', ', $directives ) ) . '">' . "\n";
+            }
+        }
+
+        // Search results — single noindex tag, no other directives needed.
+        if ( is_search() && (bool) apply_filters( 'rankbix_seo_noindex_search', (bool) get_option( 'rankbix_seo_noindex_search', 1 ) ) ) {
+            echo '<meta name="robots" content="noindex, follow">' . "\n";
+        }
+
+        // Date and author archives.
+        if ( ( is_date() || is_author() ) && (bool) apply_filters( 'rankbix_seo_noindex_archives', (bool) get_option( 'rankbix_seo_noindex_archives', 1 ) ) ) {
+            echo '<meta name="robots" content="noindex, follow">' . "\n";
+        }
+
+        /**
+         * Fires inside wp_head after RankBix SEO outputs its meta tags.
+         * Use this to append extra <meta> or <link> tags without touching plugin code.
+         *
+         * @since 1.3.0
+         * @param WP_Post|null $post Current post object, or null on non-singular pages.
+         */
+        do_action( 'rankbix_seo_head', $post ?? null );
+    }
+
+    public function get_description(): string {
+        if ( is_singular() ) {
+            global $post;
+            $custom = get_post_meta( $post->ID, '_rankbix_seo_description', true );
+            $desc   = $custom ?: (
+                has_excerpt( $post )
+                    ? get_the_excerpt()
+                    : wp_trim_words( strip_shortcodes( $post->post_content ), 30, '…' )
+            );
+        } elseif ( is_home() || is_front_page() ) {
+            $saved = get_option( 'rankbix_seo_home_description', '' );
+            $desc  = $saved !== '' ? $saved : get_bloginfo( 'description' );
+        } elseif ( is_category() || is_tag() || is_tax() ) {
+            $d    = term_description();
+            $desc = $d ? wp_strip_all_tags( $d ) : '';
+        } else {
+            $desc = '';
+        }
+
+        /**
+         * Filter the meta description string.
+         *
+         * @since 1.3.0
+         * @param string       $desc The resolved description.
+         * @param WP_Post|null $post Current post object, or null on archives/home.
+         */
+        return (string) apply_filters( 'rankbix_seo_description', $desc, $post ?? null );
+    }
+
+    /**
+     * Resolve the social preview image URL for a post.
+     * Priority:
+     * 1. Custom OG image (post meta `_rankbix_seo_og_image_id`)
+     * 2. Featured image (post thumbnail)
+     * 3. First image found in post content
+    * 4. Default OG image from settings (`rankbix_seo_og_default_image`)
+     *
+     * @param int|null $post_id Post ID or null to use global/post context.
+     * @return string Empty string if none found.
+     */
+    public function get_social_preview_image( ?int $post_id = null ): string {
+        if ( ! $post_id ) {
+            if ( is_singular() ) {
+                global $post;
+                $post_id = $post->ID ?? 0;
+            } else {
+                return '';
+            }
+        }
+
+        $post = get_post( $post_id );
+        if ( ! $post ) return '';
+
+        $resolved = '';
+
+        // 1) Custom OG image stored as attachment ID
+        $og_id = get_post_meta( $post_id, '_rankbix_seo_og_image_id', true );
+        if ( $og_id ) {
+            $url = wp_get_attachment_image_url( (int) $og_id, 'large' );
+            if ( $url ) $resolved = $url;
+        }
+
+        // 2) Featured image
+        if ( ! $resolved && has_post_thumbnail( $post ) ) {
+            $url = get_the_post_thumbnail_url( $post, 'large' );
+            if ( $url ) $resolved = $url;
+        }
+
+        // 3) First image in content
+        if ( ! $resolved && ! empty( $post->post_content ) ) {
+            if ( preg_match( '/<img[^>]+src=["\']([^"\']+)["\']/i', $post->post_content, $m ) ) {
+                $resolved = $m[1];
+            }
+        }
+
+        // 4) Default from settings (could be URL or attachment ID)
+        if ( ! $resolved ) {
+            $opt = get_option( 'rankbix_seo_og_default_image', '' );
+            if ( $opt ) {
+                if ( is_numeric( $opt ) ) {
+                    $url = wp_get_attachment_image_url( (int) $opt, 'large' );
+                    if ( $url ) $resolved = $url;
+                } else {
+                    $resolved = $opt;
+                }
+            }
+        }
+
+        /**
+         * Filter the resolved preview image URL.
+         *
+         * @since 1.3.0
+         * @param string   $resolved Resolved image URL or empty string.
+         * @param int|null $post_id  Post ID used to resolve.
+         */
+        $resolved = (string) apply_filters( 'rankbix_seo_preview_image', $resolved, $post_id );
+
+        return $resolved ? esc_url_raw( $resolved ) : '';
+    }
+
+    public function ajax_analyze_keyword(): void {
+        check_ajax_referer( 'rankbix_seo_analyze_keyword', 'nonce' );
+        if ( ! current_user_can( 'edit_posts' ) ) wp_send_json_error( 'Unauthorized' );
+		 
+        $post_id = isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
+        $keyword = strtolower( trim( sanitize_text_field( wp_unslash( $_POST['keyword'] ?? '' ) ) ) );
+		$title   = strtolower( sanitize_text_field( wp_unslash( $_POST['title'] ?? '' ) ) );
+		$desc    = strtolower( sanitize_text_field( wp_unslash( $_POST['description'] ?? '' ) ) );
+
+        if ( ! $keyword ) wp_send_json_error( 'No keyword' );
+
+        $post   = get_post( $post_id );
+        $checks = [];
+
+        $checks[] = [ 'pass' => strpos( $title, $keyword ) !== false, 'text' => 'Focus keyword in SEO title' ];
+        $checks[] = [ 'pass' => strpos( $desc, $keyword ) !== false,  'text' => 'Focus keyword in meta description' ];
+
+        if ( $post ) {
+            $content    = strtolower( wp_strip_all_tags( $post->post_content ) );
+            $slug       = $post->post_name;
+            $word_count = str_word_count( wp_strip_all_tags( $post->post_content ) );
+
+            $checks[] = [ 'pass' => strpos( $slug, str_replace( ' ', '-', $keyword ) ) !== false, 'text' => 'Focus keyword in URL slug' ];
+            $checks[] = [ 'pass' => strpos( $content, $keyword ) !== false, 'text' => 'Focus keyword found in content body' ];
+
+            $first_p = '';
+            if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $post->post_content, $m ) ) {
+                $first_p = strtolower( wp_strip_all_tags( $m[1] ) );
+            }
+            $checks[] = [ 'pass' => strpos( $first_p, $keyword ) !== false, 'text' => 'Focus keyword in first paragraph' ];
+            $checks[] = [ 'pass' => $word_count >= 300, 'text' => "Content length: {$word_count} words" . ( $word_count < 300 ? ' (aim for 300+)' : ' (good)' ) ];
+
+            $img_count = preg_match_all( '/<img/i', $post->post_content );
+            $alt_count = preg_match_all( '#alt=["\'][^"\']+["\']#i', $post->post_content );
+            $checks[]  = [
+                'pass' => $img_count === 0 || $alt_count >= $img_count,
+                'text' => $img_count > 0 ? "Images with alt text: {$alt_count}/{$img_count}" : 'No images found in content',
+            ];
+
+            $checks[] = [ 'pass' => has_post_thumbnail( $post ), 'text' => 'Featured image is set' ];
+
+            $internal_links = 0;
+            preg_match_all( '#href=["\']([^"\']+)["\']#i', $post->post_content, $href_kw );
+            $home = home_url();
+            foreach ( $href_kw[1] ?? [] as $h ) {
+                if ( strpos( $h, $home ) === 0 || ( isset( $h[0] ) && $h[0] === '/' ) ) $internal_links++;
+            }
+            $checks[] = [ 'pass' => $internal_links >= 1, 'text' => "Internal links: {$internal_links} found" . ( $internal_links < 1 ? ' (add at least 1)' : '' ) ];
+
+            $title_len = strlen( $title );
+            $checks[]  = [ 'pass' => $title_len >= 40 && $title_len <= 70, 'text' => "SEO title length: {$title_len} chars" . ( $title_len < 40 ? ' (too short)' : ( $title_len > 70 ? ' (too long)' : ' (good)' ) ) ];
+
+            $desc_len = strlen( $desc );
+            $checks[] = [ 'pass' => $desc_len >= 120 && $desc_len <= 160, 'text' => "Meta description: {$desc_len} chars" . ( $desc_len < 120 ? ' (too short, aim 120-160)' : ( $desc_len > 160 ? ' (too long)' : ' (good)' ) ) ];
+        }
+
+        wp_send_json_success( $checks );
+    }
+
+    public function ajax_get_provider_models(): void {
+        check_ajax_referer( 'rankbix_seo_get_provider_models', 'nonce' );
+        if ( ! current_user_can( 'edit_posts' ) ) wp_send_json_error( 'Unauthorized' );
+        wp_send_json_success( $this->get_provider_models() );
+    }
+
+    public function ajax_ai_meta(): void {
+        check_ajax_referer( 'rankbix_seo_ai_meta', 'nonce' );
+        if ( ! current_user_can( 'edit_posts' ) ) wp_send_json_error( 'Unauthorized' );
+
+        $user_id   = get_current_user_id();
+        $rate_key  = 'rankbix_seo_ai_rate_' . $user_id;
+        $rate_count = (int) get_transient( $rate_key );
+        if ( $rate_count >= 20 ) {
+            wp_send_json_error( 'Rate limit reached (20 requests/hour). Please wait before generating more.' );
+        }
+        set_transient( $rate_key, $rate_count + 1, HOUR_IN_SECONDS );
+
+        $provider     = sanitize_text_field( wp_unslash( $_POST['provider']     ?? 'gemini' ) );
+		$model        = sanitize_text_field( wp_unslash( $_POST['model']        ?? '' ) );
+		$type         = sanitize_text_field( wp_unslash( $_POST['type']         ?? 'both' ) );
+		$tone         = sanitize_text_field( wp_unslash( $_POST['tone']         ?? 'professional' ) );
+		$keyword      = sanitize_text_field( wp_unslash( $_POST['keyword']      ?? '' ) );
+		$post_title   = sanitize_text_field( wp_unslash( $_POST['post_title']   ?? '' ) );
+		$post_content = sanitize_textarea_field( wp_unslash( $_POST['post_content'] ?? '' ) );
+		$site_name    = sanitize_text_field( wp_unslash( $_POST['site_name']    ?? get_bloginfo( 'name' ) ) );
+
+        $key_map = [
+            'claude' => get_option( 'rankbix_seo_anthropic_key', '' ),
+            'openai' => get_option( 'rankbix_seo_openai_key', '' ),
+            'gemini' => get_option( 'rankbix_seo_gemini_key', '' ),
+            'groq'   => get_option( 'rankbix_seo_groq_key', '' ),
+            'cohere' => get_option( 'rankbix_seo_cohere_key', '' ),
+        ];
+        $api_key = trim( $key_map[ $provider ] ?? '' );
+        if ( ! $api_key ) {
+            wp_send_json_error( ucfirst( $provider ) . ' API key is not set. Go to RankBix SEO > Settings > Advanced > AI Keys.' );
+        }
+
+        $what = 'both an SEO title (max 65 characters) and a meta description (120-155 characters)';
+        if ( $type === 'title' ) $what = 'an SEO title only (max 65 characters)';
+        if ( $type === 'desc' )  $what = 'a meta description only (120-155 characters)';
+
+        $kw_line = $keyword ? 'Focus keyword: "' . $keyword . '" - include it naturally.' . "\n" : '';
+
+        if ( $type === 'both' )  $format = '{"title":"...","description":"..."}';
+        elseif ( $type === 'title' ) $format = '{"title":"..."}';
+        else                     $format = '{"description":"..."}';
+
+        $prompt = 'You are an expert SEO copywriter. Generate ' . $what . ' for this WordPress post.' . "\n\n"
+            . 'Site: '    . $site_name    . "\n"
+            . 'Title: '   . $post_title   . "\n"
+            . $kw_line
+            . 'Tone: '    . $tone         . "\n"
+            . 'Content: ' . $post_content . "\n\n"
+            . 'Rules:' . "\n"
+            . '- SEO title: max 65 chars, compelling, include keyword near start' . "\n"
+            . '- Meta description: 120-155 chars, clear value proposition, soft CTA at end' . "\n"
+            . '- Return ONLY valid JSON, no markdown, no explanation' . "\n"
+            . '- Format: ' . $format;
+
+        $text = '';
+
+        if ( $provider === 'claude' ) {
+            if ( ! $model ) $model = 'claude-haiku-4-5';
+            $resp = wp_remote_post( 'https://api.anthropic.com/v1/messages', [
+                'timeout' => 30,
+                'headers' => [ 'Content-Type' => 'application/json', 'x-api-key' => $api_key, 'anthropic-version' => '2023-06-01' ],
+                'body'    => wp_json_encode( [ 'model' => $model, 'max_tokens' => 400, 'messages' => [ [ 'role' => 'user', 'content' => $prompt ] ] ] ),
+            ] );
+            $body = $this->parse_response( $resp, 'claude' );
+            if ( is_wp_error( $body ) ) {
+                $suggest = $body->get_error_data()['available_models'] ?? $this->get_provider_models()['claude'] ?? [];
+                foreach ( $suggest as $try ) {
+                    if ( $try === $model ) continue;
+                    $resp = wp_remote_post( 'https://api.anthropic.com/v1/messages', [
+                        'timeout' => 30,
+                        'headers' => [ 'Content-Type' => 'application/json', 'x-api-key' => $api_key, 'anthropic-version' => '2023-06-01' ],
+                        'body'    => wp_json_encode( [ 'model' => $try, 'max_tokens' => 400, 'messages' => [ [ 'role' => 'user', 'content' => $prompt ] ] ] ),
+                    ] );
+                    $body = $this->parse_response( $resp, 'claude' );
+                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
+                }
+            }
+            if ( is_wp_error( $body ) ) {
+                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
+            }
+            $text = $body['content'][0]['text'] ?? '';
+
+        } elseif ( $provider === 'openai' ) {
+            if ( ! $model ) $model = 'gpt-4o-mini';
+            $resp = wp_remote_post( 'https://api.openai.com/v1/chat/completions', [
+                'timeout' => 30,
+                'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
+                'body'    => wp_json_encode( [ 'model' => $model, 'max_tokens' => 400, 'temperature' => 0.7,
+                    'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] ),
+            ] );
+            $body = $this->parse_response( $resp, 'openai' );
+            if ( is_wp_error( $body ) ) {
+                $suggest = $body->get_error_data()['available_models'] ?? $this->get_provider_models()['openai'] ?? [];
+                foreach ( $suggest as $try ) {
+                    if ( $try === $model ) continue;
+                    $resp = wp_remote_post( 'https://api.openai.com/v1/chat/completions', [
+                        'timeout' => 30,
+                        'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
+                        'body'    => wp_json_encode( [ 'model' => $try, 'max_tokens' => 400, 'temperature' => 0.7,
+                            'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] ),
+                    ] );
+                    $body = $this->parse_response( $resp, 'openai' );
+                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
+                }
+            }
+            if ( is_wp_error( $body ) ) {
+                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
+            }
+            $text = $body['choices'][0]['message']['content'] ?? '';
+
+        } elseif ( $provider === 'gemini' ) {
+            if ( ! $model ) $model = 'gemini-1.5-flash';
+            $url  = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+            $resp = wp_remote_post( $url, [
+                'timeout' => 30,
+                'headers' => [ 'Content-Type' => 'application/json', 'X-Goog-Api-Key' => $api_key ],
+                'body'    => wp_json_encode( [ 'contents' => [ [ 'parts' => [ [ 'text' => $prompt ] ] ] ], 'generationConfig' => [ 'maxOutputTokens' => 400, 'temperature' => 0.7 ] ] ),
+            ] );
+            $body = $this->parse_response( $resp, 'gemini' );
+            if ( is_wp_error( $body ) ) {
+                $suggest = $body->get_error_data()['available_models'] ?? [];
+                foreach ( $suggest as $try ) {
+                    if ( $try === $model ) continue;
+                    $url = "https://generativelanguage.googleapis.com/v1beta/models/{$try}:generateContent";
+                    $resp = wp_remote_post( $url, [
+                        'timeout' => 30,
+                        'headers' => [ 'Content-Type' => 'application/json', 'X-Goog-Api-Key' => $api_key ],
+                        'body'    => wp_json_encode( [ 'contents' => [ [ 'parts' => [ [ 'text' => $prompt ] ] ] ], 'generationConfig' => [ 'maxOutputTokens' => 400, 'temperature' => 0.7 ] ] ),
+                    ] );
+                    $body = $this->parse_response( $resp, 'gemini' );
+                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
+                }
+            }
+            if ( is_wp_error( $body ) ) {
+                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
+            }
+            $text = $body['candidates'][0]['content']['parts'][0]['text'] ?? '';
+
+        } elseif ( $provider === 'groq' ) {
+            if ( ! $model ) $model = 'llama3-8b-8192';
+            $resp = wp_remote_post( 'https://api.groq.com/openai/v1/chat/completions', [
+                'timeout' => 30,
+                'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
+                'body'    => wp_json_encode( [ 'model' => $model, 'max_tokens' => 400, 'temperature' => 0.7,
+                    'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON, no markdown.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] ),
+            ] );
+            $body = $this->parse_response( $resp, 'groq' );
+            if ( is_wp_error( $body ) ) {
+                $suggest = $body->get_error_data()['available_models'] ?? $this->get_provider_models()['groq'] ?? [];
+                foreach ( $suggest as $try ) {
+                    if ( $try === $model ) continue;
+                    $resp = wp_remote_post( 'https://api.groq.com/openai/v1/chat/completions', [
+                        'timeout' => 30,
+                        'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
+                        'body'    => wp_json_encode( [ 'model' => $try, 'max_tokens' => 400, 'temperature' => 0.7,
+                            'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON, no markdown.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] ),
+                    ] );
+                    $body = $this->parse_response( $resp, 'groq' );
+                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
+                }
+            }
+            if ( is_wp_error( $body ) ) {
+                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
+            }
+            $text = $body['choices'][0]['message']['content'] ?? '';
+
+        } elseif ( $provider === 'cohere' ) {
+            if ( ! $model ) $model = 'command-r';
+            $resp = wp_remote_post( 'https://api.cohere.com/v1/chat', [
+                'timeout' => 30,
+                'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
+                'body'    => wp_json_encode( [ 'model' => $model, 'max_tokens' => 400, 'preamble' => 'Return only valid JSON, no markdown.', 'message' => $prompt ] ),
+            ] );
+            $body = $this->parse_response( $resp, 'cohere' );
+            if ( is_wp_error( $body ) ) {
+                $suggest = $body->get_error_data()['available_models'] ?? $this->get_provider_models()['cohere'] ?? [];
+                foreach ( $suggest as $try ) {
+                    if ( $try === $model ) continue;
+                    $resp = wp_remote_post( 'https://api.cohere.com/v1/chat', [
+                        'timeout' => 30,
+                        'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
+                        'body'    => wp_json_encode( [ 'model' => $try, 'max_tokens' => 400, 'preamble' => 'Return only valid JSON, no markdown.', 'message' => $prompt ] ),
+                    ] );
+                    $body = $this->parse_response( $resp, 'cohere' );
+                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
+                }
+            }
+            if ( is_wp_error( $body ) ) {
+                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
+            }
+            $text = $body['text'] ?? '';
+        } else {
+            wp_send_json_error( 'Unknown provider: ' . $provider );
+        }
+
+        if ( empty( $text ) ) {
+            wp_send_json_error( 'AI returned empty text. Please try again.' );
+        }
+
+        $text   = preg_replace( '/^```(?:json)?\s*/i', '', trim( $text ) );
+        $text   = preg_replace( '/\s*```\s*$/i', '', trim( $text ) );
+        $parsed = json_decode( $text, true );
+
+        if ( ! $parsed ) {
+            if ( preg_match( '/\{.*\}/s', $text, $m ) ) $parsed = json_decode( $m[0], true );
+        }
+        if ( ! $parsed ) {
+            wp_send_json_error( 'Could not parse AI response. Got: ' . substr( $text, 0, 200 ) );
+        }
+
+        wp_send_json_success( $parsed );
+    }
+
+    /**
+     * Parse an HTTP response and return decoded body or WP_Error on failure.
+     * Does NOT send JSON responses — caller should handle retries and final JSON responses.
+     *
+     * @param mixed $resp
+     * @param string $provider
+     * @return array|WP_Error
+     */
+    private function parse_response( $resp, string $provider ) {
+        if ( is_wp_error( $resp ) ) {
+            return new WP_Error( 'http_error', ucfirst( $provider ) . ' connection failed: ' . $resp->get_error_message() );
+        }
+        $code = wp_remote_retrieve_response_code( $resp );
+        $raw  = wp_remote_retrieve_body( $resp );
+        $body = json_decode( $raw, true ) ?: [];
+        if ( $code !== 200 ) {
+            $msg = $body['error']['message'] ?? $body['message'] ?? $body['detail'] ?? substr( $raw, 0, 200 );
+            $models = $this->get_provider_models();
+            $suggest = $models[ $provider ] ?? [];
+            return new WP_Error( 'api_' . $code, ucfirst( $provider ) . " Error ($code): $msg", [ 'available_models' => $suggest ] );
+        }
+        return $body;
+    }
+
+    public function save_meta_box( int $post_id ): void {
+        if ( ! isset( $_POST['rankbix_seo_nonce'] ) ) return;
+        // if ( ! wp_verify_nonce( $_POST['rankbix_seo_nonce'], 'rankbix_seo_save_meta' ) ) return;
+
+		if ( empty( $_POST['rankbix_seo_nonce'] ) ) {
+			return; // No nonce provided, skip
+		}
+
+		// Step 1: unslash
+		$nonce = isset( $_POST['rankbix_seo_nonce'] ) 
+			? sanitize_text_field( wp_unslash( $_POST['rankbix_seo_nonce'] ) ) 
+			: '';
+
+		 
+		if ( ! wp_verify_nonce( $nonce, 'rankbix_seo_save_meta' ) ) {
+			return; // Invalid nonce
+		}
+        if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) return;
+        if ( ! current_user_can( 'edit_post', $post_id ) ) return;
+
+        $text_fields = [
+            '_rankbix_seo_title'         => 'rankbix_seo_title',
+            '_rankbix_seo_description'   => 'rankbix_seo_description',
+            '_rankbix_seo_focus_keyword' => 'rankbix_seo_focus_keyword',
+            '_rankbix_seo_canonical'     => 'rankbix_seo_canonical',
+        ];
+        foreach ( $text_fields as $meta_key => $post_key ) {
+            if ( isset( $_POST[ $post_key ] ) ) {
+                // update_post_meta( $post_id, $meta_key, sanitize_text_field( $_POST[ $post_key ] ) );
+				$value = sanitize_text_field( wp_unslash( $_POST[ $post_key ] ) );
+				update_post_meta( $post_id, $meta_key, $value );
+            }
+        }
+
+        update_post_meta( $post_id, '_rankbix_seo_noindex', isset( $_POST['rankbix_seo_noindex'] ) ? '1' : '0' );
+
+        if ( isset( $_POST['rankbix_seo_og_image_id'] ) ) {
+            update_post_meta( $post_id, '_rankbix_seo_og_image_id', (int) $_POST['rankbix_seo_og_image_id'] );
+        }
+
+        foreach ( [ 'nofollow', 'noarchive', 'nosnippet' ] as $rf ) {
+            update_post_meta( $post_id, '_rankbix_seo_' . $rf, isset( $_POST[ 'rankbix_seo_' . $rf ] ) ? '1' : '0' );
+        }
+
+        if ( isset( $_POST['rankbix_seo_maxsnippet'] ) && $_POST['rankbix_seo_maxsnippet'] !== '' ) {
+            update_post_meta( $post_id, '_rankbix_seo_maxsnippet', (int) $_POST['rankbix_seo_maxsnippet'] );
+        } else {
+            delete_post_meta( $post_id, '_rankbix_seo_maxsnippet' );
+        }
+
+        // update_post_meta( $post_id, '_rankbix_seo_schema_type', sanitize_text_field( $_POST['rankbix_seo_schema_type'] ?? 'auto' ) );
+		$schema_type = isset( $_POST['rankbix_seo_schema_type'] ) 
+			? sanitize_text_field( wp_unslash( $_POST['rankbix_seo_schema_type'] ) ) 
+			: 'auto';
+
+		update_post_meta( $post_id, '_rankbix_seo_schema_type', $schema_type );
+
+        foreach ( [ 'review_rating', 'review_author', 'review_item', 'product_price', 'product_currency', 'product_brand', 'howto_totaltime' ] as $sm ) {
+            // update_post_meta( $post_id, '_rankbix_seo_' . $sm, sanitize_text_field( $_POST[ 'rankbix_seo_' . $sm ] ?? '' ) );
+			update_post_meta(
+				$post_id,
+				'_rankbix_seo_' . $sm,
+				sanitize_text_field( wp_unslash( $_POST[ 'rankbix_seo_' . $sm ] ?? '' ) )
+			);
+        }
+        // update_post_meta( $post_id, '_rankbix_seo_product_avail', sanitize_text_field( $_POST['rankbix_seo_product_avail'] ?? 'InStock' ) );
+		update_post_meta(
+			$post_id,
+			'_rankbix_seo_product_avail',
+			sanitize_text_field( wp_unslash( $_POST['rankbix_seo_product_avail'] ?? 'InStock' ) )
+		);
+
+        $steps_raw = isset( $_POST['rankbix_seo_howto_steps'] )
+            ? wp_unslash( $_POST['rankbix_seo_howto_steps'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- array sanitized per-element in foreach below
+            : [];
+
+		// sanitize each step
+		$steps = [];
+		if ( is_array( $steps_raw ) ) {
+			foreach ( $steps_raw as $step ) {
+				$name = isset( $step['name'] ) ? sanitize_text_field( $step['name'] ) : '';
+				$text = isset( $step['text'] ) ? sanitize_textarea_field( $step['text'] ) : '';
+				if ( $name || $text ) {
+					$steps[] = [ 'name' => $name, 'text' => $text ];
+				}
+			}
+		}
+
+		update_post_meta( $post_id, '_rankbix_seo_howto_steps', $steps );
+
+        update_post_meta( $post_id, '_rankbix_seo_toc_enabled', isset( $_POST['rankbix_seo_toc_enabled'] ) ? '1' : '0' );
+        $toc_title = isset( $_POST['rankbix_seo_toc_title'] ) 
+			? sanitize_text_field( wp_unslash( $_POST['rankbix_seo_toc_title'] ) ) 
+			: 'Table of Contents';
+
+		update_post_meta( $post_id, '_rankbix_seo_toc_title', $toc_title );
+
+         
+        // FAQ is submitted as an array of {q,a} pairs. Preserve structure and sanitize each field.
+        $faq_raw = [];
+        if ( isset( $_POST['rankbix_seo_faq'] ) && is_array( $_POST['rankbix_seo_faq'] ) ) {
+            $faq_raw = map_deep( wp_unslash( $_POST['rankbix_seo_faq'] ), 'sanitize_text_field' );
+        }
+        if ( ! is_array( $faq_raw ) ) {
+            $faq_raw = [];
+        }
+
+        $faq = [];
+        foreach ( $faq_raw as $item ) {
+            if ( ! is_array( $item ) ) {
+                continue;
+            }
+            $q = isset( $item['q'] ) ? sanitize_text_field( $item['q'] ) : '';
+            $a = isset( $item['a'] ) ? sanitize_textarea_field( $item['a'] ) : '';
+            if ( $q || $a ) {
+                $faq[] = [ 'q' => $q, 'a' => $a ];
+            }
+        }
+        update_post_meta( $post_id, '_rankbix_seo_faq', $faq );
+
+        update_post_meta( $post_id, '_rankbix_seo_cornerstone', isset( $_POST['rankbix_seo_cornerstone'] ) ? '1' : '0' );
+
+        $extra_kws = [];
+        for ( $ki = 2; $ki <= 5; $ki++ ) {
+            $kv = isset( $_POST[ 'rankbix_seo_focus_kw_' . $ki ] ) ? sanitize_text_field( wp_unslash( $_POST[ 'rankbix_seo_focus_kw_' . $ki ] ) ) : '';
+            if ( $kv ) $extra_kws[] = $kv;
+        }
+        update_post_meta( $post_id, '_rankbix_seo_focus_keywords_extra', implode( ',', $extra_kws ) );
+
+        foreach ( [ 'product_gtin', 'product_mpn', 'product_condition' ] as $wf ) {
+            $value = isset( $_POST[ 'rankbix_seo_' . $wf ] ) ? sanitize_text_field( wp_unslash( $_POST[ 'rankbix_seo_' . $wf ] ) ) : '';
+
+          update_post_meta( $post_id, '_rankbix_seo_' . $wf, $value );
+        }
+    }
+
+    public function add_score_column( array $cols ): array {
+        $cols['rankbix_seo_seo_score'] = '<span title="RankBix SEO Score">SEO Score</span>';
+        return $cols;
+    }
+
+    public function render_score_column( string $col, int $post_id ): void {
+        if ( $col !== 'rankbix_seo_seo_score' ) return;
+        $post  = get_post( $post_id );
+        $title = get_post_meta( $post_id, '_rankbix_seo_title', true );
+        $desc  = get_post_meta( $post_id, '_rankbix_seo_description', true );
+        $kw    = get_post_meta( $post_id, '_rankbix_seo_focus_keyword', true );
+        $corn  = get_post_meta( $post_id, '_rankbix_seo_cornerstone', true );
+        $score = $this->calculate_score( $post, $title, $desc, $kw );
+        $color = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $kw ? '#c0392b' : '#bdc3c7' ) );
+        $label = $score >= 70 ? 'Good' : ( $score >= 40 ? 'OK' : ( $kw ? 'Poor' : 'No KW' ) );
+        $edit  = get_edit_post_link( $post_id ) . '#rankbix-seo-meta-box';
+        $cls = 'rankbix-seo-score-' . $post_id;
+        $bg_style = 'background:' . esc_attr( $color ) . ';';
+        $label_style = 'color:' . esc_attr( $color ) . ';';
+        echo '<a href="' . esc_url( $edit ) . '" class="' . esc_attr( $cls ) . ' rankbix-seo-inline-label">';
+        ?>
+        <span class="rankbix-seo-avatar-badge" style="<?php echo esc_attr( $bg_style ); ?>">
+            <?php echo esc_html( $score ); ?>
+        </span>
+
+        <span class="rankbix-seo-badge-label" style="<?php echo esc_attr( $label_style ); ?>">
+            <?php echo esc_html( $label ); ?>
+        </span>
+        <?php
+        if ( $corn === '1' ) echo ' <span title="Cornerstone Content" class="rankbix-seo-cornerstone-badge">[C]</span>';
+        echo '</a>';
+    }
+
+    private function calculate_score( WP_Post $post, string $title, string $desc, string $kw ): int {
+        if ( ! $kw ) return 0;
+        $score   = 0;
+        $kw_l    = strtolower( trim( $kw ) );
+        $content = strtolower( wp_strip_all_tags( $post->post_content ) );
+        $tlen    = strlen( $title );
+        $dlen    = strlen( $desc );
+        $words   = str_word_count( $content );
+
+        if ( strpos( strtolower( $title ), $kw_l ) !== false ) $score += 15;
+        if ( strpos( strtolower( $desc ), $kw_l ) !== false )  $score += 15;
+        if ( $tlen >= 40 && $tlen <= 65 )                      $score += 10;
+        if ( $dlen >= 120 && $dlen <= 160 )                    $score += 10;
+        if ( strpos( $content, $kw_l ) !== false )             $score += 10;
+        if ( strpos( strtolower( $post->post_name ), str_replace( ' ', '-', $kw_l ) ) !== false ) $score += 10;
+        if ( has_post_thumbnail( $post ) )                     $score += 5;
+        if ( $words >= 300 )                                   $score += 5;
+        if ( $words >= 600 )                                   $score += 5;
+        if ( get_post_meta( $post->ID, '_rankbix_seo_og_image_id', true ) ) $score += 5;
+        if ( ! empty( get_post_meta( $post->ID, '_rankbix_seo_faq', true ) ) ) $score += 5;
+        if ( get_post_meta( $post->ID, '_rankbix_seo_canonical', true ) ) $score += 5;
+        return min( 100, $score );
+    }
+
+    public function cornerstone_filter_dropdown(): void {
+		global $typenow;
+
+		if ( ! in_array( $typenow, [ 'post', 'page' ], true ) ) {
+			return;
+		}
+
+		$current = '';
+
+		if (
+			isset( $_GET['rankbix_seo_cornerstone'], $_GET['rankbix_seo_cornerstone_nonce'] ) &&
+			wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['rankbix_seo_cornerstone_nonce'] ) ), 'rankbix_seo_cornerstone_filter' )
+		) {
+			$current = sanitize_key( wp_unslash( $_GET['rankbix_seo_cornerstone'] ) );
+		}
+
+        echo '<select name="rankbix_seo_cornerstone" class="rankbix-seo-input-small">';
+		echo '<option value="">— All Posts —</option>';
+		echo '<option value="1"' . selected( $current, '1', false ) . '>Cornerstone only</option>';
+		echo '<option value="0"' . selected( $current, '0', false ) . '>Non-cornerstone</option>';
+		echo '</select>';
+
+		wp_nonce_field( 'rankbix_seo_cornerstone_filter', 'rankbix_seo_cornerstone_nonce' );
+	}
+
+    public function cornerstone_filter_query( WP_Query $query ): void {
+		global $pagenow, $typenow;
+
+		if ( ! is_admin() || $pagenow !== 'edit.php' ) {
+			return;
+		}
+
+		$filter = '';
+
+		if (
+			isset( $_GET['rankbix_seo_cornerstone'], $_GET['rankbix_seo_cornerstone_nonce'] ) &&
+			wp_verify_nonce(
+				sanitize_text_field( wp_unslash( $_GET['rankbix_seo_cornerstone_nonce'] ) ),
+				'rankbix_seo_cornerstone_filter'
+			)
+		) {
+			$filter = sanitize_key( wp_unslash( $_GET['rankbix_seo_cornerstone'] ) );
+		}
+
+		if ( $filter === '' ) {
+			return;
+		}
+
+		$meta_query = $query->get( 'meta_query' ) ?: [];
+
+		if ( $filter === '1' ) {
+			$meta_query[] = [
+				'key'     => '_rankbix_seo_cornerstone',
+				'value'   => '1',
+				'compare' => '='
+			];
+		} else {
+			$meta_query[] = [
+				'relation' => 'OR',
+				[
+					'key'     => '_rankbix_seo_cornerstone',
+					'value'   => '0',
+					'compare' => '='
+				],
+				[
+					'key'     => '_rankbix_seo_cornerstone',
+					'compare' => 'NOT EXISTS'
+				],
+			];
+		}
+
+		$query->set( 'meta_query', $meta_query );
+	}
+
+	public function ajax_link_suggest(): void {
+		check_ajax_referer( 'rankbix_seo_link_suggest', 'nonce' );
+		if ( ! current_user_can( 'edit_posts' ) ) {
+			wp_send_json_error( 'Unauthorized' );
+		}
+
+		$post_id = isset( $_POST['post_id'] )
+			? absint( wp_unslash( $_POST['post_id'] ) )
+			: 0;
+
+		$kw = isset( $_POST['kw'] )
+			? sanitize_text_field( wp_unslash( $_POST['kw'] ) )
+			: '';
+
+		if ( ! $post_id ) {
+			wp_send_json_error( 'No post ID' );
+		}
+
+		$post    = get_post( $post_id );
+		$content = wp_strip_all_tags( $post->post_content ?? '' );
+
+		$search_terms = array_filter( array_unique( array_merge(
+			$kw ? [ $kw ] : [],
+			$this->extract_key_phrases( $content, 3 )
+		) ) );
+
+		$suggestions = [];
+		$seen_ids    = [ $post_id ];
+		$max_suggest = 8;
+
+		foreach ( $search_terms as $term ) {
+			if ( count( $suggestions ) >= $max_suggest ) {
+				break;
+			}
+
+			// Get posts and pages matching the term
+			$results = get_posts( [
+				'post_type'      => [ 'post', 'page' ],
+				'post_status'    => 'publish',
+				'posts_per_page' => 4,
+				's'              => $term,
+			] );
+
+			// Filter out already seen IDs in PHP
+			$results = array_filter(
+				$results,
+				function( $r ) use ( $seen_ids ) {
+					return ! in_array( $r->ID, $seen_ids, true );
+				}
+			);
+
+			// Add filtered results to suggestions
+			foreach ( $results as $r ) {
+				$seen_ids[] = $r->ID;
+				$suggestions[] = [
+					'id'    => $r->ID,
+					'title' => $r->post_title,
+					'url'   => get_permalink( $r ),
+					'term'  => $term,
+					'kw'    => get_post_meta( $r->ID, '_rankbix_seo_focus_keyword', true ),
+				];
+
+				if ( count( $suggestions ) >= $max_suggest ) {
+					break;
+				}
+			}
+		}
+
+		wp_send_json_success( [ 'suggestions' => $suggestions ] );
+	}
+
+    private function extract_key_phrases( string $content, int $limit ): array {
+        $stop  = [ 'the','and','for','are','but','not','you','all','this','that','with','have','from','they','will','been','has','had','was','were','can','than','then','when','into','more','also','just','your','their','what','about','which','would' ];
+        $words = preg_split( '/\s+/', strtolower( wp_strip_all_tags( $content ) ) );
+        $freq  = [];
+        foreach ( $words as $w ) {
+            $w = preg_replace( '/[^a-z]/', '', $w );
+            if ( strlen( $w ) < 4 || in_array( $w, $stop ) ) continue;
+            $freq[ $w ] = ( $freq[ $w ] ?? 0 ) + 1;
+        }
+        arsort( $freq );
+        return array_slice( array_keys( $freq ), 0, $limit );
+    }
+}

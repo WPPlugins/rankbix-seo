@@ -1,0 +1,33 @@
+.rankbix-seo-toc {
+    background: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-left: 4px solid var(--wp-rankbix-seo-color);
+    border-radius: 0 6px 6px 0;
+    padding: 16px 20px;
+    margin: 20px 0;
+    display: inline-block;
+    min-width: 200px;
+    max-width: 100%;
+}
+.rankbix-seo-toc-title {
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 10px;
+    color: #333;
+}
+.rankbix-seo-toc ol,
+.rankbix-seo-toc-list {
+    margin: 0;
+    padding-left: 20px;
+}
+.rankbix-seo-toc li {
+    margin: 5px 0;
+    font-size: 14px;
+}
+.rankbix-seo-toc a {
+    color: var(--wp-rankbix-seo-color);
+    text-decoration: none;
+}
+.rankbix-seo-toc a:hover {
+    text-decoration: underline;
+}

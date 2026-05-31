@@ -1,0 +1,121 @@
+<?php
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+    exit;
+}
+
+global $wpdb;
+
+/**
+ * Delete all _rankbix_seo_% postmeta safely
+ */
+$rankbix_seo_meta_key_like = '_rankbix_seo_%';
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+$rankbix_seo_post_ids = $wpdb->get_col(
+    $wpdb->prepare(
+        "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+        $rankbix_seo_meta_key_like
+    )
+);
+
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+$wpdb->query(
+    $wpdb->prepare(
+        "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+        $rankbix_seo_meta_key_like
+    )
+);
+
+// Clear cache for affected posts
+if ( ! empty( $rankbix_seo_post_ids ) ) {
+    foreach ( $rankbix_seo_post_ids as $rankbix_seo_post_id ) {
+        wp_cache_delete( $rankbix_seo_post_id, 'post_meta' );
+    }
+}
+
+/**
+ * Drop redirects table and related options
+ */
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_seo_redirects" );
+delete_option( 'rankbix_seo_redirects_table_ready' );
+
+/**
+ * Delete all plugin options
+ */
+$rankbix_seo_all_options = array(
+    // Core SEO settings
+    'rankbix_seo_settings',
+    'rankbix_seo_redirects',
+    'rankbix_seo_separator',
+    'rankbix_seo_site_description',
+    'rankbix_seo_home_title',
+    'rankbix_seo_home_description',
+    'rankbix_seo_og_default_image',
+    'rankbix_seo_twitter_card',
+    'rankbix_seo_noindex_archives',
+    'rankbix_seo_noindex_search',
+    'rankbix_seo_robots_extra',
+    'rankbix_seo_breadcrumb_sep',
+    'rankbix_seo_schema_type',
+    'rankbix_seo_local_name',
+    'rankbix_seo_local_type',
+    'rankbix_seo_local_phone',
+    'rankbix_seo_local_address',
+    'rankbix_seo_local_city',
+    'rankbix_seo_local_country',
+    'rankbix_seo_keyword_analysis',
+    'rankbix_seo_sitemap_enabled',
+    'rankbix_seo_sitemap_format',
+    'rankbix_seo_sitemap_autoping',
+    // API keys — must be deleted on uninstall
+    'rankbix_seo_anthropic_key',
+    'rankbix_seo_openai_key',
+    'rankbix_seo_gemini_key',
+    'rankbix_seo_groq_key',
+    'rankbix_seo_cohere_key',
+    // AI preferences
+    'rankbix_seo_ai_send_content',
+    'rankbix_seo_ai_model_openai',
+    'rankbix_seo_ai_model_claude',
+    'rankbix_seo_ai_model_gemini',
+    'rankbix_seo_ai_model_groq',
+    'rankbix_seo_ai_model_cohere',
+    // Webmaster verification
+    'rankbix_seo_verify_google',
+    'rankbix_seo_verify_bing',
+    'rankbix_seo_verify_pinterest',
+    'rankbix_seo_verify_yandex',
+    // Duplicate Page settings
+    'rankbix_seo_duplicate_enabled',
+    'rankbix_seo_duplicate_roles',
+    'rankbix_seo_duplicate_post_types',
+    'rankbix_seo_duplicate_link_locations',
+    'rankbix_seo_duplicate_status',
+    'rankbix_seo_duplicate_redirect',
+    'rankbix_seo_duplicate_link_title',
+    'rankbix_seo_duplicate_title_prefix',
+    'rankbix_seo_duplicate_title_suffix',
+    // legacy key names written by activation before the fix
+    'rankbix_seo_duplicate_prefix',
+    'rankbix_seo_duplicate_suffix',
+    'rankbix_seo_duplicate_copy_meta',
+    'rankbix_seo_duplicate_copy_taxonomies',
+    'rankbix_seo_duplicate_keep_author',
+    'rankbix_seo_duplicate_copy_author',
+    'rankbix_seo_duplicate_copy_slug',
+);
+foreach ( $rankbix_seo_all_options as $rankbix_seo_option ) {
+    delete_option( $rankbix_seo_option );
+}
+
+// Delete dynamic per-post-type template options (rankbix_seo_tpl_*)
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+$rankbix_seo_tpl_options = $wpdb->get_col(
+    $wpdb->prepare(
+        "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+        'rankbix_seo_tpl_%'
+    )
+);
+foreach ( $rankbix_seo_tpl_options as $rankbix_seo_tpl_option ) {
+    delete_option( $rankbix_seo_tpl_option );
+}

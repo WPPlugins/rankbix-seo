@@ -1,0 +1,5 @@
+/* RankBix SEO - Suppress third-party admin notices on rankbix-seo pages */
+#wpbody-content .notice:not(.rankbix-seo-notice),
+#wpbody-content .updated:not(.rankbix-seo-notice),
+#wpbody-content .update-nag { display: none !important; }
+.rankbix-seo-notice { display: flex !important; }

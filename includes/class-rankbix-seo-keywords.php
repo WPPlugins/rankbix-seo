@@ -1,0 +1,47 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
+class RankBixSEO_Keywords {
+
+    public function __construct() {
+        // Intentionally empty — keyword analysis logic lives in RankBixSEO_Meta (AJAX handler).
+        // This class exists as an extension point for future standalone analysis features.
+    }
+
+    /**
+     * Run basic on-page checks for a keyword against a post.
+     * Returns an array of result arrays with 'pass' and 'text' keys.
+     *
+     * @param  WP_Post $post
+     * @param  string  $keyword
+     * @return array
+     */
+    public static function analyse( WP_Post $post, string $keyword ): array {
+        $kw      = strtolower( trim( $keyword ) );
+        $content = wp_strip_all_tags( $post->post_content );
+        $title   = get_post_meta( $post->ID, '_rankbix_seo_title', true ) ?: get_the_title( $post );
+        $desc    = get_post_meta( $post->ID, '_rankbix_seo_description', true );
+        $results = [];
+
+        $results[] = [
+            'pass' => strpos( strtolower( $title ), $kw ) !== false,
+            'text' => 'Keyword in SEO title',
+        ];
+        $results[] = [
+            'pass' => strpos( strtolower( $desc ), $kw ) !== false,
+            'text' => 'Keyword in meta description',
+        ];
+        $results[] = [
+            'pass' => strpos( strtolower( $post->post_name ), str_replace( ' ', '-', $kw ) ) !== false,
+            'text' => 'Keyword in URL slug',
+        ];
+
+        $word_count = str_word_count( $content );
+        $results[]  = [
+            'pass' => $word_count >= 300,
+            'text' => "Content length ($word_count words — aim for 300+)",
+        ];
+
+        return $results;
+    }
+}

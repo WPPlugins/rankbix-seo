@@ -1,0 +1,47 @@
+/* RankBix SEO - Bulk SEO Editor */
+
+.rankbix-seo-bulk-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+.rankbix-seo-bulk-table th { padding: 9px 10px; text-align: left; font-size: 11px; font-weight: 700; color: #50575e; border-bottom: 2px solid #e0e0e0; background: #f8f9fa; }
+.rankbix-seo-bulk-table td { padding: 8px 10px; border-bottom: 1px solid #f5f5f5; vertical-align: top; }
+.rankbix-seo-bulk-table tr:hover td { background: #fafafa; }
+.rankbix-seo-bulk-table tr.changed td { background: #fff8e1; }
+.rankbix-seo-bulk-table tr:last-child td { border-bottom: none; }
+
+.rankbix-seo-bulk-post-title { display: block; font-weight: 600; color: #2c3338; margin-bottom: 2px; }
+.rankbix-seo-bulk-post-meta { font-size: 11px; color: #999; }
+.rankbix-seo-bulk-post-meta a { color: var(--wp-rankbix-seo-color); }
+
+.rankbix-seo-bulk-input { width: 100%; font-size: 12px; padding: 5px 7px; border: 1px solid #ddd; border-radius: 3px; font-family: inherit; box-sizing: border-box; }
+.rankbix-seo-bulk-input:focus { border-color: var(--wp-rankbix-seo-color); outline: none; }
+.rankbix-seo-bulk-input.good { border-color: #a5d6a7; }
+.rankbix-seo-bulk-input.warn { border-color: #ffb300; }
+
+.rankbix-seo-title-input  { min-height: 0; }
+.rankbix-seo-desc-input   { min-height: 50px; resize: vertical; }
+
+.rankbix-seo-char-count { font-size: 11px; font-weight: 600; margin-top: 2px; color: #999; }
+.rankbix-seo-char-count.good { color: #2e7d32; }
+.rankbix-seo-char-count.warn { color: #e65100; }
+.rankbix-seo-char-count.bad  { color: #c62828; }
+
+.rankbix-seo-score-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 3px; }
+
+.rankbix-seo-cpt-filter { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.rankbix-seo-cpt-btn { padding: 5px 12px; border-radius: 3px; font-size: 12px; text-decoration: none; border: 1px solid #ddd; background: #fff; color: #555; }
+.rankbix-seo-cpt-btn.active { background: var(--wp-rankbix-seo-color); color: #fff; border-color: var(--wp-rankbix-seo-color); }
+.rankbix-seo-cpt-btn:hover { border-color: var(--wp-rankbix-seo-color); color: var(--wp-rankbix-seo-color); }
+.rankbix-seo-cpt-btn.active:hover { background: #005d8c; color: #fff; }
+
+.rankbix-seo-bulk-toolbar {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rankbix-seo-bulk-legend { margin-left: auto; display: flex; gap: 10px; font-size: 11px; align-items: center; }

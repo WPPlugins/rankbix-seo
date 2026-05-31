@@ -1,0 +1,381 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
+class RankBixSEO_Schema {
+
+    public function __construct() {
+        add_action( 'wp_head', [ $this, 'output_schema' ], 3 );
+    }
+
+    public function output_schema(): void {
+        $schemas = [];
+
+        if ( is_front_page() || is_home() ) {
+            /**
+             * Filter the WebSite schema array.
+             *
+             * @since 1.3.0
+             * @param array $schema The WebSite schema data.
+             */
+            $schemas[] = apply_filters( 'rankbix_seo_website_schema', $this->website_schema() );
+
+            $local = $this->local_business_schema();
+            if ( $local ) {
+                /**
+                 * Filter the LocalBusiness schema array.
+                 *
+                 * @since 1.3.0
+                 * @param array $schema The LocalBusiness schema data.
+                 */
+                $schemas[] = apply_filters( 'rankbix_seo_local_business_schema', $local );
+            }
+        }
+
+        if ( is_singular() ) {
+            global $post;
+            $schema_type = get_post_meta( $post->ID, '_rankbix_seo_schema_type', true ) ?: 'auto';
+
+            if ( $schema_type === 'review' ) {
+                $s = $this->review_schema();
+                if ( $s ) {
+                    /**
+                     * Filter the Review schema array for the current post.
+                     *
+                     * @since 1.3.0
+                     * @param array   $schema The Review schema data.
+                     * @param WP_Post $post   Current post object.
+                     */
+                    $schemas[] = apply_filters( 'rankbix_seo_review_schema', $s, $post );
+                }
+            } elseif ( $schema_type === 'product' ) {
+                $s = $this->product_schema();
+                if ( $s ) {
+                    /**
+                     * Filter the Product schema array for the current post.
+                     *
+                     * @since 1.3.0
+                     * @param array   $schema The Product schema data.
+                     * @param WP_Post $post   Current post object.
+                     */
+                    $schemas[] = apply_filters( 'rankbix_seo_product_schema', $s, $post );
+                }
+            } elseif ( $schema_type === 'howto' ) {
+                $s = $this->howto_schema();
+                if ( $s ) {
+                    /**
+                     * Filter the HowTo schema array for the current post.
+                     *
+                     * @since 1.3.0
+                     * @param array   $schema The HowTo schema data.
+                     * @param WP_Post $post   Current post object.
+                     */
+                    $schemas[] = apply_filters( 'rankbix_seo_howto_schema', $s, $post );
+                }
+            } elseif ( $schema_type !== 'none' ) {
+                if ( is_singular( 'post' ) ) {
+                    /**
+                     * Filter the Article schema array for the current post.
+                     *
+                     * @since 1.3.0
+                     * @param array   $schema The Article schema data.
+                     * @param WP_Post $post   Current post object.
+                     */
+                    $schemas[] = apply_filters( 'rankbix_seo_article_schema', $this->article_schema(), $post );
+                } elseif ( is_singular( 'page' ) ) {
+                    /**
+                     * Filter the WebPage schema array for the current page.
+                     *
+                     * @since 1.3.0
+                     * @param array   $schema The WebPage schema data.
+                     * @param WP_Post $post   Current post object.
+                     */
+                    $schemas[] = apply_filters( 'rankbix_seo_webpage_schema', $this->webpage_schema(), $post );
+                }
+            }
+
+            $faq = $this->faq_schema();
+            if ( $faq ) {
+                /**
+                 * Filter the FAQPage schema array for the current post.
+                 *
+                 * @since 1.3.0
+                 * @param array   $schema The FAQPage schema data.
+                 * @param WP_Post $post   Current post object.
+                 */
+                $schemas[] = apply_filters( 'rankbix_seo_faq_schema', $faq, $post );
+            }
+        }
+
+        if ( ! is_front_page() && ! is_home() ) {
+            $breadcrumb = $this->breadcrumb_schema();
+            if ( $breadcrumb ) {
+                /**
+                 * Filter the BreadcrumbList schema array.
+                 *
+                 * @since 1.3.0
+                 * @param array $schema The BreadcrumbList schema data.
+                 */
+                $schemas[] = apply_filters( 'rankbix_seo_breadcrumb_schema', $breadcrumb );
+            }
+        }
+
+        /**
+         * Filter the full array of JSON-LD schema objects before they are output.
+         * Each item is an associative array representing one schema block.
+         * Remove items, add new ones, or modify existing ones here.
+         *
+         * @since 1.3.0
+         * @param array[]      $schemas Array of schema data arrays.
+         * @param WP_Post|null $post    Current post object, or null on non-singular pages.
+         */
+        $schemas = (array) apply_filters( 'rankbix_seo_schemas', $schemas, $post ?? null );
+
+        foreach ( $schemas as $schema ) {
+            if ( ! $schema ) continue;
+            echo '<script type="application/ld+json">' . wp_json_encode( $schema ) . '</script>' . "\n";
+        }
+    }
+
+    private function website_schema(): array {
+        return [
+            '@context'        => 'https://schema.org',
+            '@type'           => 'WebSite',
+            'name'            => get_bloginfo( 'name' ),
+            'url'             => home_url( '/' ),
+            'potentialAction' => [
+                '@type'       => 'SearchAction',
+                'target'      => [
+                    '@type'       => 'EntryPoint',
+                    'urlTemplate' => home_url( '/?s={search_term_string}' ),
+                ],
+                'query-input' => 'required name=search_term_string',
+            ],
+        ];
+    }
+
+    private function article_schema(): array {
+        global $post;
+        $og    = new RankBixSEO_OpenGraph();
+        $image = $og->get_og_image();
+
+        $schema = [
+            '@context'      => 'https://schema.org',
+            '@type'         => 'Article',
+            'headline'      => get_the_title( $post ),
+            'description'   => ( new RankBixSEO_Meta() )->get_description(),
+            'datePublished' => get_the_date( 'c', $post ),
+            'dateModified'  => get_the_modified_date( 'c', $post ),
+            'url'           => get_permalink( $post ),
+            'author'        => [
+                '@type' => 'Person',
+                'name'  => get_the_author_meta( 'display_name', $post->post_author ),
+                'url'   => get_author_posts_url( $post->post_author ),
+            ],
+            'publisher'     => [
+                '@type' => 'Organization',
+                'name'  => get_bloginfo( 'name' ),
+                'url'   => home_url( '/' ),
+            ],
+        ];
+
+        if ( $image ) {
+            $schema['image'] = [
+                '@type'  => 'ImageObject',
+                'url'    => $image['url'],
+                'width'  => $image['width'],
+                'height' => $image['height'],
+            ];
+        }
+
+        $cats = get_the_category( $post->ID );
+        if ( $cats ) $schema['articleSection'] = $cats[0]->name;
+
+        return $schema;
+    }
+
+    private function webpage_schema(): array {
+        global $post;
+        return [
+            '@context'    => 'https://schema.org',
+            '@type'       => 'WebPage',
+            'name'        => get_the_title( $post ),
+            'url'         => get_permalink( $post ),
+            'description' => ( new RankBixSEO_Meta() )->get_description(),
+        ];
+    }
+
+    private function breadcrumb_schema(): ?array {
+        $items    = [];
+        $position = 1;
+
+        $items[] = [
+            '@type'    => 'ListItem',
+            'position' => $position++,
+            'name'     => get_bloginfo( 'name' ),
+            'item'     => home_url( '/' ),
+        ];
+
+        if ( is_singular() ) {
+            global $post;
+            $cats = get_the_category( $post->ID );
+            if ( $cats ) {
+                $items[] = [
+                    '@type'    => 'ListItem',
+                    'position' => $position++,
+                    'name'     => $cats[0]->name,
+                    'item'     => get_category_link( $cats[0]->term_id ),
+                ];
+            }
+            $items[] = [
+                '@type'    => 'ListItem',
+                'position' => $position++,
+                'name'     => get_the_title( $post ),
+                'item'     => get_permalink( $post ),
+            ];
+        } elseif ( is_category() || is_tag() ) {
+            $items[] = [
+                '@type'    => 'ListItem',
+                'position' => $position++,
+                'name'     => single_term_title( '', false ),
+                'item'     => get_term_link( get_queried_object() ),
+            ];
+        }
+
+        if ( count( $items ) < 2 ) return null;
+
+        return [
+            '@context'        => 'https://schema.org',
+            '@type'           => 'BreadcrumbList',
+            'itemListElement' => $items,
+        ];
+    }
+
+    private function local_business_schema(): ?array {
+        $name = get_option( 'rankbix_seo_local_name', '' );
+        if ( ! $name ) return null;
+
+        return [
+            '@context'  => 'https://schema.org',
+            '@type'     => get_option( 'rankbix_seo_local_type', 'LocalBusiness' ),
+            'name'      => $name,
+            'url'       => home_url( '/' ),
+            'telephone' => get_option( 'rankbix_seo_local_phone', '' ),
+            'address'   => [
+                '@type'           => 'PostalAddress',
+                'streetAddress'   => get_option( 'rankbix_seo_local_address', '' ),
+                'addressLocality' => get_option( 'rankbix_seo_local_city', '' ),
+                'addressCountry'  => get_option( 'rankbix_seo_local_country', '' ),
+            ],
+        ];
+    }
+
+    private function faq_schema(): ?array {
+        global $post;
+        if ( ! $post ) return null;
+        $items = get_post_meta( $post->ID, '_rankbix_seo_faq', true );
+        if ( empty( $items ) || ! is_array( $items ) ) return null;
+
+        $entities = [];
+        foreach ( $items as $item ) {
+            $q = trim( $item['q'] ?? '' );
+            $a = trim( $item['a'] ?? '' );
+            if ( ! $q || ! $a ) continue;
+            $entities[] = [
+                '@type'          => 'Question',
+                'name'           => $q,
+                'acceptedAnswer' => [ '@type' => 'Answer', 'text' => $a ],
+            ];
+        }
+
+        if ( empty( $entities ) ) return null;
+
+        return [
+            '@context'   => 'https://schema.org',
+            '@type'      => 'FAQPage',
+            'mainEntity' => $entities,
+        ];
+    }
+
+    private function review_schema(): ?array {
+        global $post;
+        $rating = get_post_meta( $post->ID, '_rankbix_seo_review_rating', true );
+        if ( ! $rating ) return null;
+        $author = get_post_meta( $post->ID, '_rankbix_seo_review_author', true ) ?: get_the_author_meta( 'display_name', $post->post_author );
+        $item   = get_post_meta( $post->ID, '_rankbix_seo_review_item', true ) ?: get_the_title();
+        return [
+            '@context'      => 'https://schema.org',
+            '@type'         => 'Review',
+            'name'          => get_the_title(),
+            'url'           => get_permalink(),
+            'datePublished' => get_the_date( 'c', $post ),
+            'author'        => [ '@type' => 'Person', 'name' => $author ],
+            'itemReviewed'  => [ '@type' => 'Thing', 'name' => $item ],
+            'reviewRating'  => [ '@type' => 'Rating', 'ratingValue' => (float) $rating, 'bestRating' => 5, 'worstRating' => 1 ],
+            'description'   => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ),
+        ];
+    }
+
+    private function product_schema(): ?array {
+        global $post;
+        $price    = get_post_meta( $post->ID, '_rankbix_seo_product_price', true );
+        $currency = get_post_meta( $post->ID, '_rankbix_seo_product_currency', true ) ?: 'USD';
+        $avail    = get_post_meta( $post->ID, '_rankbix_seo_product_avail', true ) ?: 'InStock';
+        $brand    = get_post_meta( $post->ID, '_rankbix_seo_product_brand', true );
+        $rating   = get_post_meta( $post->ID, '_rankbix_seo_review_rating', true );
+        $schema   = [
+            '@context'    => 'https://schema.org',
+            '@type'       => 'Product',
+            'name'        => get_the_title(),
+            'url'         => get_permalink(),
+            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ),
+            'image'       => get_the_post_thumbnail_url( $post, 'large' ) ?: '',
+        ];
+        if ( $brand ) $schema['brand'] = [ '@type' => 'Brand', 'name' => $brand ];
+        if ( $price ) {
+            $schema['offers'] = [
+                '@type'         => 'Offer',
+                'price'         => (float) $price,
+                'priceCurrency' => strtoupper( $currency ),
+                'availability'  => 'https://schema.org/' . $avail,
+                'url'           => get_permalink(),
+            ];
+        }
+        if ( $rating ) {
+            $schema['aggregateRating'] = [ '@type' => 'AggregateRating', 'ratingValue' => (float) $rating, 'ratingCount' => 1, 'bestRating' => 5 ];
+        }
+        return $schema;
+    }
+
+    private function howto_schema(): ?array {
+        global $post;
+        $steps     = get_post_meta( $post->ID, '_rankbix_seo_howto_steps', true );
+        $totaltime = get_post_meta( $post->ID, '_rankbix_seo_howto_totaltime', true );
+        if ( empty( $steps ) || ! is_array( $steps ) ) return null;
+
+        $step_objs = [];
+        foreach ( $steps as $i => $step ) {
+            $name = trim( $step['name'] ?? '' );
+            $text = trim( $step['text'] ?? '' );
+            if ( ! $name && ! $text ) continue;
+            $step_objs[] = [
+                '@type' => 'HowToStep',
+                'name'  => $name ?: 'Step ' . ( $i + 1 ),
+                'text'  => $text,
+            ];
+        }
+
+        if ( empty( $step_objs ) ) return null;
+
+        $schema = [
+            '@context'    => 'https://schema.org',
+            '@type'       => 'HowTo',
+            'name'        => get_the_title(),
+            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ),
+            'step'        => $step_objs,
+        ];
+        if ( $totaltime ) $schema['totalTime'] = $totaltime;
+        $thumb = get_the_post_thumbnail_url( $post, 'large' );
+        if ( $thumb ) $schema['image'] = $thumb;
+        return $schema;
+    }
+}
