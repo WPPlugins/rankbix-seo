@@ -4,17 +4,17 @@ Tags: seo, sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Lightweight WordPress SEO plugin with meta tags, XML sitemaps, Open Graph, schema, redirects, image SEO, AI meta, and bulk editing.
+Lightweight WordPress SEO plugin with sitemaps, schema, redirects, AI meta, bulk editing, IndexNow, LLMs.txt, and 404 Monitor.
 
 == Description ==
 
 Rank Bix SEO is a lightweight, practical, and fully featured SEO plugin for WordPress. It helps website owners manage essential SEO settings without unnecessary bloat.
 
-With Rank Bix SEO, you can optimize meta titles and descriptions, improve social sharing previews, generate XML and HTML sitemaps, output Schema / JSON-LD structured data, manage redirects, improve image SEO, analyze focus keywords, add breadcrumbs, duplicate pages, and update SEO data in bulk.
+With Rank Bix SEO, you can optimize meta titles and descriptions, improve social sharing previews, generate XML and HTML sitemaps, output Schema / JSON-LD structured data, manage redirects, improve image SEO, analyze focus keywords, add breadcrumbs, duplicate pages, update SEO data in bulk, notify search engines instantly via IndexNow, serve an LLMs.txt file for AI systems, and monitor 404 errors.
 
 Rank Bix SEO is built for blogs, business websites, WooCommerce stores, agencies, developers, and custom WordPress projects that need clean SEO tools inside one simple plugin.
 
@@ -24,7 +24,7 @@ Rank Bix SEO is built for blogs, business websites, WooCommerce stores, agencies
 * Clean and familiar WordPress admin interface
 * Essential SEO tools without unnecessary complexity
 * Works with posts, pages, WooCommerce products, and public custom post types
-* Includes meta tags, social metadata, sitemaps, schema, redirects, breadcrumbs, image SEO, duplicate page, and bulk editing
+* Includes meta tags, social metadata, sitemaps, schema, redirects, breadcrumbs, image SEO, duplicate page, bulk editing, IndexNow, LLMs.txt, 404 Monitor, and broken link checking
 * Optional AI meta generator with your own API keys
 * Developer-friendly shortcodes and template functions
 * Built with performance-focused module structure
@@ -42,6 +42,11 @@ Rank Bix SEO is built for blogs, business websites, WooCommerce stores, agencies
 * Redirections
 * Bulk SEO Editor
 * AI Meta Generator
+* IndexNow
+* LLMs.txt
+* 404 Monitor
+* Broken Link Checker
+* Admin Toolbar Menu
 * Robots.txt controls
 * Canonical URLs
 * Local Business schema
@@ -236,6 +241,26 @@ Features include:
 * Smooth scroll anchor links
 * Customizable TOC title
 
+= IndexNow =
+
+Rank Bix SEO automatically notifies Bing, Yandex, and all IndexNow-participating search engines whenever a post or page is published or updated. It auto-generates and serves the required key verification file. Enable or disable in Settings → Tools.
+
+= LLMs.txt =
+
+Rank Bix SEO generates and serves /llms.txt at your domain root to help AI systems understand your site. Includes a customisable content editor and an opt-in setting to block common AI crawlers (GPTBot, Claude-Web, CCBot, Bytespider, PerplexityBot, and others) via robots.txt.
+
+= 404 Monitor =
+
+Rank Bix SEO logs all 404 errors to a dedicated database table (up to 500 entries, auto-pruned). The admin page shows the request URL, referrer, hit count, and last seen date. Clicking "+ Redirect" pre-fills the redirections form with the 404 URL for quick resolution.
+
+= Broken Link Checker =
+
+Rank Bix SEO includes an optional background broken link checker. A WP-Cron job runs twice daily checking external links in published post content using HTTP HEAD requests and stores up to 50 broken links. Disabled by default — opt-in in Settings → Tools.
+
+= Admin Toolbar Menu =
+
+Rank Bix SEO adds a quick-access menu to the WordPress admin toolbar with links to Dashboard, Settings, Redirections, Sitemap, Bulk SEO, and 404 Monitor. Includes an External Tools submenu with one-click links to Google PageSpeed Insights, Rich Results Test, Search Console, Facebook Sharing Debugger, and Schema Markup Validator — pre-filled with the current page URL on the front end.
+
 = Advanced SEO Settings =
 
 Rank Bix SEO includes advanced controls for technical SEO.
@@ -321,6 +346,7 @@ Rank Bix SEO includes simple admin settings sections:
 * Sitemap
 * Advanced
 * Local Business
+* Tools
 
 These sections help you manage the most important SEO features from one place.
 
@@ -426,6 +452,50 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.1.0 =
+
+**New Features**
+
+* Added IndexNow — automatically notifies Bing, Yandex, and all IndexNow-participating search engines when a post or page is published or updated. Auto-generates and serves the required key verification file.
+* Added LLMs.txt — serves /llms.txt describing your site to AI systems. Includes a customisable content editor and an opt-in setting to block common AI crawlers (GPTBot, Claude-Web, CCBot, Bytespider, PerplexityBot, and others) via robots.txt.
+* Added 404 Monitor — logs all 404 errors to a dedicated database table (up to 500 entries, auto-pruned). Admin page shows URL, referrer, hit count, and last seen date. Clicking "+ Redirect" opens the redirections form with the URL pre-filled.
+* Added Broken Link Checker — background WP-Cron job (twice daily, 5 posts per run) checks external links in published post content using HTTP HEAD requests. Stores up to 50 broken links. Disabled by default; opt-in in Settings → Tools.
+* Added Tools settings tab — centralised settings for IndexNow, LLMs.txt, 404 Monitor, and Broken Link Checker.
+* Added WordPress toolbar (admin bar) menu with quick links to Dashboard, Settings, Redirections, Sitemap, Bulk SEO, and 404 Monitor.
+* Added External Tools submenu in the toolbar with one-click links to Google PageSpeed Insights, Google Rich Results Test, Google Search Console, Facebook Sharing Debugger, and Schema Markup Validator — pre-filled with the current page URL where applicable.
+
+**Security Fixes**
+
+* Fixed Gemini API key being sent as a URL query parameter (`?key=`). Key is now sent via the `X-Goog-Api-Key` header, keeping it out of server logs and browser history.
+* Fixed inverted condition in `fill_missing_alt()` and `fix_img_tag()` that would silently overwrite intentionally set alt text on images.
+* Fixed `rmsImportStatus()` using `innerHTML` with partially controlled content. Replaced with `textContent` and `createElement` to prevent potential XSS.
+* Fixed internal link suggestion results injecting unescaped `s.url` into `href` and `onclick` attributes. All URL values are now handled via `createElement` and `addEventListener`.
+* Fixed `sanitize_text_field()` being applied to `$_SERVER['REQUEST_URI']` before URL parsing, which stripped valid percent-encoded characters and caused redirect matching to fail for encoded URLs.
+* Added rate limiting (20 requests per user per hour) to the AI meta generation AJAX handler to prevent API quota exhaustion.
+* Added explicit `current_user_can('manage_options')` capability check to `render_duplicate_page()`.
+* Fixed `suppress_all_notices()` calling `remove_all_actions('admin_notices')`, which silently removed security alerts from other plugins (Wordfence, Jetpack, etc.) on RankBix SEO admin pages.
+
+**Bug Fixes**
+
+* Fixed Duplicate Page title prefix and suffix settings never taking effect. Activation wrote `rankbix_seo_duplicate_prefix` but the class read `rankbix_seo_duplicate_title_prefix`.
+* Fixed Google News sitemap always pinging Google regardless of the auto-ping setting.
+* Fixed date archive canonical URL returning an empty string. Now uses `get_year_link()`, `get_month_link()`, and `get_day_link()`.
+* Fixed HTML sitemap `the_content` filter replacing all post content on the virtual sitemap page instead of only the sitemap post.
+* Fixed duplicate Sitemap entry in robots.txt caused by both `RankBixSEO_Robots` and `RankBixSEO_Sitemap` independently appending the sitemap URL.
+
+**Performance**
+
+* XML sitemap output is now cached in a one-hour transient and automatically invalidated on `save_post` and `delete_post`.
+* AI provider model list is no longer fetched on every post editor page load. Now loaded lazily via AJAX only when the AI tab is opened, removing up to four blocking external HTTP requests per edit screen load.
+
+**Code Quality**
+
+* Removed all `// phpcs:ignoreFile` blanket suppressions from `class-rankbix-seo-admin.php`, `uninstall.php`, and `class-rankbix-seo-importer.php`. Replaced with targeted inline suppression comments where genuinely needed.
+* AIOSEO importer now processes records in batches of 100 instead of loading the entire table into memory.
+* `RankBixSEO_Admin::header()` and `footer()` made `public static`. `RankBixSEO_BulkEditor` now uses the shared header and footer, eliminating a duplicate nav implementation that was missing the 404 Monitor tab.
+* Removed orphaned nonce field emitted outside the `<form>` tag in the Bulk SEO Editor.
+* Removed duplicate `$raw_from` assignment and redundant triple `esc_sql()` calls in the redirections handler.
+
 = 1.0.0 =
 * Initial release.
 * SEO title and meta description management.
@@ -449,6 +519,9 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 * Webmaster verification tags.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Recommended update. Includes security fixes for Gemini API key exposure and image alt text handling, functional bug fixes for Duplicate Page settings and canonical URLs, performance improvements to the sitemap and AI tab, and four new features: IndexNow, LLMs.txt, 404 Monitor, Broken Link Checker.
 
 = 1.0.0 =
 Initial release.
@@ -513,3 +586,26 @@ You can disable automatic pings at **Rank Bix SEO → Settings → Sitemap → A
 
 Google Privacy Policy: https://policies.google.com/privacy
 Microsoft Privacy Statement: https://privacy.microsoft.com/en-us/privacystatement
+
+= IndexNow =
+
+When the IndexNow feature is enabled and a post or page is published or updated, Rank Bix SEO sends a single HTTP POST request to the IndexNow API endpoint to notify participating search engines (Bing, Yandex, and others) of the updated URL.
+
+* Endpoint: `https://api.indexnow.org/indexnow`
+* Data sent: your site hostname, a plugin-generated verification key, the URL of the verification key file, and the URL of the published/updated post or page. No post content or user data is sent.
+* When: only on post/page publish or update, and only if IndexNow is enabled in **Rank Bix SEO → Settings → Tools → IndexNow**.
+
+IndexNow is an open protocol. The `api.indexnow.org` endpoint is operated by Microsoft. Submitted URLs are shared with all IndexNow-participating search engines.
+
+IndexNow Privacy Policy: https://www.indexnow.org/privacypolicy
+Microsoft Privacy Statement: https://privacy.microsoft.com/en-us/privacystatement
+
+= Broken Link Checker =
+
+When the Broken Link Checker feature is enabled, Rank Bix SEO runs a background cron job that sends HTTP HEAD requests to external URLs found in your post content to check whether those links are still reachable.
+
+* Data sent: a standard HTTP HEAD request to each external URL found in your published post content. No post content, user data, or authentication credentials are included in these requests. The requests appear as ordinary browser-like HEAD requests to the destination server.
+* When: only via a background WP-Cron job (runs twice daily, 5 posts per run). The feature is **disabled by default** and must be explicitly enabled in **Rank Bix SEO → Settings → Tools → Broken Link Checker**.
+* Destinations: any external URLs present in your own published post content. These are third-party URLs you have already linked to; Rank Bix SEO does not choose or control them.
+
+No data from the broken link check is transmitted to Rank Bix SEO or any service operated by the plugin developer. Results are stored only in your own WordPress database.

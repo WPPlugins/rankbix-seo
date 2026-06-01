@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://wordpress.org/plugins/rankbix-seo/
  * Description: Lightweight SEO plugin for WordPress. Manage meta tags, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
- * Version:     1.0.0
+ * Version:     1.1.0
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.0.0' );
+define( 'RANKBIX_SEO_VERSION',  '1.1.0' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -49,6 +49,11 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-importer.php',
     'includes/class-rankbix-seo-news-sitemap.php',
     'includes/class-rankbix-seo-duplicate.php',
+    // v1.1 features
+    'includes/class-rankbix-seo-indexnow.php',
+    'includes/class-rankbix-seo-llms.php',
+    'includes/class-rankbix-seo-404-monitor.php',
+    'includes/class-rankbix-seo-broken-links.php',
 ];
 
 foreach ( $rankbix_seo_modules as $rankbix_seo_module ) {
@@ -89,6 +94,22 @@ final class RankBixSEO {
         new RankBixSEO_Importer();
         new RankBixSEO_NewsSitemap();
         new RankBixSEO_Duplicate();
+        // v1.1 features
+        new RankBixSEO_IndexNow();
+        new RankBixSEO_LLMsTxt();
+        new RankBixSEO_404Monitor();
+        new RankBixSEO_BrokenLinks();
+
+        // Flush rewrite rules once after a version upgrade so new rules take effect
+        // without requiring deactivate/reactivate.
+        add_action( 'admin_init', [ $this, 'maybe_flush_rewrite_rules' ] );
+    }
+
+    public function maybe_flush_rewrite_rules(): void {
+        if ( get_option( 'rankbix_seo_version' ) !== RANKBIX_SEO_VERSION ) {
+            flush_rewrite_rules();
+            update_option( 'rankbix_seo_version', RANKBIX_SEO_VERSION );
+        }
     }
 
     public function activate(): void {
@@ -124,15 +145,35 @@ final class RankBixSEO {
             }
         }
 
-        // Create redirects table immediately on activation so
-        // frontend redirects work before the admin page is visited.
+        // Create redirects table on activation.
         $admin = new RankBixSEO_Admin();
         $admin->maybe_create_redirects_table();
 
+        // Create 404 monitor table.
+        RankBixSEO_404Monitor::create_table();
+
+        // New feature defaults.
+        $new_defaults = [
+            'rankbix_seo_indexnow_enabled'    => 1,
+            'rankbix_seo_llmstxt_enabled'     => 1,
+            'rankbix_seo_block_ai_crawlers'   => 0,
+            'rankbix_seo_404_monitor_enabled' => 1,
+            'rankbix_seo_broken_links_enabled' => 0,
+            'rankbix_seo_serp_preview_device'  => 'desktop',
+        ];
+        foreach ( $new_defaults as $key => $value ) {
+            if ( false === get_option( $key ) ) {
+                add_option( $key, $value );
+            }
+        }
+
+        RankBixSEO_LLMsTxt::write_file();
         flush_rewrite_rules();
     }
 
     public function deactivate(): void {
+        RankBixSEO_BrokenLinks::deactivate();
+        RankBixSEO_LLMsTxt::delete_file();
         flush_rewrite_rules();
     }
 }

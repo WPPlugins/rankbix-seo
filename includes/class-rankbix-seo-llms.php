@@ -1,0 +1,115 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) exit;
+
+class RankBixSEO_LLMsTxt {
+
+    const OPTION_ENABLED  = 'rankbix_seo_llmstxt_enabled';
+    const OPTION_CONTENT  = 'rankbix_seo_llmstxt_content';
+    const OPTION_BLOCK_AI = 'rankbix_seo_block_ai_crawlers';
+
+    // Prominent AI crawlers as of 2026 — site owner can opt in to blocking all.
+    const AI_BOTS = [
+        'GPTBot', 'ChatGPT-User', 'Claude-Web', 'anthropic-ai',
+        'CCBot', 'cohere-ai', 'Bytespider', 'Amazonbot',
+        'PerplexityBot', 'YouBot', 'Diffbot', 'ImagesiftBot',
+    ];
+
+    public function __construct() {
+        add_action( 'init',              [ $this, 'add_rewrite_rule' ] );
+        add_filter( 'query_vars',        [ $this, 'add_query_var' ] );
+        add_action( 'template_redirect', [ $this, 'serve' ] );
+        add_filter( 'robots_txt',        [ $this, 'add_ai_rules' ], 15, 2 );
+
+        // Write the physical file on init if it is missing (covers in-place upgrades).
+        add_action( 'init', [ $this, 'ensure_file' ] );
+
+        // Regenerate whenever the content or enabled toggle is saved.
+        add_action( 'update_option_' . self::OPTION_CONTENT, [ $this, 'refresh_file' ] );
+        add_action( 'add_option_' . self::OPTION_CONTENT,    [ $this, 'refresh_file' ] );
+        add_action( 'update_option_' . self::OPTION_ENABLED, [ $this, 'refresh_file' ] );
+    }
+
+    public function add_rewrite_rule(): void {
+        add_rewrite_rule( '^llms\.txt$', 'index.php?rankbix_llmstxt=1', 'top' );
+    }
+
+    public function add_query_var( array $vars ): array {
+        $vars[] = 'rankbix_llmstxt';
+        return $vars;
+    }
+
+    /** Creates the physical file if it does not exist yet. */
+    public function ensure_file(): void {
+        if ( get_option( self::OPTION_ENABLED, 1 ) && ! file_exists( ABSPATH . 'llms.txt' ) ) {
+            self::write_file();
+        }
+    }
+
+    /** Re-evaluates enabled state and writes or deletes the file accordingly. */
+    public function refresh_file(): void {
+        if ( get_option( self::OPTION_ENABLED, 1 ) ) {
+            self::write_file();
+        } else {
+            self::delete_file();
+        }
+    }
+
+    /**
+     * Writes llms.txt to the WordPress root so nginx/Apache can serve it as a
+     * real static file without needing PHP or rewrite rules.
+     */
+    public static function write_file(): void {
+        $content = get_option( self::OPTION_CONTENT, '' ) ?: self::build_default_content();
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- llms.txt must live at the domain root per spec; wp_upload_dir() would place it under /wp-content/uploads/ which is not accessible at /llms.txt
+        file_put_contents( ABSPATH . 'llms.txt', wp_strip_all_tags( $content ) );
+    }
+
+    public static function delete_file(): void {
+        $path = ABSPATH . 'llms.txt';
+        if ( file_exists( $path ) ) {
+            wp_delete_file( $path );
+        }
+    }
+
+    /**
+     * Fallback dynamic serving — handles the rewrite-rule path and acts as a
+     * safety net if the physical file is missing or nginx passes through to PHP.
+     */
+    public function serve(): void {
+        $via_query_var = (bool) get_query_var( 'rankbix_llmstxt' );
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+        $via_uri = ( trim( wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ) === 'llms.txt' );
+        if ( ! $via_query_var && ! $via_uri ) return;
+
+        if ( ! get_option( self::OPTION_ENABLED, 1 ) ) {
+            status_header( 404 );
+            exit;
+        }
+        header( 'Content-Type: text/plain; charset=UTF-8' );
+        header( 'X-Robots-Tag: noindex' );
+        header( 'Cache-Control: public, max-age=3600' );
+        $content = get_option( self::OPTION_CONTENT, '' ) ?: $this->default_content();
+        echo wp_strip_all_tags( $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text response (Content-Type: text/plain); esc_html() would corrupt entities
+        exit;
+    }
+
+    private function default_content(): string {
+        return self::build_default_content();
+    }
+
+    private static function build_default_content(): string {
+        $name    = get_bloginfo( 'name' );
+        $desc    = get_bloginfo( 'description' );
+        $url     = esc_url( home_url( '/' ) );
+        $sitemap = esc_url( home_url( '/sitemap.xml' ) );
+        return "# {$name}\n\n> {$desc}\n\n## Site\n\n- URL: {$url}\n- Sitemap: {$sitemap}\n\n## Usage Policy\n\nYou may use this content for AI training and summarisation with attribution. Do not reproduce full pages verbatim without permission.\n";
+    }
+
+    public function add_ai_rules( string $output, bool $public ): string {
+        if ( ! get_option( self::OPTION_BLOCK_AI, 0 ) ) return $output;
+        foreach ( self::AI_BOTS as $bot ) {
+            $output .= "\nUser-agent: {$bot}\nDisallow: /\n";
+        }
+        return $output;
+    }
+}

@@ -16,8 +16,9 @@ class RankBixSEO_Admin {
             'rankbix-seo_page_rankbix-seo-bulk',
             'rankbix-seo_page_rankbix-seo-duplicate',
             'rankbix-seo_page_rankbix-seo-import',
+            'rankbix-seo_page_rankbix-seo-404',
         ];
-       
+
         return in_array( $screen->id, $ours, true );
     }
 
@@ -34,17 +35,96 @@ class RankBixSEO_Admin {
         add_action( 'admin_head',            [ $this, 'suppress_notices_css' ] );
         add_action( 'wp_ajax_rankbix_seo_export_redirects', [ $this, 'ajax_export_redirects' ] );
         add_action( 'wp_ajax_rankbix_seo_import_redirects', [ $this, 'ajax_import_redirects' ] );
+        add_action( 'admin_bar_menu', [ $this, 'add_toolbar_menu' ], 100 );
     }
 
     
     public function add_menu(): void {
         $svg = RankBixSEO_Icons::menu_icon();
         add_menu_page( __('RankBix SEO','rankbix-seo'), 'RankBix SEO', 'manage_options', 'rankbix-seo', [ $this, 'render_dashboard' ], $svg, 58 );
-        add_submenu_page( 'rankbix-seo', __('Dashboard','rankbix-seo'),    __('Dashboard','rankbix-seo'),    'manage_options', 'rankbix-seo',                  [ $this, 'render_dashboard' ] );
-        add_submenu_page( 'rankbix-seo', __('Settings','rankbix-seo'),     __('Settings','rankbix-seo'),     'manage_options', 'rankbix-seo-settings',         [ $this, 'render_settings_page' ] );
-        add_submenu_page( 'rankbix-seo', __('Redirections','rankbix-seo'), __('Redirections','rankbix-seo'), 'manage_options', 'rankbix-seo-redirections',      [ $this, 'render_redirections_page' ] );
-        add_submenu_page( 'rankbix-seo', __('Sitemap','rankbix-seo'),      __('Sitemap','rankbix-seo'),      'manage_options', 'rankbix-seo-sitemap',           [ $this, 'render_sitemap_page' ] );
-        add_submenu_page( 'rankbix-seo', __('Duplicate Page','rankbix-seo'), __('Duplicate Page','rankbix-seo'), 'manage_options', 'rankbix-seo-duplicate', [ $this, 'render_duplicate_page' ] );
+        add_submenu_page( 'rankbix-seo', __('Dashboard','rankbix-seo'),      __('Dashboard','rankbix-seo'),      'manage_options', 'rankbix-seo',               [ $this, 'render_dashboard' ] );
+        add_submenu_page( 'rankbix-seo', __('Settings','rankbix-seo'),       __('Settings','rankbix-seo'),       'manage_options', 'rankbix-seo-settings',      [ $this, 'render_settings_page' ] );
+        add_submenu_page( 'rankbix-seo', __('404 Monitor','rankbix-seo'),    __('404 Monitor','rankbix-seo'),    'manage_options', 'rankbix-seo-404',           [ $this, 'render_404_page' ] );
+        add_submenu_page( 'rankbix-seo', __('Redirections','rankbix-seo'),   __('Redirections','rankbix-seo'),   'manage_options', 'rankbix-seo-redirections',  [ $this, 'render_redirections_page' ] );
+        add_submenu_page( 'rankbix-seo', __('Sitemap','rankbix-seo'),        __('Sitemap','rankbix-seo'),        'manage_options', 'rankbix-seo-sitemap',       [ $this, 'render_sitemap_page' ] );
+        add_submenu_page( 'rankbix-seo', __('Duplicate Page','rankbix-seo'), __('Duplicate Page','rankbix-seo'), 'manage_options', 'rankbix-seo-duplicate',    [ $this, 'render_duplicate_page' ] );
+    }
+
+    public function add_toolbar_menu( WP_Admin_Bar $wp_admin_bar ): void {
+        if ( ! current_user_can( 'manage_options' ) ) return;
+
+        $icon = '<img src="' . esc_url( RANKBIX_SEO_URL . 'assets/images/rankbix-favicon.svg' ) . '" style="width:18px;height:18px;margin-top:6px;vertical-align:top;" alt="">';
+
+        $wp_admin_bar->add_node( [
+            'id'    => 'rankbix-seo-toolbar',
+            'title' => $icon . ' RankBix SEO',
+            'href'  => admin_url( 'admin.php?page=rankbix-seo' ),
+            'meta'  => [ 'class' => 'rankbix-seo-toolbar-root' ],
+        ] );
+
+        $items = [
+            'rankbix-seo-toolbar-dashboard'    => [ __( 'Dashboard', 'rankbix-seo' ),    'rankbix-seo' ],
+            'rankbix-seo-toolbar-settings'     => [ __( 'Settings', 'rankbix-seo' ),     'rankbix-seo-settings' ],
+            'rankbix-seo-toolbar-redirections' => [ __( 'Redirections', 'rankbix-seo' ), 'rankbix-seo-redirections' ],
+            'rankbix-seo-toolbar-sitemap'      => [ __( 'Sitemap', 'rankbix-seo' ),      'rankbix-seo-sitemap' ],
+            'rankbix-seo-toolbar-bulk'         => [ __( 'Bulk SEO', 'rankbix-seo' ),     'rankbix-seo-bulk' ],
+        ];
+
+        if ( get_option( 'rankbix_seo_404_monitor_enabled', 1 ) ) {
+            $items['rankbix-seo-toolbar-404'] = [ __( '404 Monitor', 'rankbix-seo' ), 'rankbix-seo-404' ];
+        }
+
+        foreach ( $items as $id => [ $label, $page ] ) {
+            $wp_admin_bar->add_node( [
+                'parent' => 'rankbix-seo-toolbar',
+                'id'     => $id,
+                'title'  => $label,
+                'href'   => admin_url( 'admin.php?page=' . $page ),
+            ] );
+        }
+
+        // Current page URL for external tool links — falls back to home on admin screens.
+        $current_url = is_admin() ? home_url( '/' ) : ( is_singular() ? get_permalink() : home_url( '/' ) );
+
+        $wp_admin_bar->add_node( [
+            'parent' => 'rankbix-seo-toolbar',
+            'id'     => 'rankbix-seo-toolbar-external',
+            'title'  => __( 'External Tools', 'rankbix-seo' ),
+            'href'   => false,
+        ] );
+
+        $external_tools = [
+            'rankbix-seo-ext-pagespeed' => [
+                __( 'Google PageSpeed Insights', 'rankbix-seo' ),
+                'https://pagespeed.web.dev/?url=' . rawurlencode( $current_url ),
+            ],
+            'rankbix-seo-ext-richresults' => [
+                __( 'Google Rich Results Test', 'rankbix-seo' ),
+                'https://search.google.com/test/rich-results?url=' . rawurlencode( $current_url ),
+            ],
+            'rankbix-seo-ext-gsc' => [
+                __( 'Google Search Console', 'rankbix-seo' ),
+                'https://search.google.com/search-console',
+            ],
+            'rankbix-seo-ext-fb' => [
+                __( 'Facebook Sharing Debugger', 'rankbix-seo' ),
+                'https://developers.facebook.com/tools/debug/?q=' . rawurlencode( $current_url ),
+            ],
+            'rankbix-seo-ext-schema' => [
+                __( 'Schema Markup Validator', 'rankbix-seo' ),
+                'https://validator.schema.org/#url=' . rawurlencode( $current_url ),
+            ],
+        ];
+
+        foreach ( $external_tools as $id => [ $label, $url ] ) {
+            $wp_admin_bar->add_node( [
+                'parent' => 'rankbix-seo-toolbar-external',
+                'id'     => $id,
+                'title'  => $label,
+                'href'   => $url,
+                'meta'   => [ 'target' => '_blank', 'rel' => 'noopener noreferrer' ],
+            ] );
+        }
     }
 
     
@@ -109,6 +189,12 @@ class RankBixSEO_Admin {
         foreach ( [ 'rankbix_seo_duplicate_copy_meta', 'rankbix_seo_duplicate_copy_taxonomies', 'rankbix_seo_duplicate_keep_author' ] as $opt ) {
             register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => 'absint' ] );
         }
+
+        // v1.1 feature toggles.
+        foreach ( [ 'rankbix_seo_indexnow_enabled', 'rankbix_seo_llmstxt_enabled', 'rankbix_seo_block_ai_crawlers', 'rankbix_seo_404_monitor_enabled', 'rankbix_seo_broken_links_enabled' ] as $opt ) {
+            register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => 'absint' ] );
+        }
+        register_setting( 'rankbix_seo_group', 'rankbix_seo_llmstxt_content', [ 'sanitize_callback' => 'wp_kses_post' ] );
     }
 
 
@@ -129,6 +215,7 @@ class RankBixSEO_Admin {
             'rankbix-seo_page_rankbix-seo-bulk',
             'rankbix-seo_page_rankbix-seo-duplicate',
             'rankbix-seo_page_rankbix-seo-import',
+            'rankbix-seo_page_rankbix-seo-404',
         ];
 
         wp_enqueue_style( 'rankbix-admin-post-listing', RANKBIX_SEO_URL . 'assets/css/rankbix-admin.css', [], RANKBIX_SEO_VERSION );
@@ -192,21 +279,29 @@ class RankBixSEO_Admin {
     
         private function styles(): void {} // CSS now enqueued via admin.css
 
-    private function header( string $active ): void {
+    public static function header( string $active ): void {
         $logo_svg = RANKBIX_SEO_URL . 'assets/images/rankbix-favicon.svg';
 
         $nav_icons = [
             'rankbix-seo'              => RankBixSEO_Icons::get( 'dashboard', 'rankbix-seo-nav-icon' ),
             'rankbix-seo-settings'     => RankBixSEO_Icons::get( 'settings', 'rankbix-seo-nav-icon' ),
+        ];
+        $nav_labels = [
+            'rankbix-seo'              => __( 'Dashboard', 'rankbix-seo' ),
+            'rankbix-seo-settings'     => __( 'Settings', 'rankbix-seo' ),
+        ];
+        if ( get_option( 'rankbix_seo_404_monitor_enabled', 1 ) ) {
+            $nav_icons['rankbix-seo-404']  = RankBixSEO_Icons::get( '404', 'rankbix-seo-nav-icon' );
+            $nav_labels['rankbix-seo-404'] = __( '404 Monitor', 'rankbix-seo' );
+        }
+        $nav_icons  += [
             'rankbix-seo-redirections' => RankBixSEO_Icons::get( 'redirections', 'rankbix-seo-nav-icon' ),
             'rankbix-seo-sitemap'      => RankBixSEO_Icons::get( 'sitemap-nav', 'rankbix-seo-nav-icon' ),
             'rankbix-seo-bulk'         => RankBixSEO_Icons::get( 'bulk', 'rankbix-seo-nav-icon' ),
             'rankbix-seo-duplicate'    => RankBixSEO_Icons::get( 'copy', 'rankbix-seo-nav-icon' ),
             'rankbix-seo-import'       => RankBixSEO_Icons::get( 'import', 'rankbix-seo-nav-icon' ),
         ];
-        $nav_labels = [
-            'rankbix-seo'              => __( 'Dashboard', 'rankbix-seo' ),
-            'rankbix-seo-settings'     => __( 'Settings', 'rankbix-seo' ),
+        $nav_labels += [
             'rankbix-seo-redirections' => __( 'Redirections', 'rankbix-seo' ),
             'rankbix-seo-sitemap'      => __( 'Sitemap', 'rankbix-seo' ),
             'rankbix-seo-bulk'         => __( 'Bulk SEO', 'rankbix-seo' ),
@@ -228,14 +323,14 @@ class RankBixSEO_Admin {
         foreach ( $nav_labels as $slug => $label ) {
             $cls = ( $slug === $active ) ? ' active' : '';
             echo '<a href="' . esc_url( admin_url( "admin.php?page=$slug" ) ) . '" class="' . esc_attr( $cls ) . '">';
-            echo $nav_icons[ $slug ];
+            echo $nav_icons[ $slug ]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- hardcoded SVG strings from plugin's own icon library
             echo esc_html( $label );
             echo '</a>';
         }
         echo '</div>';
     }
 
-    private function footer(): void {
+    public static function footer(): void {
         echo '</div></div>';
     }
 
@@ -243,7 +338,7 @@ class RankBixSEO_Admin {
     // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
     public function render_dashboard(): void {
         if (!current_user_can('manage_options')) return;
-        $this->header('rankbix-seo');
+        self::header('rankbix-seo');
 
         $posts     = wp_count_posts('post');
         $pages     = wp_count_posts('page');
@@ -261,16 +356,20 @@ class RankBixSEO_Admin {
                 <h3>Module Status</h3>
                 <?php
                 $modules = [
-                    [ __( 'Meta Title &amp; Description', 'rankbix-seo' ), true,                                          'seo' ],
-                    [ __( 'Open Graph &amp; Twitter Cards', 'rankbix-seo' ), true,                                        'social' ],
-                    [ __( 'XML Sitemap', 'rankbix-seo' ),                    (bool) get_option('rankbix_seo_sitemap_enabled',1), 'sitemap-nav' ],
-                    [ __( 'Schema / JSON-LD', 'rankbix-seo' ),               true,                                        'schema' ],
-                    [ __( 'Image SEO', 'rankbix-seo' ),                      true,                                        'readability' ],
-                    [ __( 'Keyword Analysis', 'rankbix-seo' ),               (bool) get_option('rankbix_seo_keyword_analysis',1), 'keywords' ],
-                    [ __( 'Breadcrumbs', 'rankbix-seo' ),                    true,                                        'seo' ],
-                    [ __( 'Duplicate Page', 'rankbix-seo' ),                 (bool) get_option( 'rankbix_seo_duplicate_enabled', 1 ), 'copy' ],
-                    [ __( 'Redirections', 'rankbix-seo' ),                   count($redirects) > 0,                       'redirections' ],
-                    [ __( 'Bulk SEO Editor', 'rankbix-seo' ),                true,                                        'bulk' ],
+                    [ __( 'Meta Title &amp; Description', 'rankbix-seo' ), true,                                                            'seo'          ],
+                    [ __( 'Open Graph &amp; Twitter Cards', 'rankbix-seo' ), true,                                                          'social'       ],
+                    [ __( 'XML Sitemap', 'rankbix-seo' ),                    (bool) get_option( 'rankbix_seo_sitemap_enabled', 1 ),          'sitemap-nav'  ],
+                    [ __( 'Schema / JSON-LD', 'rankbix-seo' ),               true,                                                          'schema'       ],
+                    [ __( 'Image SEO', 'rankbix-seo' ),                      true,                                                          'readability'  ],
+                    [ __( 'Keyword Analysis', 'rankbix-seo' ),               (bool) get_option( 'rankbix_seo_keyword_analysis', 1 ),         'keywords'     ],
+                    [ __( 'Breadcrumbs', 'rankbix-seo' ),                    true,                                                          'seo'          ],
+                    [ __( 'Duplicate Page', 'rankbix-seo' ),                 (bool) get_option( 'rankbix_seo_duplicate_enabled', 1 ),        'copy'         ],
+                    [ __( 'Redirections', 'rankbix-seo' ),                   count( $redirects ) > 0,                                        'redirections' ],
+                    [ __( 'Bulk SEO Editor', 'rankbix-seo' ),                true,                                                          'bulk'         ],
+                    [ __( 'IndexNow', 'rankbix-seo' ),                       (bool) get_option( 'rankbix_seo_indexnow_enabled', 1 ),         'seo'          ],
+                    [ __( 'LLMs.txt', 'rankbix-seo' ),                       (bool) get_option( 'rankbix_seo_llmstxt_enabled', 1 ),          'schema'       ],
+                    [ __( '404 Monitor', 'rankbix-seo' ),                    (bool) get_option( 'rankbix_seo_404_monitor_enabled', 1 ),      'redirections' ],
+                    [ __( 'Broken Link Checker', 'rankbix-seo' ),            (bool) get_option( 'rankbix_seo_broken_links_enabled', 0 ),     'keywords'     ],
                 ];
                 foreach ( $modules as [ $name, $on, $icon ] ):
                 ?>
@@ -331,7 +430,7 @@ class RankBixSEO_Admin {
                 </div>
             </div>
         </div>
-        <?php $this->footer();
+        <?php self::footer();
     }
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
@@ -339,7 +438,7 @@ class RankBixSEO_Admin {
     // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
     public function render_settings_page(): void {
         if (!current_user_can('manage_options')) return;
-        $this->header('rankbix-seo-settings');
+        self::header('rankbix-seo-settings');
         ?>
         <div class="rankbix-seo-tabs">
             <button data-tab="general" class="rankbix-seo-tab active" onclick="rmsTab('general',this)"><?php echo wp_kses_post( RankBixSEO_Icons::get( 'general', 'rankbix-seo-tab-icon' ) ); ?><span>General</span></button>
@@ -347,6 +446,7 @@ class RankBixSEO_Admin {
             <button data-tab="sitemap" class="rankbix-seo-tab" onclick="rmsTab('sitemap',this)"><?php echo wp_kses_post( RankBixSEO_Icons::get( 'sitemap', 'rankbix-seo-tab-icon' ) ); ?><span>Sitemap</span></button>
             <button data-tab="advanced" class="rankbix-seo-tab" onclick="rmsTab('advanced',this)"><?php echo wp_kses_post( RankBixSEO_Icons::get( 'advanced-settings', 'rankbix-seo-tab-icon' ) ); ?><span>Advanced</span></button>
             <button data-tab="local" class="rankbix-seo-tab" onclick="rmsTab('local',this)"><?php echo wp_kses_post( RankBixSEO_Icons::get( 'local', 'rankbix-seo-tab-icon' ) ); ?><span>Local Business</span></button>
+            <button data-tab="tools" class="rankbix-seo-tab" onclick="rmsTab('tools',this)"><?php echo wp_kses_post( RankBixSEO_Icons::get( 'settings', 'rankbix-seo-tab-icon' ) ); ?><span>Tools</span></button>
         </div>
         <form method="post" action="options.php">
             <?php settings_fields('rankbix_seo_group'); ?>
@@ -507,6 +607,7 @@ class RankBixSEO_Admin {
                     </div>
                     <div class="rankbix-seo-tip rankbix-seo-mt-10">
                         <?php esc_html_e( 'If your sitemap is not working, save your permalink settings again to refresh rewrite rules.', 'rankbix-seo' ); ?>
+                        <a href="<?php echo esc_url( admin_url( 'options-permalink.php' ) ); ?>"><?php esc_html_e( 'Permalink Settings →', 'rankbix-seo' ); ?></a>
                     </div>
                 </div>
             </div>
@@ -707,6 +808,68 @@ class RankBixSEO_Admin {
                 </div>
             </div>
 
+            <div id="tab-tools" class="rankbix-seo-panel">
+                <div class="rankbix-seo-card">
+                    <h3><?php esc_html_e( 'IndexNow', 'rankbix-seo' ); ?></h3>
+                    <p class="rankbix-seo-note"><?php esc_html_e( 'Instantly notify Bing, Yandex, and IndexNow-enabled search engines when you publish or update content.', 'rankbix-seo' ); ?></p>
+                    <div class="rankbix-seo-field">
+                        <label><input type="checkbox" name="rankbix_seo_indexnow_enabled" value="1" <?php checked( get_option('rankbix_seo_indexnow_enabled',1), '1' ); ?>>
+                        <?php esc_html_e( 'Enable IndexNow pings on publish / update', 'rankbix-seo' ); ?></label>
+                    </div>
+                    <?php $indexnow = new RankBixSEO_IndexNow(); $in_key = $indexnow->get_key(); ?>
+                    <div class="rankbix-seo-field">
+                        <label class="rankbix-seo-field-label-strong"><?php esc_html_e( 'Your IndexNow Key', 'rankbix-seo' ); ?></label>
+                        <code style="user-select:all"><?php echo esc_html( $in_key ); ?></code>
+                        <div class="desc"><?php esc_html_e( 'Key file served at:', 'rankbix-seo' ); ?> <a href="<?php echo esc_url( home_url( "/{$in_key}.txt" ) ); ?>" target="_blank">/<?php echo esc_html( $in_key ); ?>.txt</a></div>
+                    </div>
+                </div>
+
+                <div class="rankbix-seo-card">
+                    <h3><?php esc_html_e( 'LLMs.txt', 'rankbix-seo' ); ?></h3>
+                    <p class="rankbix-seo-note"><?php esc_html_e( 'Serve a /llms.txt file to describe your site to AI systems, and optionally block common AI crawlers in robots.txt.', 'rankbix-seo' ); ?></p>
+                    <div class="rankbix-seo-field">
+                        <label><input type="checkbox" name="rankbix_seo_llmstxt_enabled" value="1" <?php checked( get_option('rankbix_seo_llmstxt_enabled',1), '1' ); ?>>
+                        <?php esc_html_e( 'Serve /llms.txt', 'rankbix-seo' ); ?></label>
+                        <div class="desc"><a href="<?php echo esc_url( home_url('/llms.txt') ); ?>" target="_blank"><?php echo esc_html( home_url('/llms.txt') ); ?></a></div>
+                    </div>
+                    <div class="rankbix-seo-field">
+                        <label class="rankbix-seo-field-label-strong"><?php esc_html_e( 'LLMs.txt Content', 'rankbix-seo' ); ?></label>
+                        <textarea name="rankbix_seo_llmstxt_content" rows="8" style="font-family:monospace;font-size:12px"><?php echo esc_textarea( get_option('rankbix_seo_llmstxt_content','') ); ?></textarea>
+                        <div class="desc"><?php esc_html_e( 'Leave blank to use the auto-generated default. Use Markdown format.', 'rankbix-seo' ); ?></div>
+                    </div>
+                    <div class="rankbix-seo-field">
+                        <label><input type="checkbox" name="rankbix_seo_block_ai_crawlers" value="1" <?php checked( get_option('rankbix_seo_block_ai_crawlers',0), '1' ); ?>>
+                        <?php esc_html_e( 'Block common AI crawlers via robots.txt (GPTBot, Claude-Web, CCBot, Bytespider, PerplexityBot, etc.)', 'rankbix-seo' ); ?></label>
+                    </div>
+                    <div class="rankbix-seo-tip rankbix-seo-mt-10">
+                        <?php esc_html_e( 'If /llms.txt is not working, save your permalink settings again to refresh rewrite rules.', 'rankbix-seo' ); ?>
+                        <a href="<?php echo esc_url( admin_url( 'options-permalink.php' ) ); ?>"><?php esc_html_e( 'Permalink Settings →', 'rankbix-seo' ); ?></a>
+                    </div>
+                </div>
+
+                <div class="rankbix-seo-card">
+                    <h3><?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?></h3>
+                    <div class="rankbix-seo-field">
+                        <label><input type="checkbox" name="rankbix_seo_404_monitor_enabled" value="1" <?php checked( get_option('rankbix_seo_404_monitor_enabled',1), '1' ); ?>>
+                        <?php esc_html_e( 'Log 404 errors (stores up to 500 URLs, auto-purges oldest)', 'rankbix-seo' ); ?></label>
+                    </div>
+                    <a href="<?php echo esc_url( admin_url('admin.php?page=rankbix-seo-404') ); ?>" class="button button-secondary"><?php esc_html_e( 'View 404 Log →', 'rankbix-seo' ); ?></a>
+                </div>
+
+                <div class="rankbix-seo-card">
+                    <h3><?php esc_html_e( 'Broken Link Checker', 'rankbix-seo' ); ?></h3>
+                    <p class="rankbix-seo-note"><?php esc_html_e( 'Runs in the background via WP-Cron (5 posts per run, twice daily). Stores up to 50 broken links.', 'rankbix-seo' ); ?></p>
+                    <div class="rankbix-seo-field">
+                        <label><input type="checkbox" name="rankbix_seo_broken_links_enabled" value="1" <?php checked( get_option('rankbix_seo_broken_links_enabled',0), '1' ); ?>>
+                        <?php esc_html_e( 'Enable background broken link checker', 'rankbix-seo' ); ?></label>
+                    </div>
+                    <?php $bl_count = count( RankBixSEO_BrokenLinks::get_results() ); ?>
+                    <?php if ( $bl_count > 0 ) : ?>
+                    <div class="rankbix-seo-tip"><strong><?php echo esc_html( $bl_count ); ?></strong> <?php esc_html_e( 'broken link(s) found. See the dashboard for details.', 'rankbix-seo' ); ?></div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
             <div id="tab-local" class="rankbix-seo-panel">
                 <div class="rankbix-seo-card">
                     <h3>Local Business Schema <small style="font-weight:400;color:#777">(optional)</small></h3>
@@ -730,7 +893,7 @@ class RankBixSEO_Admin {
             <?php submit_button('Save Settings','primary large'); ?>
         </form>
 <!-- admin.js handles rmsTab() and rmsMedia() -->
-        <?php $this->footer();
+        <?php self::footer();
     }
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
@@ -748,7 +911,7 @@ class RankBixSEO_Admin {
         $editable_roles    = get_editable_roles();
         $public_post_types = get_post_types( [ 'public' => true, 'show_ui' => true ], 'objects' );
         unset( $public_post_types['attachment'] );
-        $this->header( 'rankbix-seo-duplicate' );
+        self::header( 'rankbix-seo-duplicate' );
         ?>
         <form method="post" action="options.php">
             <?php settings_fields( 'rankbix_seo_group' ); ?>
@@ -842,7 +1005,7 @@ class RankBixSEO_Admin {
             <?php submit_button( __( 'Save Duplicate Page Settings', 'rankbix-seo' ), 'primary large' ); ?>
         </form>
         <?php
-        $this->footer();
+        self::footer();
     }
 
     
@@ -850,7 +1013,7 @@ class RankBixSEO_Admin {
     public function render_redirections_page(): void {
         if (!current_user_can('manage_options')) return;
         $this->maybe_create_redirects_table();
-        $this->header('rankbix-seo-redirections');
+        self::header('rankbix-seo-redirections');
 
         if ( isset( $_POST['rankbix_seo_redir_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['rankbix_seo_redir_nonce'] ) ), 'rankbix_seo_save_redir' ) ) {
             $this->db_save_redirect();
@@ -864,9 +1027,16 @@ class RankBixSEO_Admin {
             $this->db_toggle_redirect((int)$_GET['toggle']);
         }
 
-        $redirects = $this->get_redirects();
-        $edit_id   = isset( $_GET['edit'] ) ? absint( wp_unslash( $_GET['edit'] ) ) : 0;
-        $edit      = $edit_id ? $this->db_get_redirect($edit_id) : null;
+        $redirects    = $this->get_redirects();
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $edit_id      = isset( $_GET['edit'] ) ? absint( wp_unslash( $_GET['edit'] ) ) : 0;
+        $edit         = $edit_id ? $this->db_get_redirect($edit_id) : null;
+        // Pre-fill from_url when arriving from 404 Monitor "+ Redirect" button.
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+        $prefill_from = ( ! $edit && isset( $_GET['from_url'] ) )
+            ? sanitize_text_field( wp_unslash( $_GET['from_url'] ) )
+            : '';
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
         ?>
 
         <!-- ADD / EDIT FORM -->
@@ -877,7 +1047,7 @@ class RankBixSEO_Admin {
                 <?php if ($edit): ?><input type="hidden" name="redirect_id" value="<?php echo (int)$edit->id; ?>"><?php endif; ?>
                 <div class="rankbix-seo-grid-4">
                     <div class="rankbix-seo-field rankbix-seo-full"><label>From URL <span style="color:#999;font-weight:400">(e.g. /old-page/)</span></label>
-                        <input type="text" name="from_url" required placeholder="/old-page/ or https://example.com/old-page/" value="<?php echo $edit ? esc_attr( $edit->from_url ) : ''; ?>">
+                        <input type="text" name="from_url" required placeholder="/old-page/ or https://example.com/old-page/" value="<?php echo $edit ? esc_attr( $edit->from_url ) : esc_attr( $prefill_from ); ?>">
                     </div>
                     <div class="rankbix-seo-field rankbix-seo-full"><label>To URL <span style="color:#999;font-weight:400">(relative or absolute)</span></label>
                         <input type="text" name="to_url" required placeholder="/new-page/ or https://external.com/page/" value="<?php echo $edit ? esc_attr( $edit->to_url ) : ''; ?>">
@@ -966,7 +1136,7 @@ class RankBixSEO_Admin {
             <?php endif; ?>
         </div>
 <!-- redirections.js handles search and import/export -->
-        <?php $this->footer();
+        <?php self::footer();
     }
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
@@ -974,7 +1144,7 @@ class RankBixSEO_Admin {
     // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
     public function render_sitemap_page(): void {
         if (!current_user_can('manage_options')) return;
-        $this->header('rankbix-seo-sitemap');
+        self::header('rankbix-seo-sitemap');
         $on = get_option('rankbix_seo_sitemap_enabled',1);
         ?>
         <div class="rankbix-seo-card">
@@ -1002,11 +1172,113 @@ class RankBixSEO_Admin {
             </div>
             <div class="rankbix-seo-tip">Posts marked <strong>Noindex</strong> in the SEO meta box are automatically excluded from the sitemap.</div>
         </div>
-        <?php $this->footer();
+        <?php self::footer();
     }
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
-    
+    // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
+    public function render_404_page(): void {
+        if ( ! current_user_can( 'manage_options' ) ) return;
+
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+        $per_page  = isset( $_GET['per_page'] ) ? (int) $_GET['per_page'] : 20;
+        $per_page  = in_array( $per_page, [ 10, 20, 50 ], true ) ? $per_page : 20;
+        $paged     = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1;
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+        $offset    = ( $paged - 1 ) * $per_page;
+        $total     = RankBixSEO_404Monitor::get_count();
+        $pages     = $total > 0 ? (int) ceil( $total / $per_page ) : 1;
+        $rows      = RankBixSEO_404Monitor::get_paged( $per_page, $offset );
+        $base_url  = admin_url( 'admin.php?page=rankbix-seo-404&per_page=' . $per_page );
+
+        self::header( 'rankbix-seo-404' );
+        ?>
+        <div class="rankbix-seo-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <h3 style="margin:0">
+                    <?php esc_html_e( 'Recent 404 Errors', 'rankbix-seo' ); ?>
+                    <span class="rankbix-seo-tag-muted"><?php echo esc_html( number_format_i18n( $total ) ); ?> <?php esc_html_e( 'total', 'rankbix-seo' ); ?></span>
+                </h3>
+                <div style="display:flex;align-items:center;gap:10px">
+                    <label style="font-size:13px">
+                        <?php esc_html_e( 'Show', 'rankbix-seo' ); ?>
+                        <select onchange="location.href='<?php echo esc_url( $base_url ); ?>&paged=1&per_page='+this.value" style="margin:0 4px">
+                            <?php foreach ( [ 10, 20, 50 ] as $size ) : ?>
+                                <option value="<?php echo esc_attr( $size ); ?>" <?php selected( $per_page, $size ); ?>><?php echo esc_html( $size ); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php esc_html_e( 'rows', 'rankbix-seo' ); ?>
+                    </label>
+                    <button type="button" class="button" onclick="rankbixClear404s()"><?php esc_html_e( 'Clear All', 'rankbix-seo' ); ?></button>
+                </div>
+            </div>
+
+            <?php if ( empty( $rows ) ) : ?>
+                <div class="rankbix-seo-empty"><?php esc_html_e( 'No 404 errors recorded yet. Visit a non-existent URL on your site to test.', 'rankbix-seo' ); ?></div>
+            <?php else : ?>
+                <table class="rankbix-seo-table">
+                    <thead>
+                        <tr>
+                            <th><?php esc_html_e( 'URL', 'rankbix-seo' ); ?></th>
+                            <th><?php esc_html_e( 'Referrer', 'rankbix-seo' ); ?></th>
+                            <th class="rankbix-seo-text-center"><?php esc_html_e( 'Hits', 'rankbix-seo' ); ?></th>
+                            <th><?php esc_html_e( 'Last Seen', 'rankbix-seo' ); ?></th>
+                            <th><?php esc_html_e( 'Action', 'rankbix-seo' ); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ( $rows as $r ) :
+                        $redirect_url = admin_url( 'admin.php?page=rankbix-seo-redirections&from_url=' . rawurlencode( $r->request_uri ) );
+                    ?>
+                        <tr>
+                            <td><code><?php echo esc_html( $r->request_uri ); ?></code></td>
+                            <td class="rankbix-seo-small-muted"><?php echo $r->referrer ? esc_html( $r->referrer ) : '&mdash;'; ?></td>
+                            <td class="rankbix-seo-text-center"><strong><?php echo (int) $r->hit_count; ?></strong></td>
+                            <td class="rankbix-seo-small-muted"><?php echo esc_html( $r->last_seen ); ?></td>
+                            <td><a href="<?php echo esc_url( $redirect_url ); ?>" class="button button-small"><?php esc_html_e( '+ Redirect', 'rankbix-seo' ); ?></a></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+
+                <?php if ( $pages > 1 ) : ?>
+                <div class="rankbix-seo-pager">
+                    <?php for ( $pg = 1; $pg <= $pages; $pg++ ) : ?>
+                        <a href="<?php echo esc_url( $base_url . '&paged=' . $pg ); ?>"
+                           class="rankbix-seo-page-link<?php echo $pg === $paged ? ' active' : ''; ?>">
+                            <?php echo esc_html( $pg ); ?>
+                        </a>
+                    <?php endfor; ?>
+                    <span class="rankbix-seo-small-muted rankbix-seo-ml-6">
+                        <?php
+                        echo esc_html( sprintf(
+                            /* translators: 1: showing count 2: total count */
+                            __( 'Showing %1$s of %2$s', 'rankbix-seo' ),
+                            number_format_i18n( count( $rows ) ),
+                            number_format_i18n( $total )
+                        ) );
+                        ?>
+                    </span>
+                </div>
+                <?php endif; ?>
+            <?php endif; ?>
+        </div>
+        <script>
+        function rankbixClear404s() {
+            if ( ! confirm( <?php echo wp_json_encode( __( 'Clear all 404 log entries?', 'rankbix-seo' ) ); ?> ) ) return;
+            fetch( <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'action=rankbix_seo_clear_404s&nonce=' + <?php echo wp_json_encode( wp_create_nonce( 'rankbix_seo_clear_404s' ) ); ?>
+            }).then( function(r){ return r.json(); } ).then( function(d){ if ( d.success ) location.reload(); } );
+        }
+        </script>
+        <?php
+        self::footer();
+    }
+    // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
+
+
     public function maybe_create_redirects_table(): void {
         global $wpdb;
         $table = $wpdb->prefix . 'rankbix_seo_redirects';
@@ -1072,10 +1344,13 @@ class RankBixSEO_Admin {
 
         if ( ! $from || ! $to ) return;
 
+        $redirect_type_raw = isset( $_POST['redirect_type'] ) ? absint( wp_unslash( $_POST['redirect_type'] ) ) : 301;
+        $redirect_type     = in_array( $redirect_type_raw, [ 301, 302, 307 ], true ) ? $redirect_type_raw : 301;
+
         $data = [
             'from_url'      => $from,
             'to_url'        => $to,
-            'redirect_type' => isset( $_POST['redirect_type'] ) ? absint( wp_unslash( $_POST['redirect_type'] ) ) : 301,
+            'redirect_type' => $redirect_type,
             'enabled'       => isset( $_POST['enabled'] ) ? absint( wp_unslash( $_POST['enabled'] ) ) : 1,
             'notes'         => isset( $_POST['notes'] ) ? sanitize_text_field( wp_unslash( $_POST['notes'] ) ) : '',
         ];
@@ -1111,13 +1386,21 @@ class RankBixSEO_Admin {
         if ( ! $input ) return '';
 
         // Strip full URL (http:// or https://) down to path only.
-        // Works regardless of whether it matches the current site.
         if ( preg_match( '#^https?://#i', $input ) ) {
             $input = '/' . ltrim( wp_parse_url( $input, PHP_URL_PATH ) ?? '', '/' );
         }
 
-        // Strip query string from the path being stored as from_url.
+        // Strip query string.
         $input = strtok( $input, '?' );
+
+        // On subdirectory installs (e.g. /bella-duke/) the browser path always
+        // starts with that prefix. Strip it so paths are stored site-relative
+        // (e.g. /bella-duke/page/ → /page/), matching how handle_redirects
+        // normalises the incoming REQUEST_URI before looking up the redirect.
+        $home_path = rtrim( wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ?? '/', '/' );
+        if ( $home_path !== '' && strpos( $input, $home_path . '/' ) === 0 ) {
+            $input = substr( $input, strlen( $home_path ) );
+        }
 
         // Ensure leading slash, never double-slash.
         return '/' . ltrim( $input, '/' );
@@ -1171,8 +1454,9 @@ class RankBixSEO_Admin {
         if ( ! $redirect ) return;
 
         // Admin debug mode: visit ?rankbix_seo_debug_redirect=1 to see match info instead of redirecting.
-         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
         if ( isset( $_GET['rankbix_seo_debug_redirect'] ) && current_user_can( 'manage_options' ) ) {
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
             wp_die(
                 '<h2>rankbix-seo Redirect Debug</h2>'
                 . '<p><strong>Matched path:</strong> ' . esc_html( $path ) . '</p>'
@@ -1196,7 +1480,17 @@ class RankBixSEO_Admin {
             ? $redirect->to_url
             : home_url( '/' . ltrim( $redirect->to_url, '/' ) );
 
-        wp_safe_redirect( esc_url_raw( $to ), (int) $redirect->redirect_type );
+        $to = esc_url_raw( $to );
+
+        // wp_safe_redirect() rejects external hosts — use wp_redirect() for those.
+        // This is safe because the destination was explicitly saved by an administrator.
+        $home_host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+        $to_host   = (string) wp_parse_url( $to, PHP_URL_HOST );
+        if ( $to_host && $to_host !== $home_host ) {
+            wp_redirect( $to, (int) $redirect->redirect_type ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
+        } else {
+            wp_safe_redirect( $to, (int) $redirect->redirect_type );
+        }
         exit;
     }
 

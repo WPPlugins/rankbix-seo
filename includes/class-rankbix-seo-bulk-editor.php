@@ -38,52 +38,6 @@ class RankBixSEO_BulkEditor {
         ] );
     }
 
-    private function render_header( $active ) {
-        $logo_svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="#fff" stroke-width="1.4"/><path d="M6 10 L10 6 L14 10" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M6 10 L10 14 L14 10" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.55"/><circle cx="10" cy="10" r="2" fill="#fff"/></svg>';
-
-        $nav_icons = [
-            'rankbix-seo'              => RankBixSEO_Icons::get( 'dashboard', 'rankbix-seo-nav-icon' ),
-            'rankbix-seo-settings'     => RankBixSEO_Icons::get( 'settings', 'rankbix-seo-nav-icon' ),
-            'rankbix-seo-redirections' => RankBixSEO_Icons::get( 'redirections', 'rankbix-seo-nav-icon' ),
-            'rankbix-seo-sitemap'      => RankBixSEO_Icons::get( 'sitemap-nav', 'rankbix-seo-nav-icon' ),
-            'rankbix-seo-bulk'         => RankBixSEO_Icons::get( 'bulk', 'rankbix-seo-nav-icon' ),
-            'rankbix-seo-duplicate'    => RankBixSEO_Icons::get( 'copy', 'rankbix-seo-nav-icon' ),
-            'rankbix-seo-import'       => RankBixSEO_Icons::get( 'import', 'rankbix-seo-nav-icon' ),
-        ];
-
-        $nav_items = [
-            'rankbix-seo'              => [ __( 'Dashboard', 'rankbix-seo' ), RankBixSEO_Icons::get( 'dashboard', 'rankbix-seo-nav-icon' ) ],
-            'rankbix-seo-settings'     => [ __( 'Settings', 'rankbix-seo' ), RankBixSEO_Icons::get( 'settings', 'rankbix-seo-nav-icon' ) ],
-            'rankbix-seo-redirections' => [ __( 'Redirections', 'rankbix-seo' ), RankBixSEO_Icons::get( 'redirections', 'rankbix-seo-nav-icon' ) ],
-            'rankbix-seo-sitemap'      => [ __( 'Sitemap', 'rankbix-seo' ), RankBixSEO_Icons::get( 'sitemap-nav', 'rankbix-seo-nav-icon' ) ],
-            'rankbix-seo-bulk'         => [ __( 'Bulk SEO', 'rankbix-seo' ), RankBixSEO_Icons::get( 'bulk', 'rankbix-seo-nav-icon' ) ],
-            'rankbix-seo-duplicate'    => [ __( 'Duplicate Page', 'rankbix-seo' ), RankBixSEO_Icons::get( 'duplicate', 'rankbix-seo-nav-icon' ) ],
-            'rankbix-seo-import'       => [ __( 'Import SEO', 'rankbix-seo' ), RankBixSEO_Icons::get( 'import', 'rankbix-seo-nav-icon' ) ],
-        ];
-
-        echo '<div class="wrap"><div class="rankbix-seo-wrap">';
-        echo '<div class="rankbix-seo-header">';
-        echo '<div class="rankbix-seo-header-brand">';
-        echo '<div class="rankbix-seo-header-logo">' . wp_kses_post( $logo_svg ) . '</div>';
-        echo '<h1>' . esc_html__( 'RankBix SEO', 'rankbix-seo' ) . '</h1>';
-        echo '<span class="rankbix-seo-badge">v' . esc_html( RANKBIX_SEO_VERSION ) . '</span>';
-        echo '</div>';
-        echo '<span class="rankbix-seo-header-note">' . esc_html__( 'Bulk editor for posts, pages, products and custom post types', 'rankbix-seo' ) . '</span>';
-        echo '</div>';
-        echo '<div class="rankbix-seo-nav">';
-        foreach ( $nav_items as $slug => $item ) {
-            $class = ( $slug === $active ) ? ' active' : '';
-            echo '<a href="' . esc_url( admin_url( 'admin.php?page=' . $slug ) ) . '" class="' . esc_attr( $class ) . '">';
-            echo  $item[1] ;
-            echo esc_html( $item[0] );
-            echo '</a>';
-        }
-        echo '</div>';
-    }
-
-    private function render_footer() {
-        echo '</div></div>';
-    }
 
     public function ajax_save() {
         check_ajax_referer( 'rankbix_seo_bulk_save', 'nonce' );
@@ -200,7 +154,7 @@ class RankBixSEO_BulkEditor {
         $total = (int) $query->found_posts;
         $pages = max( 1, (int) ceil( $total / $per_page ) );
 
-        $this->render_header( 'rankbix-seo-bulk' );
+        RankBixSEO_Admin::header( 'rankbix-seo-bulk' );
         ?>
         <div class="rankbix-seo-card">
             <h3><?php esc_html_e( 'Bulk SEO Editor', 'rankbix-seo' ); ?></h3>
@@ -358,7 +312,7 @@ class RankBixSEO_BulkEditor {
             <?php endif; ?>
         </div>
         <?php
-        $this->render_footer();
+        RankBixSEO_Admin::footer();
     }
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 

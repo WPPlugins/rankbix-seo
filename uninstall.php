@@ -33,11 +33,14 @@ if ( ! empty( $rankbix_seo_post_ids ) ) {
 }
 
 /**
- * Drop redirects table and related options
+ * Drop custom tables
  */
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_seo_redirects" );
 delete_option( 'rankbix_seo_redirects_table_ready' );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_seo_404_log" );
+delete_option( 'rankbix_seo_404_table_ready' );
 
 /**
  * Delete all plugin options
@@ -103,6 +106,17 @@ $rankbix_seo_all_options = array(
     'rankbix_seo_duplicate_keep_author',
     'rankbix_seo_duplicate_copy_author',
     'rankbix_seo_duplicate_copy_slug',
+    // v1.1 features
+    'rankbix_seo_indexnow_key',
+    'rankbix_seo_indexnow_enabled',
+    'rankbix_seo_llmstxt_enabled',
+    'rankbix_seo_llmstxt_content',
+    'rankbix_seo_block_ai_crawlers',
+    'rankbix_seo_404_monitor_enabled',
+    'rankbix_seo_broken_links_enabled',
+    'rankbix_seo_broken_links',
+    'rankbix_seo_broken_links_cursor',
+    'rankbix_seo_serp_preview_device',
 );
 foreach ( $rankbix_seo_all_options as $rankbix_seo_option ) {
     delete_option( $rankbix_seo_option );
