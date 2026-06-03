@@ -33,9 +33,17 @@ class RankBixSEO_Admin {
         add_action( 'admin_notices',         [ $this, 'suppress_all_notices' ], 0 );
         add_action( 'all_admin_notices',     [ $this, 'suppress_all_notices' ], 0 );
         add_action( 'admin_head',            [ $this, 'suppress_notices_css' ] );
-        add_action( 'wp_ajax_rankbix_seo_export_redirects', [ $this, 'ajax_export_redirects' ] );
-        add_action( 'wp_ajax_rankbix_seo_import_redirects', [ $this, 'ajax_import_redirects' ] );
+        add_action( 'wp_ajax_rankbix_seo_export_redirects',     [ $this, 'ajax_export_redirects' ] );
+        add_action( 'wp_ajax_rankbix_seo_import_redirects',     [ $this, 'ajax_import_redirects' ] );
+        add_action( 'wp_ajax_rankbix_seo_dismiss_onboarding',   [ $this, 'ajax_dismiss_onboarding' ] );
         add_action( 'admin_bar_menu', [ $this, 'add_toolbar_menu' ], 100 );
+    }
+
+    public function ajax_dismiss_onboarding(): void {
+        check_ajax_referer( 'rankbix_seo_dismiss_onboarding', 'nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Unauthorized' );
+        update_option( 'rankbix_seo_onboarding_dismissed', 1 );
+        wp_send_json_success();
     }
 
     
@@ -96,7 +104,7 @@ class RankBixSEO_Admin {
         $external_tools = [
             'rankbix-seo-ext-pagespeed' => [
                 __( 'Google PageSpeed Insights', 'rankbix-seo' ),
-                'https://pagespeed.web.dev/?url=' . rawurlencode( $current_url ),
+                'https://pagespeed.web.dev/analysis?url=' . rawurlencode( $current_url ),
             ],
             'rankbix-seo-ext-richresults' => [
                 __( 'Google Rich Results Test', 'rankbix-seo' ),
@@ -350,6 +358,66 @@ class RankBixSEO_Admin {
             <div class="rankbix-seo-stat"><div class="num"><?php echo (int)($pages->publish??0); ?></div><div class="lbl">Published Pages</div></div>
             <div class="rankbix-seo-stat"><div class="num"><?php echo esc_html( (int) $active_r ); ?></div><div class="lbl">Active Redirects</div></div>
         </div>
+
+        <?php
+        $dismissed       = get_option( 'rankbix_seo_onboarding_dismissed', 0 );
+        $home_title_set  = (bool) trim( (string) get_option( 'rankbix_seo_home_title', '' ) );
+        $sitemap_enabled = (bool) get_option( 'rankbix_seo_sitemap_enabled', 1 );
+        $indexnow_on     = (bool) get_option( 'rankbix_seo_indexnow_enabled', 1 );
+        $steps_done      = $home_title_set && $sitemap_enabled && $indexnow_on;
+        if ( ! $dismissed && ! $steps_done ) :
+        ?>
+        <div class="rankbix-seo-card rankbix-seo-onboarding" id="rankbix-seo-onboarding-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                <h3 style="margin:0"><?php esc_html_e( 'Getting Started', 'rankbix-seo' ); ?></h3>
+                <button type="button" id="rankbix-seo-dismiss-onboarding" class="button button-link" style="color:#999;font-size:12px;">
+                    <?php esc_html_e( 'Dismiss', 'rankbix-seo' ); ?>
+                </button>
+            </div>
+            <p style="margin:0 0 12px;color:#666;font-size:13px;"><?php esc_html_e( 'Complete these steps to get the most from RankBix SEO.', 'rankbix-seo' ); ?></p>
+            <ul class="rankbix-seo-checklist">
+                <li class="<?php echo $home_title_set ? 'done' : ''; ?>">
+                    <?php echo wp_kses_post( RankBixSEO_Icons::get( $home_title_set ? 'check' : 'cross', 'rankbix-seo-check-icon' ) ); ?>
+                    <?php if ( $home_title_set ) : ?>
+                        <span><?php esc_html_e( 'Homepage SEO title set', 'rankbix-seo' ); ?></span>
+                    <?php else : ?>
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings' ) ); ?>">
+                            <?php esc_html_e( 'Set your homepage SEO title', 'rankbix-seo' ); ?>
+                        </a>
+                    <?php endif; ?>
+                </li>
+                <li class="<?php echo $sitemap_enabled ? 'done' : ''; ?>">
+                    <?php echo wp_kses_post( RankBixSEO_Icons::get( $sitemap_enabled ? 'check' : 'cross', 'rankbix-seo-check-icon' ) ); ?>
+                    <?php if ( $sitemap_enabled ) : ?>
+                        <span><?php esc_html_e( 'XML Sitemap enabled', 'rankbix-seo' ); ?></span>
+                    <?php else : ?>
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings&tab=sitemap' ) ); ?>">
+                            <?php esc_html_e( 'Enable the XML Sitemap', 'rankbix-seo' ); ?>
+                        </a>
+                    <?php endif; ?>
+                </li>
+                <li class="<?php echo $indexnow_on ? 'done' : ''; ?>">
+                    <?php echo wp_kses_post( RankBixSEO_Icons::get( $indexnow_on ? 'check' : 'cross', 'rankbix-seo-check-icon' ) ); ?>
+                    <?php if ( $indexnow_on ) : ?>
+                        <span><?php esc_html_e( 'IndexNow enabled', 'rankbix-seo' ); ?></span>
+                    <?php else : ?>
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings&tab=tools' ) ); ?>">
+                            <?php esc_html_e( 'Enable IndexNow for instant search engine pings', 'rankbix-seo' ); ?>
+                        </a>
+                    <?php endif; ?>
+                </li>
+            </ul>
+            <script>
+            document.getElementById('rankbix-seo-dismiss-onboarding').addEventListener('click', function() {
+                var fd = new FormData();
+                fd.append('action', 'rankbix_seo_dismiss_onboarding');
+                fd.append('nonce', <?php echo wp_json_encode( wp_create_nonce( 'rankbix_seo_dismiss_onboarding' ) ); ?>);
+                fetch(ajaxurl, { method: 'POST', body: fd });
+                document.getElementById('rankbix-seo-onboarding-card').style.display = 'none';
+            });
+            </script>
+        </div>
+        <?php endif; ?>
 
         <div class="rankbix-seo-row2">
             <div class="rankbix-seo-card">
@@ -809,14 +877,29 @@ class RankBixSEO_Admin {
             </div>
 
             <div id="tab-tools" class="rankbix-seo-panel">
+                <?php
+                $indexnow_on  = (bool) get_option( 'rankbix_seo_indexnow_enabled', 1 );
+                $llmstxt_on   = (bool) get_option( 'rankbix_seo_llmstxt_enabled', 1 );
+                $monitor_on   = (bool) get_option( 'rankbix_seo_404_monitor_enabled', 1 );
+                $bl_on        = (bool) get_option( 'rankbix_seo_broken_links_enabled', 0 );
+                $bl_count     = count( RankBixSEO_BrokenLinks::get_results() );
+                $indexnow_obj = new RankBixSEO_IndexNow();
+                $in_key       = $indexnow_obj->get_key();
+                ?>
+
                 <div class="rankbix-seo-card">
-                    <h3><?php esc_html_e( 'IndexNow', 'rankbix-seo' ); ?></h3>
-                    <p class="rankbix-seo-note"><?php esc_html_e( 'Instantly notify Bing, Yandex, and IndexNow-enabled search engines when you publish or update content.', 'rankbix-seo' ); ?></p>
+                    <div class="rankbix-seo-tools-header">
+                        <h3><?php esc_html_e( 'IndexNow', 'rankbix-seo' ); ?></h3>
+                        <span class="rankbix-seo-status-badge <?php echo $indexnow_on ? 'active' : 'inactive'; ?>">
+                            <?php echo $indexnow_on ? esc_html__( 'Active', 'rankbix-seo' ) : esc_html__( 'Inactive', 'rankbix-seo' ); ?>
+                        </span>
+                    </div>
+                    <p class="rankbix-seo-note"><?php esc_html_e( 'Instantly notify Bing, Yandex, and IndexNow-enabled search engines when you publish or update content. No API account required.', 'rankbix-seo' ); ?></p>
                     <div class="rankbix-seo-field">
-                        <label><input type="checkbox" name="rankbix_seo_indexnow_enabled" value="1" <?php checked( get_option('rankbix_seo_indexnow_enabled',1), '1' ); ?>>
+                        <input type="hidden" name="rankbix_seo_indexnow_enabled" value="0">
+                        <label><input type="checkbox" name="rankbix_seo_indexnow_enabled" value="1" <?php checked( $indexnow_on ); ?>>
                         <?php esc_html_e( 'Enable IndexNow pings on publish / update', 'rankbix-seo' ); ?></label>
                     </div>
-                    <?php $indexnow = new RankBixSEO_IndexNow(); $in_key = $indexnow->get_key(); ?>
                     <div class="rankbix-seo-field">
                         <label class="rankbix-seo-field-label-strong"><?php esc_html_e( 'Your IndexNow Key', 'rankbix-seo' ); ?></label>
                         <code style="user-select:all"><?php echo esc_html( $in_key ); ?></code>
@@ -825,10 +908,16 @@ class RankBixSEO_Admin {
                 </div>
 
                 <div class="rankbix-seo-card">
-                    <h3><?php esc_html_e( 'LLMs.txt', 'rankbix-seo' ); ?></h3>
+                    <div class="rankbix-seo-tools-header">
+                        <h3><?php esc_html_e( 'LLMs.txt', 'rankbix-seo' ); ?></h3>
+                        <span class="rankbix-seo-status-badge <?php echo $llmstxt_on ? 'active' : 'inactive'; ?>">
+                            <?php echo $llmstxt_on ? esc_html__( 'Active', 'rankbix-seo' ) : esc_html__( 'Inactive', 'rankbix-seo' ); ?>
+                        </span>
+                    </div>
                     <p class="rankbix-seo-note"><?php esc_html_e( 'Serve a /llms.txt file to describe your site to AI systems, and optionally block common AI crawlers in robots.txt.', 'rankbix-seo' ); ?></p>
                     <div class="rankbix-seo-field">
-                        <label><input type="checkbox" name="rankbix_seo_llmstxt_enabled" value="1" <?php checked( get_option('rankbix_seo_llmstxt_enabled',1), '1' ); ?>>
+                        <input type="hidden" name="rankbix_seo_llmstxt_enabled" value="0">
+                        <label><input type="checkbox" name="rankbix_seo_llmstxt_enabled" value="1" <?php checked( $llmstxt_on ); ?>>
                         <?php esc_html_e( 'Serve /llms.txt', 'rankbix-seo' ); ?></label>
                         <div class="desc"><a href="<?php echo esc_url( home_url('/llms.txt') ); ?>" target="_blank"><?php echo esc_html( home_url('/llms.txt') ); ?></a></div>
                     </div>
@@ -838,35 +927,81 @@ class RankBixSEO_Admin {
                         <div class="desc"><?php esc_html_e( 'Leave blank to use the auto-generated default. Use Markdown format.', 'rankbix-seo' ); ?></div>
                     </div>
                     <div class="rankbix-seo-field">
+                        <input type="hidden" name="rankbix_seo_block_ai_crawlers" value="0">
                         <label><input type="checkbox" name="rankbix_seo_block_ai_crawlers" value="1" <?php checked( get_option('rankbix_seo_block_ai_crawlers',0), '1' ); ?>>
                         <?php esc_html_e( 'Block common AI crawlers via robots.txt (GPTBot, Claude-Web, CCBot, Bytespider, PerplexityBot, etc.)', 'rankbix-seo' ); ?></label>
-                    </div>
-                    <div class="rankbix-seo-tip rankbix-seo-mt-10">
-                        <?php esc_html_e( 'If /llms.txt is not working, save your permalink settings again to refresh rewrite rules.', 'rankbix-seo' ); ?>
-                        <a href="<?php echo esc_url( admin_url( 'options-permalink.php' ) ); ?>"><?php esc_html_e( 'Permalink Settings →', 'rankbix-seo' ); ?></a>
                     </div>
                 </div>
 
                 <div class="rankbix-seo-card">
-                    <h3><?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?></h3>
+                    <div class="rankbix-seo-tools-header">
+                        <h3><?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?></h3>
+                        <span class="rankbix-seo-status-badge <?php echo $monitor_on ? 'active' : 'inactive'; ?>">
+                            <?php echo $monitor_on ? esc_html__( 'Active', 'rankbix-seo' ) : esc_html__( 'Inactive', 'rankbix-seo' ); ?>
+                        </span>
+                    </div>
+                    <p class="rankbix-seo-note"><?php esc_html_e( 'Logs 404 errors to a dedicated table (up to 500 entries). Use the log to spot broken links and create redirects.', 'rankbix-seo' ); ?></p>
                     <div class="rankbix-seo-field">
-                        <label><input type="checkbox" name="rankbix_seo_404_monitor_enabled" value="1" <?php checked( get_option('rankbix_seo_404_monitor_enabled',1), '1' ); ?>>
+                        <input type="hidden" name="rankbix_seo_404_monitor_enabled" value="0">
+                        <label><input type="checkbox" name="rankbix_seo_404_monitor_enabled" value="1" <?php checked( $monitor_on ); ?>>
                         <?php esc_html_e( 'Log 404 errors (stores up to 500 URLs, auto-purges oldest)', 'rankbix-seo' ); ?></label>
                     </div>
                     <a href="<?php echo esc_url( admin_url('admin.php?page=rankbix-seo-404') ); ?>" class="button button-secondary"><?php esc_html_e( 'View 404 Log →', 'rankbix-seo' ); ?></a>
                 </div>
 
                 <div class="rankbix-seo-card">
-                    <h3><?php esc_html_e( 'Broken Link Checker', 'rankbix-seo' ); ?></h3>
-                    <p class="rankbix-seo-note"><?php esc_html_e( 'Runs in the background via WP-Cron (5 posts per run, twice daily). Stores up to 50 broken links.', 'rankbix-seo' ); ?></p>
+                    <div class="rankbix-seo-tools-header">
+                        <h3><?php esc_html_e( 'Broken Link Checker', 'rankbix-seo' ); ?></h3>
+                        <span class="rankbix-seo-status-badge <?php echo $bl_on ? 'active' : 'inactive'; ?>">
+                            <?php echo $bl_on ? esc_html__( 'Active', 'rankbix-seo' ) : esc_html__( 'Inactive', 'rankbix-seo' ); ?>
+                        </span>
+                    </div>
+                    <p class="rankbix-seo-note"><?php esc_html_e( 'Checks external links in published post content via HTTP HEAD requests. Runs via WP-Cron (5 posts per run, twice daily). Stores up to 50 broken links.', 'rankbix-seo' ); ?></p>
                     <div class="rankbix-seo-field">
-                        <label><input type="checkbox" name="rankbix_seo_broken_links_enabled" value="1" <?php checked( get_option('rankbix_seo_broken_links_enabled',0), '1' ); ?>>
+                        <input type="hidden" name="rankbix_seo_broken_links_enabled" value="0">
+                        <label><input type="checkbox" name="rankbix_seo_broken_links_enabled" value="1" <?php checked( $bl_on ); ?>>
                         <?php esc_html_e( 'Enable background broken link checker', 'rankbix-seo' ); ?></label>
                     </div>
-                    <?php $bl_count = count( RankBixSEO_BrokenLinks::get_results() ); ?>
                     <?php if ( $bl_count > 0 ) : ?>
-                    <div class="rankbix-seo-tip"><strong><?php echo esc_html( $bl_count ); ?></strong> <?php esc_html_e( 'broken link(s) found. See the dashboard for details.', 'rankbix-seo' ); ?></div>
+                    <div class="rankbix-seo-tip" style="margin-bottom:12px;">
+                        <?php echo wp_kses_post( sprintf(
+                            /* translators: %d: number of broken links */
+                            _n( '<strong>%d broken link</strong> found.', '<strong>%d broken links</strong> found.', $bl_count, 'rankbix-seo' ),
+                            $bl_count
+                        ) ); ?>
+                    </div>
                     <?php endif; ?>
+                    <button type="button" id="rankbix-seo-run-scan" class="button button-secondary">
+                        <?php esc_html_e( 'Run Scan Now', 'rankbix-seo' ); ?>
+                    </button>
+                    <span id="rankbix-seo-scan-msg" style="margin-left:10px;font-size:13px;color:#666;display:none;"></span>
+                    <script>
+                    document.getElementById('rankbix-seo-run-scan').addEventListener('click', function() {
+                        var btn = this;
+                        var msg = document.getElementById('rankbix-seo-scan-msg');
+                        btn.disabled = true;
+                        btn.textContent = <?php echo wp_json_encode( __( 'Scheduling…', 'rankbix-seo' ) ); ?>;
+                        var fd = new FormData();
+                        fd.append('action', 'rankbix_seo_rescan_broken_links');
+                        fd.append('nonce', <?php echo wp_json_encode( wp_create_nonce( 'rankbix_seo_broken_links' ) ); ?>);
+                        fetch(ajaxurl, { method: 'POST', body: fd })
+                            .then(function(r) { return r.json(); })
+                            .then(function(data) {
+                                btn.textContent = <?php echo wp_json_encode( __( 'Run Scan Now', 'rankbix-seo' ) ); ?>;
+                                btn.disabled = false;
+                                msg.style.display = 'inline';
+                                msg.style.color = data.success ? '#27ae60' : '#c0392b';
+                                msg.textContent = data.success ? data.data.message : <?php echo wp_json_encode( __( 'Scan failed. Try again.', 'rankbix-seo' ) ); ?>;
+                            })
+                            .catch(function() {
+                                btn.textContent = <?php echo wp_json_encode( __( 'Run Scan Now', 'rankbix-seo' ) ); ?>;
+                                btn.disabled = false;
+                                msg.style.display = 'inline';
+                                msg.style.color = '#c0392b';
+                                msg.textContent = <?php echo wp_json_encode( __( 'Request failed.', 'rankbix-seo' ) ); ?>;
+                            });
+                    });
+                    </script>
                 </div>
             </div>
 

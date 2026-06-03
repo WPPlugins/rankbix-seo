@@ -71,7 +71,11 @@
             .then(function(data) {
                 if (data.success) {
                     res.style.color = '#27ae60';
-                    res.textContent = 'Done. Imported ' + data.data.imported + ' of ' + data.data.total + ' posts.';
+                    var d = data.data;
+                    var parts = ['Imported ' + d.imported + ' of ' + d.total + ' posts.'];
+                    if (d.skipped > 0) parts.push(d.skipped + ' skipped (already had data).');
+                    if (d.errors  > 0) parts.push(d.errors  + ' error(s).');
+                    res.textContent = parts.join(' ');
                 } else {
                     res.style.color = '#c0392b';
                     res.textContent = 'Import failed: ' + (data.data || 'Unknown error');

@@ -1,33 +1,77 @@
+/* RankBix SEO — Table of Contents */
 .rankbix-seo-toc {
-    background: #f8f9fa;
-    border: 1px solid #e0e0e0;
-    border-left: 4px solid var(--wp-rankbix-seo-color);
-    border-radius: 0 6px 6px 0;
-    padding: 16px 20px;
-    margin: 20px 0;
-    display: inline-block;
-    min-width: 200px;
-    max-width: 100%;
+    --toc-accent: #2563eb;
+    --toc-bg: #f8faff;
+    --toc-border: #dce8ff;
+    --toc-title-color: #1e293b;
+    --toc-link-color: #2563eb;
+    --toc-link-hover: #1d4ed8;
+    --toc-text: #374151;
+    --toc-radius: 8px;
+
+    background: var(--toc-bg);
+    border: 1px solid var(--toc-border);
+    border-left: 4px solid var(--toc-accent);
+    border-radius: 0 var(--toc-radius) var(--toc-radius) 0;
+    padding: 18px 22px 18px 20px;
+    margin: 24px 0;
+    display: block;
+    max-width: 480px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    box-sizing: border-box;
 }
+
 .rankbix-seo-toc-title {
     font-weight: 700;
-    font-size: 15px;
-    margin-bottom: 10px;
-    color: #333;
+    font-size: 14px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--toc-title-color);
+    margin: 0 0 12px 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--toc-border);
 }
+
 .rankbix-seo-toc ol,
 .rankbix-seo-toc-list {
     margin: 0;
-    padding-left: 20px;
+    padding-left: 18px;
+    list-style: decimal;
 }
+
+.rankbix-seo-toc ol ol {
+    padding-left: 16px;
+    margin-top: 4px;
+    list-style: lower-alpha;
+}
+
 .rankbix-seo-toc li {
-    margin: 5px 0;
+    margin: 6px 0;
     font-size: 14px;
+    line-height: 1.5;
+    color: var(--toc-text);
 }
+
 .rankbix-seo-toc a {
-    color: var(--wp-rankbix-seo-color);
+    color: var(--toc-link-color);
     text-decoration: none;
+    transition: color .15s ease;
 }
-.rankbix-seo-toc a:hover {
+
+.rankbix-seo-toc a:hover,
+.rankbix-seo-toc a:focus {
+    color: var(--toc-link-hover);
     text-decoration: underline;
+}
+
+/* Smooth scroll for TOC anchor links */
+html:has(.rankbix-seo-toc) {
+    scroll-behavior: smooth;
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+    .rankbix-seo-toc {
+        max-width: 100%;
+    }
 }

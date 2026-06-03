@@ -129,6 +129,9 @@
 
         if (cur) { try { sel.value = cur; } catch (e) {} }
 
+        // Enable/disable generate buttons based on whether a model is now selected.
+        rmsOnProviderChange();
+
         sel.addEventListener('change', function() {
             var v = sel.value;
             if (!v) return rmsOnProviderChange();
@@ -269,6 +272,7 @@
                 inp.value = res.textContent;
                 document.getElementById('rankbix_seo_prev_title').textContent = res.textContent;
                 rmsCount(inp, 'rankbix_seo_tc', 60, 70);
+                rmsShowApplyNotice('SEO title applied successfully.');
             }
         } else {
             var res = document.getElementById('rankbix_seo_ai_desc_result');
@@ -277,9 +281,25 @@
                 inp.value = res.textContent;
                 document.getElementById('rankbix_seo_prev_desc').textContent = res.textContent;
                 rmsCount(inp, 'rankbix_seo_dc', 120, 160);
+                rmsShowApplyNotice('Meta description applied successfully.');
             }
         }
     };
+
+    function rmsShowApplyNotice(msg) {
+        var el = document.getElementById('rankbix_seo_ai_apply_notice');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'rankbix_seo_ai_apply_notice';
+            el.style.cssText = 'margin-top:8px;padding:7px 12px;background:#edfaee;border:1px solid #27ae60;border-radius:5px;color:#1a6830;font-size:13px;';
+            var errEl = document.getElementById('rankbix_seo_ai_error');
+            if (errEl) errEl.parentNode.insertBefore(el, errEl);
+        }
+        el.textContent = '✓ ' + msg;
+        el.style.display = 'block';
+        clearTimeout(el._t);
+        el._t = setTimeout(function() { el.style.display = 'none'; }, 3000);
+    }
 
     // Social preview sync
     window.rmsUpdateSocialPreviews = function() {

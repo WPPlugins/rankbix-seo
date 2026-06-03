@@ -7,6 +7,20 @@ class RankBixSEO_TOC {
         add_shortcode( 'rankbix_seo_toc',  [ $this, 'render_shortcode' ] );
         add_filter( 'the_content',        [ $this, 'add_heading_ids' ], 15 );
         add_filter( 'the_content',        [ $this, 'maybe_auto_insert' ], 20 );
+        add_action( 'wp',                 [ $this, 'maybe_enqueue_style' ] );
+    }
+
+    public function maybe_enqueue_style(): void {
+        if ( ! is_singular() ) return;
+        $post = get_queried_object();
+        if ( ! $post instanceof WP_Post ) return;
+        $auto      = get_post_meta( $post->ID, '_rankbix_seo_toc_enabled', true ) === '1';
+        $shortcode = has_shortcode( $post->post_content, 'rankbix_seo_toc' );
+        if ( $auto || $shortcode ) {
+            add_action( 'wp_enqueue_scripts', function () {
+                wp_enqueue_style( 'rankbix-seo-toc', RANKBIX_SEO_URL . 'assets/css/toc.css', [], RANKBIX_SEO_VERSION );
+            } );
+        }
     }
 
     public function add_heading_ids( string $content ): string {
@@ -45,8 +59,10 @@ class RankBixSEO_TOC {
         $title = get_post_meta( $post->ID, '_rankbix_seo_toc_title', true ) ?: 'Table of Contents';
         $toc   = $this->build_toc( $content, 3, 2, $title );
         if ( ! $toc ) return $content;
-        if ( strpos( $content, '<p>' ) !== false ) {
-            return preg_replace( '/<p>/', $toc . '<p>', $content, 1 );
+        // Find the first <p> or <p ...> (Gutenberg adds class attributes).
+        if ( preg_match( '/<p[\s>]/i', $content, $m, PREG_OFFSET_CAPTURE ) ) {
+            $pos = $m[0][1];
+            return substr( $content, 0, $pos ) . $toc . substr( $content, $pos );
         }
         return $toc . $content;
     }
@@ -87,8 +103,6 @@ class RankBixSEO_TOC {
             $html .= '</ol>';
         }
         $html .= '</ol></div>';
-
-        wp_enqueue_style( 'rankbix-seo-toc', RANKBIX_SEO_URL . 'assets/css/toc.css', [], RANKBIX_SEO_VERSION );
 
         return $html;
     }

@@ -115,7 +115,25 @@ class RankBixSEO_Meta {
             if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
                 $body = json_decode( wp_remote_retrieve_body( $resp ), true );
                 if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
-                    $models['gemini'] = array_map( function( $m ) { return isset( $m['name'] ) ? $m['name'] : $m; }, $body['models'] );
+                    // Strip the "models/" prefix — the API returns "models/gemini-2.0-flash"
+                    // but the generate URL already contains "/models/", so using the full name
+                    // doubles it and causes a 404.
+                    $models['gemini'] = array_map( function( $m ) {
+                        $name = isset( $m['name'] ) ? $m['name'] : $m;
+                        return str_replace( 'models/', '', $name );
+                    }, $body['models'] );
+                }
+            }
+        }
+
+        // Groq (OpenAI-compatible models endpoint)
+        $groq = trim( get_option( 'rankbix_seo_groq_key', '' ) );
+        if ( $groq ) {
+            $resp = wp_remote_get( 'https://api.groq.com/openai/v1/models', [ 'headers' => [ 'Authorization' => 'Bearer ' . $groq ], 'timeout' => 10 ] );
+            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
+                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
+                if ( isset( $body['data'] ) && is_array( $body['data'] ) ) {
+                    $models['groq'] = array_map( function( $m ) { return $m['id'] ?? $m; }, $body['data'] );
                 }
             }
         }
@@ -127,7 +145,7 @@ class RankBixSEO_Meta {
             if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
                 $body = json_decode( wp_remote_retrieve_body( $resp ), true );
                 if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
-                    $models['cohere'] = array_map( function( $m ) { return isset( $m['id'] ) ? $m['id'] : ( isset( $m['name'] ) ? $m['name'] : $m ); }, $body['models'] );
+                    $models['cohere'] = array_map( function( $m ) { return $m['name'] ?? $m['id'] ?? $m; }, $body['models'] );
                 }
             }
         }
@@ -377,8 +395,8 @@ class RankBixSEO_Meta {
                                         'claude|claude-sonnet-4-5' => [ 'Claude Sonnet',    $has['claude'], 'balanced' ],
                                         'openai|gpt-4o-mini'       => [ 'GPT-4o Mini',      $has['openai'], 'fast/cheap' ],
                                         'openai|gpt-4o'            => [ 'GPT-4o',           $has['openai'], 'capable' ],
-                                        'gemini|gemini-1.5-flash'  => [ 'Gemini Flash',     $has['gemini'], 'FREE' ],
-                                        'gemini|gemini-1.5-pro'    => [ 'Gemini Pro',       $has['gemini'], 'FREE' ],
+                                        'gemini|gemini-2.0-flash'  => [ 'Gemini 2.0 Flash', $has['gemini'], 'FREE' ],
+                                        'gemini|gemini-2.5-flash'  => [ 'Gemini 2.5 Flash', $has['gemini'], 'FREE' ],
                                         'groq|llama3-8b-8192'      => [ 'Groq Llama3 8B',  $has['groq'],   'FREE fastest' ],
                                         'groq|llama3-70b-8192'     => [ 'Groq Llama3 70B', $has['groq'],   'FREE smart' ],
                                         'cohere|command-r'         => [ 'Cohere Command R', $has['cohere'], 'FREE tier' ],
@@ -1050,9 +1068,9 @@ class RankBixSEO_Meta {
             wp_send_json_error( ucfirst( $provider ) . ' API key is not set. Go to RankBix SEO > Settings > Advanced > AI Keys.' );
         }
 
-        $what = 'both an SEO title (max 65 characters) and a meta description (120-155 characters)';
-        if ( $type === 'title' ) $what = 'an SEO title only (max 65 characters)';
-        if ( $type === 'desc' )  $what = 'a meta description only (120-155 characters)';
+        $what = 'both an SEO title (strictly under 70 characters) and a meta description (strictly under 160 characters)';
+        if ( $type === 'title' ) $what = 'an SEO title only (strictly under 70 characters)';
+        if ( $type === 'desc' )  $what = 'a meta description only (strictly under 160 characters)';
 
         $kw_line = $keyword ? 'Focus keyword: "' . $keyword . '" - include it naturally.' . "\n" : '';
 
@@ -1060,22 +1078,30 @@ class RankBixSEO_Meta {
         elseif ( $type === 'title' ) $format = '{"title":"..."}';
         else                     $format = '{"description":"..."}';
 
+        $rules = '- Return ONLY valid JSON, no markdown, no explanation' . "\n"
+            . '- Exact format required: ' . $format . "\n";
+        if ( $type === 'both' ) {
+            $rules .= '- JSON MUST contain BOTH "title" and "description" keys — do not omit either' . "\n";
+        }
+        if ( $type !== 'desc' ) {
+            $rules .= '- SEO title: MUST be under 70 characters — count every character before writing' . "\n";
+        }
+        if ( $type !== 'title' ) {
+            $rules .= '- Meta description: MUST be under 160 characters — count every character before writing' . "\n";
+        }
+
         $prompt = 'You are an expert SEO copywriter. Generate ' . $what . ' for this WordPress post.' . "\n\n"
             . 'Site: '    . $site_name    . "\n"
             . 'Title: '   . $post_title   . "\n"
             . $kw_line
             . 'Tone: '    . $tone         . "\n"
             . 'Content: ' . $post_content . "\n\n"
-            . 'Rules:' . "\n"
-            . '- SEO title: max 65 chars, compelling, include keyword near start' . "\n"
-            . '- Meta description: 120-155 chars, clear value proposition, soft CTA at end' . "\n"
-            . '- Return ONLY valid JSON, no markdown, no explanation' . "\n"
-            . '- Format: ' . $format;
+            . 'Rules:' . "\n" . $rules;
 
         $text = '';
 
         if ( $provider === 'claude' ) {
-            if ( ! $model ) $model = 'claude-haiku-4-5';
+            if ( ! $model ) $model = 'claude-haiku-4-5-20251001';
             $resp = wp_remote_post( 'https://api.anthropic.com/v1/messages', [
                 'timeout' => 30,
                 'headers' => [ 'Content-Type' => 'application/json', 'x-api-key' => $api_key, 'anthropic-version' => '2023-06-01' ],
@@ -1129,12 +1155,25 @@ class RankBixSEO_Meta {
             $text = $body['choices'][0]['message']['content'] ?? '';
 
         } elseif ( $provider === 'gemini' ) {
-            if ( ! $model ) $model = 'gemini-1.5-flash';
+            if ( ! $model ) $model = 'gemini-2.0-flash';
+            $gemini_schema_props = [];
+            if ( $type !== 'desc' )  $gemini_schema_props['title']       = [ 'type' => 'STRING' ];
+            if ( $type !== 'title' ) $gemini_schema_props['description'] = [ 'type' => 'STRING' ];
+            $gemini_config = [
+                'maxOutputTokens' => 800,
+                'temperature'     => 0.7,
+                'responseMimeType' => 'application/json',
+                'responseSchema'  => [
+                    'type'       => 'OBJECT',
+                    'properties' => $gemini_schema_props,
+                    'required'   => array_keys( $gemini_schema_props ),
+                ],
+            ];
             $url  = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
             $resp = wp_remote_post( $url, [
                 'timeout' => 30,
                 'headers' => [ 'Content-Type' => 'application/json', 'X-Goog-Api-Key' => $api_key ],
-                'body'    => wp_json_encode( [ 'contents' => [ [ 'parts' => [ [ 'text' => $prompt ] ] ] ], 'generationConfig' => [ 'maxOutputTokens' => 400, 'temperature' => 0.7 ] ] ),
+                'body'    => wp_json_encode( [ 'contents' => [ [ 'parts' => [ [ 'text' => $prompt ] ] ] ], 'generationConfig' => $gemini_config ] ),
             ] );
             $body = $this->parse_response( $resp, 'gemini' );
             if ( is_wp_error( $body ) ) {
@@ -1145,7 +1184,7 @@ class RankBixSEO_Meta {
                     $resp = wp_remote_post( $url, [
                         'timeout' => 30,
                         'headers' => [ 'Content-Type' => 'application/json', 'X-Goog-Api-Key' => $api_key ],
-                        'body'    => wp_json_encode( [ 'contents' => [ [ 'parts' => [ [ 'text' => $prompt ] ] ] ], 'generationConfig' => [ 'maxOutputTokens' => 400, 'temperature' => 0.7 ] ] ),
+                        'body'    => wp_json_encode( [ 'contents' => [ [ 'parts' => [ [ 'text' => $prompt ] ] ] ], 'generationConfig' => $gemini_config ] ),
                     ] );
                     $body = $this->parse_response( $resp, 'gemini' );
                     if ( ! is_wp_error( $body ) ) { $model = $try; break; }
@@ -1157,12 +1196,13 @@ class RankBixSEO_Meta {
             $text = $body['candidates'][0]['content']['parts'][0]['text'] ?? '';
 
         } elseif ( $provider === 'groq' ) {
-            if ( ! $model ) $model = 'llama3-8b-8192';
+            if ( ! $model ) $model = 'llama-3.1-8b-instant';
+            $groq_body = fn( $m ) => wp_json_encode( [ 'model' => $m, 'max_tokens' => 800, 'temperature' => 0.7,
+                'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON, no markdown, no explanation.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] );
             $resp = wp_remote_post( 'https://api.groq.com/openai/v1/chat/completions', [
                 'timeout' => 30,
                 'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                'body'    => wp_json_encode( [ 'model' => $model, 'max_tokens' => 400, 'temperature' => 0.7,
-                    'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON, no markdown.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] ),
+                'body'    => $groq_body( $model ),
             ] );
             $body = $this->parse_response( $resp, 'groq' );
             if ( is_wp_error( $body ) ) {
@@ -1172,8 +1212,7 @@ class RankBixSEO_Meta {
                     $resp = wp_remote_post( 'https://api.groq.com/openai/v1/chat/completions', [
                         'timeout' => 30,
                         'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                        'body'    => wp_json_encode( [ 'model' => $try, 'max_tokens' => 400, 'temperature' => 0.7,
-                            'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON, no markdown.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] ),
+                        'body'    => $groq_body( $try ),
                     ] );
                     $body = $this->parse_response( $resp, 'groq' );
                     if ( ! is_wp_error( $body ) ) { $model = $try; break; }
@@ -1186,20 +1225,22 @@ class RankBixSEO_Meta {
 
         } elseif ( $provider === 'cohere' ) {
             if ( ! $model ) $model = 'command-r';
-            $resp = wp_remote_post( 'https://api.cohere.com/v1/chat', [
+            $cohere_body = fn( $m ) => wp_json_encode( [ 'model' => $m, 'max_tokens' => 800,
+                'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON, no markdown, no explanation.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] );
+            $resp = wp_remote_post( 'https://api.cohere.com/v2/chat', [
                 'timeout' => 30,
                 'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                'body'    => wp_json_encode( [ 'model' => $model, 'max_tokens' => 400, 'preamble' => 'Return only valid JSON, no markdown.', 'message' => $prompt ] ),
+                'body'    => $cohere_body( $model ),
             ] );
             $body = $this->parse_response( $resp, 'cohere' );
             if ( is_wp_error( $body ) ) {
                 $suggest = $body->get_error_data()['available_models'] ?? $this->get_provider_models()['cohere'] ?? [];
                 foreach ( $suggest as $try ) {
                     if ( $try === $model ) continue;
-                    $resp = wp_remote_post( 'https://api.cohere.com/v1/chat', [
+                    $resp = wp_remote_post( 'https://api.cohere.com/v2/chat', [
                         'timeout' => 30,
                         'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                        'body'    => wp_json_encode( [ 'model' => $try, 'max_tokens' => 400, 'preamble' => 'Return only valid JSON, no markdown.', 'message' => $prompt ] ),
+                        'body'    => $cohere_body( $try ),
                     ] );
                     $body = $this->parse_response( $resp, 'cohere' );
                     if ( ! is_wp_error( $body ) ) { $model = $try; break; }
@@ -1208,7 +1249,7 @@ class RankBixSEO_Meta {
             if ( is_wp_error( $body ) ) {
                 wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
             }
-            $text = $body['text'] ?? '';
+            $text = $body['message']['content'][0]['text'] ?? '';
         } else {
             wp_send_json_error( 'Unknown provider: ' . $provider );
         }
@@ -1217,15 +1258,28 @@ class RankBixSEO_Meta {
             wp_send_json_error( 'AI returned empty text. Please try again.' );
         }
 
-        $text   = preg_replace( '/^```(?:json)?\s*/i', '', trim( $text ) );
-        $text   = preg_replace( '/\s*```\s*$/i', '', trim( $text ) );
+        // Strip BOM and code fences before attempting parse.
+        $text = ltrim( $text, "\xEF\xBB\xBF" );
+        $text = preg_replace( '/^```(?:json)?\s*/i', '', trim( $text ) );
+        $text = preg_replace( '/\s*```\s*$/i', '', trim( $text ) );
+        $text = trim( $text );
+
         $parsed = json_decode( $text, true );
 
-        if ( ! $parsed ) {
-            if ( preg_match( '/\{.*\}/s', $text, $m ) ) $parsed = json_decode( $m[0], true );
+        if ( ! is_array( $parsed ) || empty( $parsed ) ) {
+            // json_decode failed — likely an unescaped quote or special char inside a string value.
+            // Extract each field individually with a lenient pattern.
+            $parsed = [];
+            if ( preg_match( '/"title"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/us', $text, $m ) ) {
+                $parsed['title'] = wp_strip_all_tags( $m[1] );
+            }
+            if ( preg_match( '/"description"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/us', $text, $m ) ) {
+                $parsed['description'] = wp_strip_all_tags( $m[1] );
+            }
         }
-        if ( ! $parsed ) {
-            wp_send_json_error( 'Could not parse AI response. Got: ' . substr( $text, 0, 200 ) );
+
+        if ( ! is_array( $parsed ) || empty( $parsed ) ) {
+            wp_send_json_error( 'Could not parse AI response. Got: ' . $text );
         }
 
         wp_send_json_success( $parsed );
@@ -1426,26 +1480,48 @@ class RankBixSEO_Meta {
 
     private function calculate_score( WP_Post $post, string $title, string $desc, string $kw ): int {
         if ( ! $kw ) return 0;
-        $score   = 0;
-        $kw_l    = strtolower( trim( $kw ) );
-        $content = strtolower( wp_strip_all_tags( $post->post_content ) );
-        $tlen    = strlen( $title );
-        $dlen    = strlen( $desc );
-        $words   = str_word_count( $content );
 
-        if ( strpos( strtolower( $title ), $kw_l ) !== false ) $score += 15;
-        if ( strpos( strtolower( $desc ), $kw_l ) !== false )  $score += 15;
-        if ( $tlen >= 40 && $tlen <= 65 )                      $score += 10;
-        if ( $dlen >= 120 && $dlen <= 160 )                    $score += 10;
-        if ( strpos( $content, $kw_l ) !== false )             $score += 10;
-        if ( strpos( strtolower( $post->post_name ), str_replace( ' ', '-', $kw_l ) ) !== false ) $score += 10;
-        if ( has_post_thumbnail( $post ) )                     $score += 5;
-        if ( $words >= 300 )                                   $score += 5;
-        if ( $words >= 600 )                                   $score += 5;
-        if ( get_post_meta( $post->ID, '_rankbix_seo_og_image_id', true ) ) $score += 5;
-        if ( ! empty( get_post_meta( $post->ID, '_rankbix_seo_faq', true ) ) ) $score += 5;
-        if ( get_post_meta( $post->ID, '_rankbix_seo_canonical', true ) ) $score += 5;
-        return min( 100, $score );
+        $kw_l      = strtolower( trim( $kw ) );
+        $title_l   = strtolower( $title );
+        $desc_l    = strtolower( $desc );
+        $content   = wp_strip_all_tags( $post->post_content );
+        $content_l = strtolower( $content );
+        $words     = str_word_count( $content );
+        $tlen      = strlen( $title );
+        $dlen      = strlen( $desc );
+
+        // Same 11 checks used by the meta box live analysis — ensures listing score matches.
+        $checks = [
+            strpos( $title_l, $kw_l ) !== false,
+            strpos( $desc_l, $kw_l ) !== false,
+            strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false,
+            strpos( $content_l, $kw_l ) !== false,
+            (bool) preg_match( '/<p[^>]*>(.*?)<\/p>/si', $post->post_content, $m ) &&
+                strpos( strtolower( wp_strip_all_tags( $m[1] ) ), $kw_l ) !== false,
+            $words >= 300,
+            ( (int) preg_match_all( '/<img/i', $post->post_content ) === 0 ) ||
+                ( preg_match_all( '#alt=["\'][^"\']+["\']#i', $post->post_content ) >=
+                  preg_match_all( '/<img/i', $post->post_content ) ),
+            has_post_thumbnail( $post ),
+            $this->count_internal_links( $post->post_content ) >= 1,
+            $tlen >= 40 && $tlen <= 70,
+            $dlen >= 120 && $dlen <= 160,
+        ];
+
+        $passed = count( array_filter( $checks ) );
+        return (int) round( ( $passed / count( $checks ) ) * 100 );
+    }
+
+    private function count_internal_links( string $content ): int {
+        $count = 0;
+        $home  = home_url();
+        preg_match_all( '#href=["\']([^"\']+)["\']#i', $content, $m );
+        foreach ( $m[1] ?? [] as $href ) {
+            if ( strpos( $href, $home ) === 0 || ( isset( $href[0] ) && $href[0] === '/' ) ) {
+                $count++;
+            }
+        }
+        return $count;
     }
 
     public function cornerstone_filter_dropdown(): void {

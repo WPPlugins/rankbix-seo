@@ -4,7 +4,7 @@ Tags: seo, sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -449,8 +449,47 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 9. Bulk SEO Editor for editing SEO titles, meta descriptions, focus keywords, noindex status, and SEO scores across posts.
 10. Duplicate Page settings for user roles, post types, clone link location, redirect behavior, status, and copy options.
 11. Post editor SEO meta box with SEO title, meta description, canonical URL, focus keyword, schema, AI meta tools, social preview, and readability tabs.
+12. Post listing with SEO Score column showing a colour-coded score badge for each post — green for good (70+), orange for OK (40–69), red for poor, and grey when no focus keyword is set.
+13. WordPress Plugin Check (PCP) results showing Rank Bix SEO passing all checks across General, Plugin Repo, Security, Performance, and Accessibility categories with no errors or warnings found.
 
 == Changelog ==
+
+= 1.1.1 =
+
+**Improvements**
+
+* Improved Tools settings UI — IndexNow, LLMs.txt, 404 Monitor, and Broken Link Checker settings are now grouped with clearer labels, toggle descriptions, and inline status indicators showing whether each feature is active.
+* Added manual broken link scan button — administrators can now trigger an immediate scan from the Tools settings page instead of waiting for the twice-daily cron job. Useful after publishing new content or adding external links.
+* Improved importer result messages — the SEO importer now reports exactly how many titles, descriptions, focus keywords, canonical URLs, and noindex values were transferred, with a clear count of skipped and failed records.
+* Improved onboarding for new users — the dashboard now shows a setup checklist on first activation, highlighting key steps such as setting a homepage title, configuring the sitemap, and enabling IndexNow. Checklist auto-hides once all steps are complete.
+* Added success notice when applying an AI-generated title or description — a green confirmation message appears briefly after clicking "Use This Title" or "Use This Description".
+
+**AI Meta Generator**
+
+* Fixed "Generate Title + Description" returning only the title. A dynamic Gemini `responseSchema` now enforces both `title` and `description` keys at the API level, and the prompt explicitly states both fields are required.
+* Fixed Gemini 404 errors caused by the model list returning names prefixed with `models/`, which doubled the path in the generate URL (`.../models/models/gemini-2.0-flash:generateContent`). Prefix is now stripped correctly.
+* Updated default Gemini model from deprecated `gemini-1.5-flash` to `gemini-2.0-flash`. Updated meta box quick-select options to `gemini-2.0-flash` and `gemini-2.5-flash`.
+* Added `responseMimeType: application/json` and `responseSchema` to Gemini requests — forces clean JSON output with no markdown code fences or explanation text, eliminating the most common parse failure.
+* Updated default Claude model to `claude-haiku-4-5-20251001` (fully versioned ID for production stability).
+* Updated default Groq model from deprecated `llama3-8b-8192` to `llama-3.1-8b-instant`. Added Groq to the live model list fetch so the retry fallback has real model options.
+* Upgraded Cohere from the deprecated v1 `/v1/chat` API (using `message` + `preamble` fields) to the current v2 `/v2/chat` API (using `messages` array). Updated response extraction to match the v2 response structure.
+* Improved AI prompt rules — title and description character limit instructions are now only shown for the relevant field type. Added explicit "MUST contain BOTH keys" instruction for the combined title + description request.
+* Improved JSON response parsing — strips UTF-8 BOM before decoding, falls back to field-level regex extraction when `json_decode` fails due to unescaped characters, and shows the full raw response in the error message for easier debugging.
+* Increased `maxOutputTokens` from 400 to 800 across all providers to prevent response truncation mid-JSON.
+
+**Table of Contents**
+
+* Fixed auto-insert TOC not appearing on the front end. The stylesheet was being enqueued inside the `the_content` filter which fires after `wp_head()`, so the CSS never loaded. Moved enqueueing to the `wp` action hook so styles are always included in the page `<head>`.
+* Fixed auto-insert not working with Gutenberg content. Gutenberg renders paragraphs with class attributes (`<p class="wp-block-paragraph">`). The previous check for a bare `<p>` missed these, causing the TOC to be prepended outside of the content flow. Now uses offset-based `substr` insertion that matches any opening paragraph tag.
+* Redesigned TOC styling — replaced admin-only CSS variable (`--wp-rankbix-seo-color`) with self-contained CSS variables defined inside `.rankbix-seo-toc`, added card shadow, title separator, `display: block` layout with `max-width: 480px`, `lower-alpha` sub-list style, link hover transition, smooth scroll via `html:has(.rankbix-seo-toc)`, and full-width mobile handling.
+
+**Bug Fixes**
+
+* Fixed Google PageSpeed Insights toolbar link using the wrong URL path (`?url=` instead of `/analysis?url=`), which opened the PageSpeed homepage rather than running an analysis on the current page.
+* Fixed AI generate buttons ("Generate Title + Description", "Title Only", "Description Only") remaining disabled after selecting a provider and reloading the page. The model dropdown was pre-selecting a saved model but never calling `rmsOnProviderChange()` to update button state. Fixed by calling `rmsOnProviderChange()` immediately after the dropdown is populated.
+* Fixed layout overflow on the Bulk SEO Editor table on narrow admin screens.
+* Fixed Tools settings toggles not saving correctly when multiple options were changed at the same time.
+* Improved compatibility with caching plugins by ensuring the LLMs.txt physical file is refreshed when settings change rather than relying solely on the transient.
 
 = 1.1.0 =
 
@@ -519,6 +558,9 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 * Webmaster verification tags.
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Maintenance update. Improved Tools settings UI with inline status indicators, manual broken link scan trigger, detailed importer result counts, new-user setup checklist, and minor bug fixes.
 
 = 1.1.0 =
 Recommended update. Includes security fixes for Gemini API key exposure and image alt text handling, functional bug fixes for Duplicate Page settings and canonical URLs, performance improvements to the sitemap and AI tab, and four new features: IndexNow, LLMs.txt, 404 Monitor, Broken Link Checker.

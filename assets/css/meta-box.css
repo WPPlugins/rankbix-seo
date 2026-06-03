@@ -61,6 +61,7 @@ img#rankbix_seo_prev_img, img#rankbix_seo_og_preview_img {
     color: #2c3338;
     text-decoration: none;
     line-height: 1.4;
+    margin: 10px 0px;
 }
 .rankbix-seo-btn:hover { background: #ebebeb; }
 .rankbix-seo-primary   { background: var(--wp-rankbix-seo-color); color: #fff; border-color: #006799; }
