@@ -1,41 +1,39 @@
 /* RankBix SEO - Admin Panel JS */
 (function() {
 
-    document.addEventListener('DOMContentLoaded', function() {
-        // Check if URL has a hash
-        var hash = window.location.hash.replace('#', '');
-        if (hash) {
-            // Find the corresponding tab button
-            var btn = document.querySelector('.rankbix-seo-tab[data-tab="' + hash + '"]');
-            if (btn) {
-                rmsTab(hash, btn);
-            }
-        } else {
-            // Fallback: activate the first tab if no hash
-            var firstBtn = document.querySelector('.rankbix-seo-tab');
-            if (firstBtn) rmsTab(firstBtn.dataset.tab, firstBtn);
-        }
-    });
+    var TAB_KEY    = 'rankbix_seo_tab';
+    var _activeTab = '';
 
-    // Settings page tab switching
-    // Settings page tab switching
+    // Settings page tab switching — defined first so DOMContentLoaded can call it.
     window.rmsTab = function(id, btn) {
-        // Remove active class from all panels and tabs
         document.querySelectorAll('.rankbix-seo-panel').forEach(function(p) { p.classList.remove('active'); });
         document.querySelectorAll('.rankbix-seo-tab').forEach(function(b) { b.classList.remove('active'); });
-
-        // Activate selected panel and button
         var panel = document.getElementById('tab-' + id);
         if (panel) panel.classList.add('active');
-        if (btn) btn.classList.add('active');
-
-        // Update URL hash without reloading page
-        if (history.pushState) {
-            history.pushState(null, null, '#' + id);
-        } else {
-            window.location.hash = '#' + id;
-        }
+        if (btn)   btn.classList.add('active');
+        _activeTab = id;
+        try { sessionStorage.setItem(TAB_KEY, id); } catch(e) {}
+        if (history.pushState) { history.pushState(null, null, '#' + id); }
+        else { window.location.hash = '#' + id; }
     };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // Priority 1: explicit hash in URL (direct link, browser back/forward).
+        // Priority 2: last saved tab in sessionStorage (survives save-redirect).
+        // Priority 3: first tab.
+        var hash   = window.location.hash.replace('#', '');
+        var saved  = '';
+        try { saved = sessionStorage.getItem(TAB_KEY) || ''; } catch(e) {}
+        var target = hash || saved;
+
+        var btn = target && document.querySelector('.rankbix-seo-tab[data-tab="' + target + '"]');
+        if (!btn) {
+            var fb = document.querySelector('.rankbix-seo-tab');
+            btn = fb || null;
+            if (fb) target = fb.dataset.tab || '';
+        }
+        if (btn) rmsTab(target, btn);
+    });
 
     // OG image media picker (settings page)
     window.rmsMedia = function() {

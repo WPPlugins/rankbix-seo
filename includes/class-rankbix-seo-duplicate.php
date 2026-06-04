@@ -43,7 +43,7 @@ class RankBixSEO_Duplicate {
      * @param string $hook Current admin page hook.
      */
     public function enqueue_assets( string $hook ): void {
-        if ( 'rankbix-seo_page_rankbix-seo-duplicate' !== $hook ) {
+        if ( 'rank-bix-seo_page_rankbix-seo-duplicate' !== $hook ) {
             return;
         }
 

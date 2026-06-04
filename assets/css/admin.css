@@ -16,6 +16,7 @@
 }
 
 .rankbix-seo-header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+.rankbix-seo-header h1 .rbs-blue { color: var(--wp-rankbix-seo-color); }
 .rankbix-seo-badge { background: var(--wp-rankbix-seo-color); color: #fff; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
 
 .rankbix-seo-nav {
@@ -84,7 +85,12 @@
     text-align: center;
 }
 .rankbix-seo-stat .num { font-size: 28px; font-weight: 700; color: var(--wp-rankbix-seo-color); }
+.rankbix-seo-stat .num a { color: inherit; text-decoration: none; }
+.rankbix-seo-stat .num a:hover { text-decoration: underline; }
 .rankbix-seo-stat .lbl { font-size: 12px; color: #666; margin-top: 4px; }
+.rankbix-seo-stat--warn { border-color: #e67e22; }
+.rankbix-seo-stat--warn .num { color: #e67e22; }
+.rankbix-seo-stat--warn .lbl { color: #e67e22; }
 
 /* Status indicators */
 .rankbix-seo-on  { display:inline-flex;align-items:center;gap:3px;color: #2e7d32; font-weight: 600; }
@@ -430,6 +436,8 @@
 
 /* Bulk editor responsive stacking */
 @media (max-width:900px) {
+    .rankbix-seo-header h1 { font-size: 14px !important;}
+    .rankbix-seo-header-note {font-size: 10px;}
     .rankbix-seo-table-wrapper { overflow-x:auto; -webkit-overflow-scrolling:touch; }
     .rankbix-seo-bulk-table { table-layout:fixed; width:100%; }
     .rankbix-seo-bulk-table thead { display:none; }

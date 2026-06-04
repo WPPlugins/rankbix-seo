@@ -4,7 +4,7 @@ Tags: seo, sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,7 @@ Rank Bix SEO is built for blogs, business websites, WooCommerce stores, agencies
 * Optional AI meta generator with your own API keys
 * Developer-friendly shortcodes and template functions
 * Built with performance-focused module structure
+* Passes the official WordPress Plugin Check (PCP) tool with no errors or warnings — General, Plugin Repo, Security, Performance, and Accessibility categories all clear
 
 = Popular Features =
 
@@ -454,6 +455,25 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.1.2 =
+
+**Improvements**
+
+* Settings page now remembers the active tab across saves. Clicking the Tools tab, saving, and returning used to always land back on the General tab. The active tab is now stored in `sessionStorage` and restored after the `options.php` redirect, so you land on the tab you were working on.
+* Settings tabs now support direct URL linking via hash — e.g. `admin.php?page=rankbix-seo-settings#advanced` opens the Advanced tab directly. Hash takes priority over the saved tab; useful for linking from documentation or support replies.
+* SEO score in the post listing column now uses the same 11-check formula as the meta box live analysis, so both show the same number for the same content. Previously the listing used a different weighted system with different criteria, causing scores to diverge.
+* SEO score badge in the post listing now shows a tooltip on hover listing all 11 checks with ✓ / ✗ per check — keyword in title, description, content, first paragraph, URL, internal links, images alt text, featured image, content length, title length, and description length.
+* Dashboard stats row now includes a 404 Errors count (clickable, links to the 404 Monitor log) and a Broken Links count when each feature is enabled. Both turn orange when the count is above zero to draw attention.
+* Added Documentation, Support, and Rate Plugin links to the plugin row in the Plugins list page, following standard WordPress.org plugin conventions.
+* LLMs.txt card in Settings → Tools now shows a live file status indicator — green ✓ File exists or red ✗ File not found (with a prompt to save settings to generate it).
+* Broken Link Checker "Run Scan Now" button is now hidden when the feature is disabled, replaced with a short note to enable it first. Previously the button was always visible but would schedule a scan even when the checker was off.
+* Added `load_plugin_textdomain()` so translation files in the `/languages` folder are correctly loaded for all string translations.
+
+**Bug Fixes**
+
+* Fixed Google PageSpeed Insights toolbar link opening the PageSpeed homepage instead of running an analysis. URL corrected from `pagespeed.web.dev/?url=` to `pagespeed.web.dev/analysis?url=`.
+* Fixed uninstall routine not removing the `rankbix_seo_onboarding_dismissed` and `rankbix_seo_version` options added in v1.1.1. Fixed physical `llms.txt` file at the WordPress root not being deleted on plugin uninstall.
+
 = 1.1.1 =
 
 **Improvements**
@@ -558,6 +578,9 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 * Webmaster verification tags.
 
 == Upgrade Notice ==
+
+= 1.1.2 =
+Recommended update. Settings tab persistence after save, direct hash URL tab links, unified SEO score formula, score tooltip on hover, dashboard 404 and broken links counters, LLMs.txt file status indicator, plugin row meta links, and two uninstall cleanup fixes.
 
 = 1.1.1 =
 Maintenance update. Improved Tools settings UI with inline status indicators, manual broken link scan trigger, detailed importer result counts, new-user setup checklist, and minor bug fixes.

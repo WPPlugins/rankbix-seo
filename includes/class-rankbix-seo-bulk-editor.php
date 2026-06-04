@@ -23,7 +23,7 @@ class RankBixSEO_BulkEditor {
     }
 
     public function enqueue( $hook ) {
-        if ( 'rankbix-seo_page_rankbix-seo-bulk' !== $hook ) {
+        if ( 'rank-bix-seo_page_rankbix-seo-bulk' !== $hook ) {
             return;
         }
 

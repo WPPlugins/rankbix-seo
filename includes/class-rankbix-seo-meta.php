@@ -157,7 +157,7 @@ class RankBixSEO_Meta {
         $cpts = get_post_types( [ 'public' => true ], 'names' );
         unset( $cpts['attachment'] );
         foreach ( $cpts as $cpt ) {
-            add_meta_box( 'rankbix_seo_meta_box', __( 'RankBix SEO', 'rankbix-seo' ), [ $this, 'render_meta_box' ], $cpt, 'normal', 'high' );
+            add_meta_box( 'rankbix_seo_meta_box', __( 'Rank Bix SEO', 'rankbix-seo' ), [ $this, 'render_meta_box' ], $cpt, 'normal', 'high' );
         }
     }
 
@@ -422,7 +422,7 @@ class RankBixSEO_Meta {
                             </div>
                         </div>
                         <div id="rankbix_seo_no_key_warn" class="rankbix-seo-ai-warn">
-                            API key not set. <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings' ) ); ?>" target="_blank" class="rankbix-seo-link-strong">Settings &rarr; Advanced &rarr; AI Keys</a>
+                            API key not set. <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings#advanced' ) ); ?>" target="_blank" class="rankbix-seo-link-strong">Settings &rarr; Advanced &rarr; AI Keys</a>
                         </div>
                         <div class="rankbix-seo-ai-buttons">
 						<button type="button"
@@ -1461,16 +1461,24 @@ class RankBixSEO_Meta {
         $color = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $kw ? '#c0392b' : '#bdc3c7' ) );
         $label = $score >= 70 ? 'Good' : ( $score >= 40 ? 'OK' : ( $kw ? 'Poor' : 'No KW' ) );
         $edit  = get_edit_post_link( $post_id ) . '#rankbix-seo-meta-box';
-        $cls = 'rankbix-seo-score-' . $post_id;
-        $bg_style = 'background:' . esc_attr( $color ) . ';';
-        $label_style = 'color:' . esc_attr( $color ) . ';';
-        echo '<a href="' . esc_url( $edit ) . '" class="' . esc_attr( $cls ) . ' rankbix-seo-inline-label">';
+
+        // Build tooltip showing which checks passed/failed.
+        $tooltip = '';
+        if ( $kw && $post ) {
+            $checks = $this->get_score_checks( $post, $title, $desc, $kw );
+            $lines  = [];
+            foreach ( $checks as $check ) {
+                $lines[] = ( $check['pass'] ? '✓' : '✗' ) . ' ' . $check['text'];
+            }
+            $tooltip = implode( "\n", $lines );
+        }
+
+        echo '<a href="' . esc_url( $edit ) . '" class="rankbix-seo-inline-label" title="' . esc_attr( $tooltip ) . '">';
         ?>
-        <span class="rankbix-seo-avatar-badge" style="<?php echo esc_attr( $bg_style ); ?>">
+        <span class="rankbix-seo-avatar-badge" style="background:<?php echo esc_attr( $color ); ?>">
             <?php echo esc_html( $score ); ?>
         </span>
-
-        <span class="rankbix-seo-badge-label" style="<?php echo esc_attr( $label_style ); ?>">
+        <span class="rankbix-seo-badge-label" style="color:<?php echo esc_attr( $color ); ?>">
             <?php echo esc_html( $label ); ?>
         </span>
         <?php
@@ -1478,9 +1486,7 @@ class RankBixSEO_Meta {
         echo '</a>';
     }
 
-    private function calculate_score( WP_Post $post, string $title, string $desc, string $kw ): int {
-        if ( ! $kw ) return 0;
-
+    private function get_score_checks( WP_Post $post, string $title, string $desc, string $kw ): array {
         $kw_l      = strtolower( trim( $kw ) );
         $title_l   = strtolower( $title );
         $desc_l    = strtolower( $desc );
@@ -1489,26 +1495,35 @@ class RankBixSEO_Meta {
         $words     = str_word_count( $content );
         $tlen      = strlen( $title );
         $dlen      = strlen( $desc );
+        $first_p   = '';
+        if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $post->post_content, $m ) ) {
+            $first_p = strtolower( wp_strip_all_tags( $m[1] ) );
+        }
+        $img_count = preg_match_all( '/<img/i', $post->post_content );
+        $alt_count = preg_match_all( '#alt=["\'][^"\']+["\']#i', $post->post_content );
 
-        // Same 11 checks used by the meta box live analysis — ensures listing score matches.
-        $checks = [
-            strpos( $title_l, $kw_l ) !== false,
-            strpos( $desc_l, $kw_l ) !== false,
-            strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false,
-            strpos( $content_l, $kw_l ) !== false,
-            (bool) preg_match( '/<p[^>]*>(.*?)<\/p>/si', $post->post_content, $m ) &&
-                strpos( strtolower( wp_strip_all_tags( $m[1] ) ), $kw_l ) !== false,
-            $words >= 300,
-            ( (int) preg_match_all( '/<img/i', $post->post_content ) === 0 ) ||
-                ( preg_match_all( '#alt=["\'][^"\']+["\']#i', $post->post_content ) >=
-                  preg_match_all( '/<img/i', $post->post_content ) ),
-            has_post_thumbnail( $post ),
-            $this->count_internal_links( $post->post_content ) >= 1,
-            $tlen >= 40 && $tlen <= 70,
-            $dlen >= 120 && $dlen <= 160,
+        return [
+            [ 'pass' => strpos( $title_l, $kw_l ) !== false,                                          'text' => __( 'Keyword in SEO title', 'rankbix-seo' ) ],
+            [ 'pass' => strpos( $desc_l, $kw_l ) !== false,                                           'text' => __( 'Keyword in meta description', 'rankbix-seo' ) ],
+            [ 'pass' => strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false,         'text' => __( 'Keyword in URL slug', 'rankbix-seo' ) ],
+            [ 'pass' => strpos( $content_l, $kw_l ) !== false,                                        'text' => __( 'Keyword in content', 'rankbix-seo' ) ],
+            [ 'pass' => $first_p && strpos( $first_p, $kw_l ) !== false,                              'text' => __( 'Keyword in first paragraph', 'rankbix-seo' ) ],
+            /* translators: %d: number of words in the post content */
+            [ 'pass' => $words >= 300,                                                                 'text' => sprintf( __( 'Content length: %d words', 'rankbix-seo' ), $words ) ],
+            [ 'pass' => $img_count === 0 || $alt_count >= $img_count,                                 'text' => __( 'Images have alt text', 'rankbix-seo' ) ],
+            [ 'pass' => has_post_thumbnail( $post ),                                                   'text' => __( 'Featured image set', 'rankbix-seo' ) ],
+            [ 'pass' => $this->count_internal_links( $post->post_content ) >= 1,                      'text' => __( 'Has internal links', 'rankbix-seo' ) ],
+            /* translators: %d: number of characters in the SEO title */
+            [ 'pass' => $tlen >= 40 && $tlen <= 70,                                                   'text' => sprintf( __( 'Title length: %d chars (40–70)', 'rankbix-seo' ), $tlen ) ],
+            /* translators: %d: number of characters in the meta description */
+            [ 'pass' => $dlen >= 120 && $dlen <= 160,                                                 'text' => sprintf( __( 'Description: %d chars (120–160)', 'rankbix-seo' ), $dlen ) ],
         ];
+    }
 
-        $passed = count( array_filter( $checks ) );
+    private function calculate_score( WP_Post $post, string $title, string $desc, string $kw ): int {
+        if ( ! $kw ) return 0;
+        $checks = $this->get_score_checks( $post, $title, $desc, $kw );
+        $passed = count( array_filter( array_column( $checks, 'pass' ) ) );
         return (int) round( ( $passed / count( $checks ) ) * 100 );
     }
 

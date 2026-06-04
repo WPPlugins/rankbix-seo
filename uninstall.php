@@ -117,6 +117,9 @@ $rankbix_seo_all_options = array(
     'rankbix_seo_broken_links',
     'rankbix_seo_broken_links_cursor',
     'rankbix_seo_serp_preview_device',
+    // v1.1.1+ additions
+    'rankbix_seo_onboarding_dismissed',
+    'rankbix_seo_version',
 );
 foreach ( $rankbix_seo_all_options as $rankbix_seo_option ) {
     delete_option( $rankbix_seo_option );
@@ -132,4 +135,10 @@ $rankbix_seo_tpl_options = $wpdb->get_col(
 );
 foreach ( $rankbix_seo_tpl_options as $rankbix_seo_tpl_option ) {
     delete_option( $rankbix_seo_tpl_option );
+}
+
+// Delete physical llms.txt from WordPress root if it exists.
+$rankbix_seo_llms_file = ABSPATH . 'llms.txt';
+if ( file_exists( $rankbix_seo_llms_file ) ) {
+    wp_delete_file( $rankbix_seo_llms_file );
 }

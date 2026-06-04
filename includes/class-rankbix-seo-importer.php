@@ -24,7 +24,7 @@ class RankBixSEO_Importer {
     }
 
     public function enqueue( string $hook ): void {
-        if ( 'rankbix-seo_page_rankbix-seo-import' !== $hook ) {
+        if ( 'rank-bix-seo_page_rankbix-seo-import' !== $hook ) {
             return;
         }
         wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION );
