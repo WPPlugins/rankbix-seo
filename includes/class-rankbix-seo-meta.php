@@ -742,8 +742,11 @@ class RankBixSEO_Meta {
         if ( is_singular() ) {
             global $post;
             $custom = get_post_meta( $post->ID, '_rankbix_seo_title', true );
-            if ( $custom ) $title = $this->resolve_template( $custom, $post, $sep, $sitename );
-            else {
+            if ( $custom ) {
+                $title = $this->resolve_template( $custom, $post, $sep, $sitename );
+            } elseif ( is_front_page() && get_option( 'rankbix_seo_home_title', '' ) !== '' ) {
+                $title = $this->resolve_template( get_option( 'rankbix_seo_home_title' ), null, $sep, $sitename );
+            } else {
                 $tpl = get_option( 'rankbix_seo_tpl_' . $post->post_type, '' );
                 $title = $tpl
                     ? $this->resolve_template( $tpl, $post, $sep, $sitename )
@@ -751,7 +754,7 @@ class RankBixSEO_Meta {
             }
         } elseif ( is_home() || is_front_page() ) {
             $saved = get_option( 'rankbix_seo_home_title', '' );
-            $title = $saved !== '' ? $saved : "$sitename $sep " . get_bloginfo( 'description' );
+            $title = $saved !== '' ? $this->resolve_template( $saved, null, $sep, $sitename ) : "$sitename $sep " . get_bloginfo( 'description' );
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $tpl   = get_option( 'rankbix_seo_tpl_taxonomy', '' );
             $title = $tpl
@@ -874,11 +877,15 @@ class RankBixSEO_Meta {
         if ( is_singular() ) {
             global $post;
             $custom = get_post_meta( $post->ID, '_rankbix_seo_description', true );
-            $desc   = $custom ?: (
-                has_excerpt( $post )
+            if ( $custom ) {
+                $desc = $custom;
+            } elseif ( is_front_page() && get_option( 'rankbix_seo_home_description', '' ) !== '' ) {
+                $desc = get_option( 'rankbix_seo_home_description' );
+            } else {
+                $desc = has_excerpt( $post )
                     ? get_the_excerpt()
-                    : wp_trim_words( strip_shortcodes( $post->post_content ), 30, '…' )
-            );
+                    : wp_trim_words( strip_shortcodes( $post->post_content ), 30, '…' );
+            }
         } elseif ( is_home() || is_front_page() ) {
             $saved = get_option( 'rankbix_seo_home_description', '' );
             $desc  = $saved !== '' ? $saved : get_bloginfo( 'description' );

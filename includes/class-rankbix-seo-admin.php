@@ -203,6 +203,14 @@ class RankBixSEO_Admin {
             register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => 'absint' ] );
         }
         register_setting( 'rankbix_seo_group', 'rankbix_seo_llmstxt_content', [ 'sanitize_callback' => 'wp_kses_post' ] );
+
+        // Title/description templates — registered here (admin_init) so options.php saves them correctly.
+        $tpl_post_types = get_post_types( [ 'public' => true, '_builtin' => false ] ) + [ 'post' => 'post', 'page' => 'page' ];
+        unset( $tpl_post_types['attachment'] );
+        foreach ( $tpl_post_types as $pt_name ) {
+            register_setting( 'rankbix_seo_group', 'rankbix_seo_tpl_' . $pt_name, [ 'sanitize_callback' => 'sanitize_text_field' ] );
+        }
+        register_setting( 'rankbix_seo_group', 'rankbix_seo_tpl_taxonomy', [ 'sanitize_callback' => 'sanitize_text_field' ] );
     }
 
 
@@ -583,7 +591,6 @@ class RankBixSEO_Admin {
                     unset($tpl_types['attachment']);
                     foreach ($tpl_types as $pt_name => $pt_obj):
                         $opt = 'rankbix_seo_tpl_' . $pt_name;
-                        register_setting('rankbix_seo_group', $opt, ['sanitize_callback'=>'sanitize_text_field']);
                     ?>
                     <div class="rankbix-seo-field">
                         <label class="rankbix-seo-field-label-strong"><?php echo esc_html($pt_obj->labels->singular_name); ?></label>
@@ -595,7 +602,6 @@ class RankBixSEO_Admin {
                     <?php endforeach; ?>
                     <div class="rankbix-seo-field">
                         <label class="rankbix-seo-field-label-strong">Taxonomy Archives</label>
-                        <?php register_setting('rankbix_seo_group','rankbix_seo_tpl_taxonomy',['sanitize_callback'=>'sanitize_text_field']); ?>
                         <input type="text" name="rankbix_seo_tpl_taxonomy"
                                value="<?php echo esc_attr(get_option('rankbix_seo_tpl_taxonomy','')); ?>"
                                placeholder="%term_title% %sep% %site_name%">

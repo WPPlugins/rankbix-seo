@@ -4,7 +4,7 @@ Tags: seo, sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -455,6 +455,12 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.1.3 =
+
+**Bug Fixes**
+
+* Fixed title and description template settings (e.g. `%post_title% %sep% %site_name%`) going blank after saving. Template options for all post types and taxonomy archives were registered outside of `admin_init`, so WordPress's Settings API did not recognise them and silently discarded the values on every save. Props @lozmatic for the report.
+
 = 1.1.2 =
 
 **Improvements**
@@ -578,6 +584,9 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 * Webmaster verification tags.
 
 == Upgrade Notice ==
+
+= 1.1.3 =
+Bug fix. Title and description template settings (e.g. %post_title% %sep% %site_name%) no longer go blank after saving.
 
 = 1.1.2 =
 Recommended update. Settings tab persistence after save, direct hash URL tab links, unified SEO score formula, score tooltip on hover, dashboard 404 and broken links counters, LLMs.txt file status indicator, plugin row meta links, and two uninstall cleanup fixes.
