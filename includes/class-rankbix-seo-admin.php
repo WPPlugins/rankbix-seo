@@ -38,6 +38,7 @@ class RankBixSEO_Admin {
         add_action( 'wp_ajax_rankbix_seo_import_redirects',     [ $this, 'ajax_import_redirects' ] );
         add_action( 'wp_ajax_rankbix_seo_dismiss_onboarding',   [ $this, 'ajax_dismiss_onboarding' ] );
         add_action( 'admin_bar_menu', [ $this, 'add_toolbar_menu' ], 100 );
+        add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_frontend_toolbar_css' ] );
     }
 
     public function ajax_dismiss_onboarding(): void {
@@ -60,8 +61,11 @@ class RankBixSEO_Admin {
 
     public function add_toolbar_menu( WP_Admin_Bar $wp_admin_bar ): void {
         if ( ! current_user_can( 'manage_options' ) ) return;
+        if ( ! function_exists( 'is_plugin_active' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
 
-        $icon = '<img src="' . esc_url( RANKBIX_SEO_URL . 'assets/images/rankbix-favicon.svg' ) . '" style="width:18px;height:18px;margin-top:6px;vertical-align:top;" alt="">';
+        $icon = '<img src="' . esc_url( RANKBIX_SEO_URL . 'assets/images/menu-icon.svg' ) . '" style="width: 12px;height: 32px;vertical-align: top;margin: 0px 5px;" alt="">';
 
         $wp_admin_bar->add_node( [
             'id'    => 'rankbix-seo-toolbar',
@@ -133,9 +137,108 @@ class RankBixSEO_Admin {
                 'meta'   => [ 'target' => '_blank', 'rel' => 'noopener noreferrer' ],
             ] );
         }
+
+        $dot = '<span style="display:inline-block;width:8px;height:8px;background:#fff;border-radius:50%;margin-right:5px;vertical-align:middle;position:relative;top:-1px;"></span>';
+
+        $alerts = [];
+
+        // Search engine visibility blocked.
+        if ( ! get_option( 'blog_public' ) ) {
+            $alerts[] = [
+                'id'   => 'rankbix-seo-alert-visibility',
+                'label' => __( 'Search Engines: Blocked', 'rankbix-seo' ),
+                'tip'  => __( 'WordPress is set to discourage search engines. Fix in Reading Settings.', 'rankbix-seo' ),
+                'href' => admin_url( 'options-reading.php' ),
+            ];
+        }
+
+        // Plain (ugly) permalink structure — ?p=123 is bad for SEO.
+        if ( get_option( 'permalink_structure' ) === '' ) {
+            $alerts[] = [
+                'id'    => 'rankbix-seo-alert-permalinks',
+                'label' => __( 'SEO: Plain Permalinks', 'rankbix-seo' ),
+                'tip'   => __( 'Your permalink structure is set to Plain (?p=123). Use a URL-friendly structure for better SEO.', 'rankbix-seo' ),
+                'href'  => admin_url( 'options-permalink.php' ),
+            ];
+        }
+
+        // Conflicting SEO plugin active.
+        $conflicts = [
+            'wordpress-seo/wp-seo.php'         => 'Yoast SEO',
+            'seo-by-rank-math/rank-math.php'   => 'Rank Math',
+            'all-in-one-seo-pack/all_in_one_seo_pack.php' => 'All in One SEO',
+        ];
+        foreach ( $conflicts as $plugin_file => $plugin_name ) {
+            if ( is_plugin_active( $plugin_file ) ) {
+                $alerts[] = [
+                    'id'    => 'rankbix-seo-alert-conflict',
+                    'label' => __( 'SEO: Plugin Conflict', 'rankbix-seo' ),
+                    /* translators: %s: name of the conflicting SEO plugin (e.g. "Yoast SEO") */
+                    'tip'   => sprintf( __( '%s is also active. Multiple SEO plugins cause duplicate meta tags.', 'rankbix-seo' ), $plugin_name ),
+                    'href'  => admin_url( 'plugins.php' ),
+                ];
+                break;
+            }
+        }
+
+        // Homepage SEO title not set.
+        if ( ! get_option( 'rankbix_seo_home_title' ) ) {
+            $alerts[] = [
+                'id'    => 'rankbix-seo-alert-home-title',
+                'label' => __( 'SEO: No Home Title', 'rankbix-seo' ),
+                'tip'   => __( 'Your homepage SEO title is empty. Set it in Rank Bix SEO → Settings → General.', 'rankbix-seo' ),
+                'href'  => admin_url( 'admin.php?page=rankbix-seo-settings' ),
+            ];
+        }
+
+        // Sitemap disabled.
+        if ( ! get_option( 'rankbix_seo_sitemap_enabled', 1 ) ) {
+            $alerts[] = [
+                'id'    => 'rankbix-seo-alert-sitemap',
+                'label' => __( 'SEO: Sitemap Off', 'rankbix-seo' ),
+                'tip'   => __( 'Your XML sitemap is disabled. Enable it so search engines can discover your pages.', 'rankbix-seo' ),
+                'href'  => admin_url( 'admin.php?page=rankbix-seo-settings#sitemap' ),
+            ];
+        }
+
+        foreach ( $alerts as $alert ) {
+            $wp_admin_bar->add_node( [
+                'id'    => $alert['id'],
+                'title' => $dot . esc_html( $alert['label'] ),
+                'href'  => $alert['href'],
+                'meta'  => [ 'class' => 'rankbix-seo-toolbar-alert' ],
+            ] );
+            $wp_admin_bar->add_node( [
+                'parent' => $alert['id'],
+                'id'     => $alert['id'] . '-tip',
+                'title'  => esc_html( $alert['tip'] ),
+                'href'   => $alert['href'],
+            ] );
+        }
     }
 
-    
+    public function enqueue_frontend_toolbar_css(): void {
+        if ( ! is_admin_bar_showing() || ! current_user_can( 'manage_options' ) ) return;
+
+        wp_register_style( 'rankbix-seo-toolbar-alert', false, [], RANKBIX_SEO_VERSION );
+        wp_enqueue_style( 'rankbix-seo-toolbar-alert' );
+        wp_add_inline_style( 'rankbix-seo-toolbar-alert', '
+            #wpadminbar li.rankbix-seo-toolbar-alert > .ab-item {
+                background: #d63638 !important;
+                color: #fff !important;
+                font-weight: 600;
+            }
+            #wpadminbar li.rankbix-seo-toolbar-alert > .ab-item:hover,
+            #wpadminbar li.rankbix-seo-toolbar-alert:hover > .ab-item {
+                background: #b32d2e !important;
+                color: #fff !important;
+            }
+            #wpadminbar li.rankbix-seo-toolbar-alert .ab-sub-wrapper {
+                min-width: 320px;
+            }
+        ' );
+    }
+
     public function register_settings(): void {
         // Single-line text options.
         $text_options = [
@@ -235,7 +338,23 @@ class RankBixSEO_Admin {
         ];
 
         wp_enqueue_style( 'rankbix-admin-post-listing', RANKBIX_SEO_URL . 'assets/css/rankbix-admin.css', [], RANKBIX_SEO_VERSION );
-        
+
+        wp_add_inline_style( 'rankbix-admin-post-listing', '
+            #wpadminbar li.rankbix-seo-toolbar-alert > .ab-item {
+                background: #d63638 !important;
+                color: #fff !important;
+                font-weight: 600;
+            }
+            #wpadminbar li.rankbix-seo-toolbar-alert > .ab-item:hover,
+            #wpadminbar li.rankbix-seo-toolbar-alert:hover > .ab-item {
+                background: #b32d2e !important;
+                color: #fff !important;
+            }
+            #wpadminbar li.rankbix-seo-toolbar-alert .ab-sub-wrapper {
+                min-width: 320px;
+            }
+        ' );
+
         if ( ! in_array( $hook, $ours, true ) ) return;
 
         wp_enqueue_media();

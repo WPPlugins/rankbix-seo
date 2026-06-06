@@ -4,7 +4,7 @@ Tags: seo, sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.3
+Stable tag: 1.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -454,6 +454,18 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 13. WordPress Plugin Check (PCP) results showing Rank Bix SEO passing all checks across General, Plugin Repo, Security, Performance, and Accessibility categories with no errors or warnings found.
 
 == Changelog ==
+
+= 1.1.4 =
+
+**Improvements**
+
+* Added SEO health alerts to the WordPress toolbar. When a critical SEO issue is detected, a red badge appears in the admin bar — visible across all admin screens and on the front end for administrators — with a one-click link to the relevant fix. No configuration needed; alerts appear automatically and disappear once the issue is resolved. Props Rabin Kumar Pal (@@robinpal) for the report.
+* Toolbar now warns when the WordPress "Discourage search engines" setting is enabled (`Settings → Reading`), preventing your site from being silently invisible to Google.
+* Toolbar now warns when the permalink structure is set to Plain (`?p=123`), which produces non-descriptive URLs that hurt crawlability and rankings. Links directly to `Settings → Permalinks`.
+* Toolbar now warns when a conflicting SEO plugin (Yoast SEO, Rank Math, or All in One SEO) is active alongside Rank Bix SEO. Running two SEO plugins simultaneously causes duplicate meta tags and competing sitemaps. Links to the Plugins screen.
+* Toolbar now warns when the homepage SEO title is not set in Rank Bix SEO settings, ensuring Google always receives a meaningful title for your home page. Links directly to the General settings tab.
+* Toolbar now warns when the XML sitemap is disabled, so search engines cannot discover all your pages. Links to the Sitemap settings page.
+* Updated the admin sidebar menu icon with a refined SVG for sharper rendering at small sizes across all screen densities.
 
 = 1.1.3 =
 
