@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://wordpress.org/plugins/rankbix-seo/
  * Description: Lightweight SEO plugin for WordPress. Manage meta tags, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
- * Version:     1.1.4
+ * Version:     1.1.5
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.1.4' );
+define( 'RANKBIX_SEO_VERSION',  '1.1.5' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -54,6 +54,7 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-llms.php',
     'includes/class-rankbix-seo-404-monitor.php',
     'includes/class-rankbix-seo-broken-links.php',
+    'includes/class-rankbix-seo-dashboard-widget.php',
 ];
 
 foreach ( $rankbix_seo_modules as $rankbix_seo_module ) {
@@ -99,6 +100,7 @@ final class RankBixSEO {
         new RankBixSEO_LLMsTxt();
         new RankBixSEO_404Monitor();
         new RankBixSEO_BrokenLinks();
+        new RankBixSEO_DashboardWidget();
 
         // Flush rewrite rules once after a version upgrade so new rules take effect
         // without requiring deactivate/reactivate.

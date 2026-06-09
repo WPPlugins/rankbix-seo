@@ -187,7 +187,7 @@ class RankBixSEO_Admin {
                 'id'    => 'rankbix-seo-alert-home-title',
                 'label' => __( 'SEO: No Home Title', 'rankbix-seo' ),
                 'tip'   => __( 'Your homepage SEO title is empty. Set it in Rank Bix SEO → Settings → General.', 'rankbix-seo' ),
-                'href'  => admin_url( 'admin.php?page=rankbix-seo-settings' ),
+                'href'  => admin_url( 'admin.php?page=rankbix-seo-settings#general' ),
             ];
         }
 
@@ -206,13 +206,7 @@ class RankBixSEO_Admin {
                 'id'    => $alert['id'],
                 'title' => $dot . esc_html( $alert['label'] ),
                 'href'  => $alert['href'],
-                'meta'  => [ 'class' => 'rankbix-seo-toolbar-alert' ],
-            ] );
-            $wp_admin_bar->add_node( [
-                'parent' => $alert['id'],
-                'id'     => $alert['id'] . '-tip',
-                'title'  => esc_html( $alert['tip'] ),
-                'href'   => $alert['href'],
+                'meta'  => [ 'class' => 'rankbix-seo-toolbar-alert', 'title' => esc_attr( $alert['tip'] ) ],
             ] );
         }
     }
@@ -281,8 +275,8 @@ class RankBixSEO_Admin {
             register_setting( 'rankbix_seo_group', $vk, [ 'sanitize_callback' => 'sanitize_text_field' ] );
         }
 
-        // Duplicate Page settings.
-        register_setting( 'rankbix_seo_group', 'rankbix_seo_duplicate_enabled', [ 'sanitize_callback' => 'absint' ] );
+        // Duplicate Page settings — own group so saving this form doesn't wipe unrelated options.
+        register_setting( 'rankbix_seo_duplicate_group', 'rankbix_seo_duplicate_enabled', [ 'sanitize_callback' => 'absint' ] );
 
         $duplicate_array_options = [
             'rankbix_seo_duplicate_roles',
@@ -290,19 +284,19 @@ class RankBixSEO_Admin {
             'rankbix_seo_duplicate_link_locations',
         ];
         foreach ( $duplicate_array_options as $opt ) {
-            register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => [ $this, 'sanitize_array_option' ] ] );
+            register_setting( 'rankbix_seo_duplicate_group', $opt, [ 'sanitize_callback' => [ $this, 'sanitize_array_option' ] ] );
         }
 
         foreach ( [ 'rankbix_seo_duplicate_status', 'rankbix_seo_duplicate_redirect', 'rankbix_seo_duplicate_link_title', 'rankbix_seo_duplicate_prefix', 'rankbix_seo_duplicate_suffix' ] as $opt ) {
-            register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => 'sanitize_text_field' ] );
+            register_setting( 'rankbix_seo_duplicate_group', $opt, [ 'sanitize_callback' => 'sanitize_text_field' ] );
         }
 
         foreach ( [ 'rankbix_seo_duplicate_copy_meta', 'rankbix_seo_duplicate_copy_taxonomies', 'rankbix_seo_duplicate_keep_author' ] as $opt ) {
-            register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => 'absint' ] );
+            register_setting( 'rankbix_seo_duplicate_group', $opt, [ 'sanitize_callback' => 'absint' ] );
         }
 
         // v1.1 feature toggles.
-        foreach ( [ 'rankbix_seo_indexnow_enabled', 'rankbix_seo_llmstxt_enabled', 'rankbix_seo_block_ai_crawlers', 'rankbix_seo_404_monitor_enabled', 'rankbix_seo_broken_links_enabled' ] as $opt ) {
+        foreach ( [ 'rankbix_seo_indexnow_enabled', 'rankbix_seo_llmstxt_enabled', 'rankbix_seo_block_ai_crawlers', 'rankbix_seo_404_monitor_enabled', 'rankbix_seo_broken_links_enabled', 'rankbix_seo_toolbar_alerts_enabled' ] as $opt ) {
             register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => 'absint' ] );
         }
         register_setting( 'rankbix_seo_group', 'rankbix_seo_llmstxt_content', [ 'sanitize_callback' => 'wp_kses_post' ] );
@@ -540,7 +534,7 @@ class RankBixSEO_Admin {
                     <?php if ( $sitemap_enabled ) : ?>
                         <span><?php esc_html_e( 'XML Sitemap enabled', 'rankbix-seo' ); ?></span>
                     <?php else : ?>
-                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings&tab=sitemap' ) ); ?>">
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings#sitemap' ) ); ?>">
                             <?php esc_html_e( 'Enable the XML Sitemap', 'rankbix-seo' ); ?>
                         </a>
                     <?php endif; ?>
@@ -550,7 +544,7 @@ class RankBixSEO_Admin {
                     <?php if ( $indexnow_on ) : ?>
                         <span><?php esc_html_e( 'IndexNow enabled', 'rankbix-seo' ); ?></span>
                     <?php else : ?>
-                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings&tab=tools' ) ); ?>">
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings#tools' ) ); ?>">
                             <?php esc_html_e( 'Enable IndexNow for instant search engine pings', 'rankbix-seo' ); ?>
                         </a>
                     <?php endif; ?>
@@ -612,7 +606,7 @@ class RankBixSEO_Admin {
                 <div class="rankbix-seo-card">
                     <h3>Quick Actions</h3>
                     <div class="rankbix-seo-colstack">
-                        <a href="<?php echo esc_url( admin_url('admin.php?page=rankbix-seo-settings') ); ?>" class="rankbix-seo-action-btn primary">
+                        <a href="<?php echo esc_url( admin_url('admin.php?page=rankbix-seo-settings#general') ); ?>" class="rankbix-seo-action-btn primary">
                             <?php echo wp_kses_post( RankBixSEO_Icons::get( 'settings' ) ); ?><?php esc_html_e( 'Open Settings', 'rankbix-seo' ); ?>
                         </a>
                         <a href="<?php echo esc_url( admin_url('admin.php?page=rankbix-seo-redirections') ); ?>" class="rankbix-seo-action-btn primary">
@@ -626,6 +620,12 @@ class RankBixSEO_Admin {
                             <?php echo wp_kses_post( RankBixSEO_Icons::get( 'sitemap-nav' ) ); ?><?php esc_html_e( 'View Sitemap', 'rankbix-seo' ); ?>
                         </a>
                         <?php endif; ?>
+                        <?php if ( get_option( 'rankbix_seo_404_enabled', 1 ) ) : ?>
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-404' ) ); ?>" class="rankbix-seo-action-btn">
+                            <?php echo wp_kses_post( RankBixSEO_Icons::get( '404' ) ); ?><?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?>
+                        </a>
+                        <?php endif; ?>
+                        <?php do_action( 'rankbix_seo_quick_actions' ); ?>
                     </div>
                 </div>
                 <div class="rankbix-seo-card">
@@ -876,11 +876,25 @@ class RankBixSEO_Admin {
                 </div>
                 <div class="rankbix-seo-card">
                     <h3>Robots &amp; Indexing</h3>
-                    <div class="rankbix-seo-field"><label><input type="hidden" name="rankbix_seo_noindex_search" value="0"><input type="checkbox" name="rankbix_seo_noindex_search" value="1" <?php checked(get_option('rankbix_seo_noindex_search',1),'1'); ?>> Noindex search result pages</label></div>
-                    <div class="rankbix-seo-field"><label><input type="hidden" name="rankbix_seo_noindex_archives" value="0"><input type="checkbox" name="rankbix_seo_noindex_archives" value="1" <?php checked(get_option('rankbix_seo_noindex_archives',1),'1'); ?>> Noindex date &amp; author archives</label></div>
+                    <div class="rankbix-seo-field">
+                        <label><input type="hidden" name="rankbix_seo_noindex_search" value="0"><input type="checkbox" name="rankbix_seo_noindex_search" value="1" <?php checked(get_option('rankbix_seo_noindex_search',1),'1'); ?>> <?php esc_html_e( 'Noindex search result pages', 'rankbix-seo' ); ?></label>
+                        <div class="desc"><?php esc_html_e( 'Adds a "noindex" meta tag to /?s= search result pages so Google does not index them. Recommended — search pages have no unique SEO value and waste crawl budget.', 'rankbix-seo' ); ?></div>
+                    </div>
+                    <div class="rankbix-seo-field">
+                        <label><input type="hidden" name="rankbix_seo_noindex_archives" value="0"><input type="checkbox" name="rankbix_seo_noindex_archives" value="1" <?php checked(get_option('rankbix_seo_noindex_archives',1),'1'); ?>> <?php esc_html_e( 'Noindex date & author archives', 'rankbix-seo' ); ?></label>
+                        <div class="desc"><?php esc_html_e( 'Adds a "noindex" meta tag to /2024/01/ date archives and /author/name/ pages. Recommended for most sites — these pages duplicate content found on your posts and categories.', 'rankbix-seo' ); ?></div>
+                    </div>
                     <div class="rankbix-seo-field"><label>Custom robots.txt rules</label>
                         <textarea name="rankbix_seo_robots_extra" placeholder="User-agent: GPTBot&#10;Disallow: /"><?php echo esc_textarea(get_option('rankbix_seo_robots_extra')); ?></textarea>
                         <div class="desc">View: <a href="<?php echo esc_url(home_url('/robots.txt')); ?>" target="_blank">/robots.txt</a></div>
+                    </div>
+                </div>
+                <div class="rankbix-seo-card">
+                    <h3><?php esc_html_e( 'Admin Toolbar', 'rankbix-seo' ); ?></h3>
+                    <div class="rankbix-seo-field">
+                        <label><input type="hidden" name="rankbix_seo_toolbar_alerts_enabled" value="0"><input type="checkbox" name="rankbix_seo_toolbar_alerts_enabled" value="1" <?php checked( get_option( 'rankbix_seo_toolbar_alerts_enabled', 1 ), '1' ); ?>>
+                        <?php esc_html_e( 'Show SEO alert badges in the admin toolbar', 'rankbix-seo' ); ?></label>
+                        <div class="desc"><?php esc_html_e( 'Uncheck to hide the red alert badges (e.g. "No Home Title", "Sitemap Off") from the toolbar. The Rank Bix SEO menu itself is always visible.', 'rankbix-seo' ); ?></div>
                     </div>
                 </div>
                 <div class="rankbix-seo-card">
@@ -957,7 +971,8 @@ class RankBixSEO_Admin {
                     </div>
 
                     <div class="rankbix-seo-tip--notice">
-                        Only providers with a key set will appear in the post editor dropdown. Keys are stored securely in your WordPress database.
+                        <?php esc_html_e( 'Only providers with a key set will appear in the post editor dropdown.', 'rankbix-seo' ); ?>
+                        <?php esc_html_e( 'Keys are stored in your WordPress database (wp_options) using the same mechanism as all other plugin settings — protected by WordPress authentication. They are never exposed in HTML output or logs. For extra hardening, define them as PHP constants in wp-config.php and use a secrets manager.', 'rankbix-seo' ); ?>
                     </div>
 
                     <div class="rankbix-seo-ai-consent">
@@ -1210,7 +1225,7 @@ class RankBixSEO_Admin {
         self::header( 'rankbix-seo-duplicate' );
         ?>
         <form method="post" action="options.php">
-            <?php settings_fields( 'rankbix_seo_group' ); ?>
+            <?php settings_fields( 'rankbix_seo_duplicate_group' ); ?>
             <div class="rankbix-seo-panel active">
             <div class="rankbix-seo-card">
                 <h3><?php esc_html_e( 'Duplicate Page', 'rankbix-seo' ); ?></h3>
@@ -1353,6 +1368,7 @@ class RankBixSEO_Admin {
                             <option value="301" <?php echo $edit&&$edit->redirect_type==301?'selected':''; ?>>301 Permanent</option>
                             <option value="302" <?php echo $edit&&$edit->redirect_type==302?'selected':''; ?>>302 Temporary</option>
                             <option value="307" <?php echo $edit&&$edit->redirect_type==307?'selected':''; ?>>307 Strict Temp</option>
+                            <option value="308" <?php echo $edit&&$edit->redirect_type==308?'selected':''; ?>>308 Permanent (keeps method)</option>
                         </select>
                     </div>
                     <div class="rankbix-seo-field"><label>Status</label>
@@ -1370,7 +1386,7 @@ class RankBixSEO_Admin {
                     <?php if($edit): ?><a href="<?php echo esc_url( admin_url('admin.php?page=rankbix-seo-redirections') ); ?>" class="button">Cancel</a><?php endif; ?>
                 </div>
             </form>
-            <div class="rankbix-seo-tip"><strong>301</strong> = permanent (SEO link equity passes). <strong>302</strong> = temporary (no equity). Avoid chaining redirects (A→B→C).</div>
+            <div class="rankbix-seo-tip"><strong>301</strong> = permanent (SEO equity passes). <strong>302</strong> = temporary (no equity). <strong>307/308</strong> = preserve request method (POST stays POST). <strong>308</strong> = permanent + preserve method. Avoid chaining redirects (A→B→C).</div>
         </div>
 
         <!-- REDIRECTIONS TABLE -->
@@ -1641,7 +1657,7 @@ class RankBixSEO_Admin {
         if ( ! $from || ! $to ) return;
 
         $redirect_type_raw = isset( $_POST['redirect_type'] ) ? absint( wp_unslash( $_POST['redirect_type'] ) ) : 301;
-        $redirect_type     = in_array( $redirect_type_raw, [ 301, 302, 307 ], true ) ? $redirect_type_raw : 301;
+        $redirect_type     = in_array( $redirect_type_raw, [ 301, 302, 307, 308 ], true ) ? $redirect_type_raw : 301;
 
         $data = [
             'from_url'      => $from,
@@ -1860,7 +1876,7 @@ class RankBixSEO_Admin {
                 : $this->normalize_redirect_path( $raw_to );
             if ( ! $from || ! $to ) continue;
             $type = isset( $type_idx ) ? (int) ( $row[ $type_idx ] ?? 301 ) : 301;
-            $type = in_array( $type, [ 301, 302, 307 ] ) ? $type : 301;
+            $type = in_array( $type, [ 301, 302, 307, 308 ] ) ? $type : 301;
 
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$existing = $wpdb->get_var(

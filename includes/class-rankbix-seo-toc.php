@@ -46,7 +46,8 @@ class RankBixSEO_TOC {
     public function render_shortcode( array $atts ): string {
         global $post;
         if ( ! $post ) return '';
-        $atts = shortcode_atts( [ 'title' => 'Table of Contents', 'depth' => 3, 'min' => 2 ], $atts );
+        $meta_title = get_post_meta( $post->ID, '_rankbix_seo_toc_title', true ) ?: 'Table of Contents';
+        $atts = shortcode_atts( [ 'title' => $meta_title, 'depth' => 3, 'min' => 2 ], $atts );
         return $this->build_toc( $post->post_content, (int) $atts['depth'], (int) $atts['min'], $atts['title'] );
     }
 

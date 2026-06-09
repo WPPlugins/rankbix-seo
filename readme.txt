@@ -4,7 +4,7 @@ Tags: seo, sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -455,6 +455,26 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.1.5 =
+
+**New Features**
+
+* Added WordPress Admin Dashboard Widget — a "Rank Bix SEO Overview" panel on the WordPress dashboard (WP Admin → Dashboard) showing SEO health status (green "all clear" or a list of issues to fix), key site stats (Posts, Pages, Redirects, 404 Errors, Broken Links), quick-action buttons, and a footer with links to Documentation, Support, and Rate Plugin.
+
+**Bug Fixes**
+
+* Fixed a bug where saving the Duplicate Page settings form wiped all General settings (homepage title, meta description, AI keys, and more). Duplicate Page settings were registered under the same WordPress Settings API group as General settings, causing WordPress to null every General option not present in the Duplicate Page form. Duplicate Page settings are now isolated in their own settings group.
+* Fixed the `[rankbix_seo_toc]` shortcode ignoring the custom TOC title saved in the post meta box. The shortcode now uses the `_rankbix_seo_toc_title` meta value as the default title before falling back to "Table of Contents".
+
+**Improvements**
+
+* Admin Toolbar: the Rank Bix SEO menu is now always visible in the admin bar. The previous "Show toolbar menu" toggle is replaced with a focused "Show SEO alert badges" toggle — alerts can be hidden without hiding the entire toolbar menu.
+* SEO Health alerts are now child items inside the Rank Bix SEO toolbar dropdown (with a separator line) rather than standalone top-level bar items. Each alert shows a descriptive tooltip on hover.
+* Added 308 (Permanent, method-preserving) redirect type to the Redirections manager, available in the redirect form and CSV import.
+* Navigation links in Settings (Quick Actions, Getting Started) now use URL hash navigation (`#general`, `#sitemap`, `#tools`) to correctly open the target settings tab.
+* Robots &amp; Indexing checkboxes in the post meta box now include inline descriptions.
+* AI Keys settings card now documents where API keys are stored (WordPress `wp_options`) and includes a tip for hardening via `wp-config.php`.
+
 = 1.1.4 =
 
 **Improvements**
@@ -596,6 +616,11 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 * Webmaster verification tags.
 
 == Upgrade Notice ==
+= 1.1.5 =
+Important update. Fixes a settings-saving issue where Duplicate Page settings could overwrite General SEO settings, including homepage title, meta description, and AI keys. Also adds the new Rank Bix SEO Overview dashboard widget, improves admin toolbar SEO alerts, adds 308 redirect support, and fixes the TOC shortcode custom title issue.
+
+= 1.1.4 =
+Adds SEO health alerts to the WordPress toolbar, including warnings for discouraged search engines, plain permalinks, conflicting SEO plugins, missing homepage SEO title, and disabled XML sitemap.
 
 = 1.1.3 =
 Bug fix. Title and description template settings (e.g. %post_title% %sep% %site_name%) no longer go blank after saving.
