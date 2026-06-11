@@ -155,6 +155,7 @@ class RankBixSEO_Importer {
                     $r->focuskw = $kp['focus']['keyphrase'] ?? '';
                 }
             }
+            unset( $r );
         } else {
             return [];
         }
@@ -305,45 +306,46 @@ class RankBixSEO_Importer {
     // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
     public function render_page(): void {
         $available = $this->detect();
+        RankBixSEO_Admin::header( 'rankbix-seo-import', __( 'Import SEO Data', 'rankbix-seo' ), __( 'Migrate SEO titles, descriptions, focus keywords, canonical URLs, and robots settings from other plugins. Always back up your database first.', 'rankbix-seo' ) );
         ?>
-        <div class="wrap rankbix-seo-wrap">
-            <h1>Import SEO Data</h1>
-            <p class="rankbix-seo-import-note">Migrate SEO titles, descriptions, focus keywords, canonical URLs, and robots settings from other plugins. <strong>Always back up your database first.</strong></p>
 
-            <?php if ( empty( $available ) ): ?>
-            <div class="rankbix-seo-import-empty">
-                <div class="rankbix-seo-import-title">No importable data found</div>
-                <div class="rankbix-seo-import-desc">Yoast SEO, Rank Math, or All in One SEO post meta was not detected in your database.</div>
-            </div>
-            <?php else: ?>
-
-            <div class="rankbix-seo-import-grid">
-                <?php foreach ( $available as $source => $info ): ?>
-                <div class="rankbix-seo-import-card">
-                    <div class="rankbix-seo-mb-sm">
-                        <div class="rankbix-seo-import-source"><?php echo esc_html( $info['label'] ); ?></div>
-                        <div class="rankbix-seo-import-count"><?php echo number_format( $info['count'] ); ?> posts with SEO data found</div>
-                    </div>
-                    <div class="rankbix-seo-import-note--muted">
-                        <strong>Imports:</strong> <?php echo esc_html( implode( ', ', $info['fields'] ) ); ?>
-                    </div>
-                    <label class="rankbix-seo-import-label">
-                        <input type="checkbox" id="rankbix_seo_overwrite_<?php echo esc_attr( $source ); ?>">
-                        <span>Overwrite existing RankBix SEO data</span>
-                    </label>
-                    <div class="rankbix-seo-flex">
-                        <button type="button" class="button" onclick="rmsImportPreview('<?php echo esc_js( $source ); ?>')">Preview</button>
-                        <button type="button" class="button button-primary" onclick="rmsImportRun('<?php echo esc_js( $source ); ?>','<?php echo esc_js( $info['label'] ); ?>')">
-                            Import from <?php echo esc_html( $info['label'] ); ?>
-                        </button>
-                    </div>
-                    <div id="rankbix_seo_import_preview_<?php echo esc_attr( $source ); ?>" class="rankbix-seo-import-preview"></div>
-                    <div id="rankbix_seo_import_result_<?php echo esc_attr( $source ); ?>" class="rankbix-seo-import-result"></div>
-                </div>
-                <?php endforeach; ?>
-            </div>
-            <?php endif; ?>
+        <?php if ( empty( $available ) ): ?>
+        <div class="rankbix-seo-import-empty">
+            <div class="rankbix-seo-import-title"><?php esc_html_e( 'No importable data found', 'rankbix-seo' ); ?></div>
+            <div class="rankbix-seo-import-desc"><?php esc_html_e( 'Yoast SEO, Rank Math, or All in One SEO post meta was not detected in your database.', 'rankbix-seo' ); ?></div>
         </div>
+        <?php else: ?>
+
+        <div class="rankbix-seo-import-grid">
+            <?php foreach ( $available as $source => $info ): ?>
+            <div class="rankbix-seo-import-card">
+                <div class="rankbix-seo-mb-sm">
+                    <div class="rankbix-seo-import-source"><?php echo esc_html( $info['label'] ); ?></div>
+                    <div class="rankbix-seo-import-count"><?php echo number_format( $info['count'] ); ?> <?php esc_html_e( 'posts with SEO data found', 'rankbix-seo' ); ?></div>
+                </div>
+                <div class="rankbix-seo-import-note--muted">
+                    <strong><?php esc_html_e( 'Imports:', 'rankbix-seo' ); ?></strong> <?php echo esc_html( implode( ', ', $info['fields'] ) ); ?>
+                </div>
+                <label class="rankbix-seo-import-label">
+                    <input type="checkbox" id="rankbix_seo_overwrite_<?php echo esc_attr( $source ); ?>">
+                    <span><?php esc_html_e( 'Overwrite existing RankBix SEO data', 'rankbix-seo' ); ?></span>
+                </label>
+                <div class="rankbix-seo-flex">
+                    <button type="button" class="button" onclick="rmsImportPreview('<?php echo esc_js( $source ); ?>')"><?php esc_html_e( 'Preview', 'rankbix-seo' ); ?></button>
+                    <button type="button" class="button button-primary" onclick="rmsImportRun('<?php echo esc_js( $source ); ?>','<?php echo esc_js( $info['label'] ); ?>')">
+                        <?php
+                        /* translators: %s: plugin name e.g. "Yoast SEO" */
+                        printf( esc_html__( 'Import from %s', 'rankbix-seo' ), esc_html( $info['label'] ) );
+                        ?>
+                    </button>
+                </div>
+                <div id="rankbix_seo_import_preview_<?php echo esc_attr( $source ); ?>" class="rankbix-seo-import-preview"></div>
+                <div id="rankbix_seo_import_result_<?php echo esc_attr( $source ); ?>" class="rankbix-seo-import-result"></div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
         <?php
+        RankBixSEO_Admin::footer();
     }
 }

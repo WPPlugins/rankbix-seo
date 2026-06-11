@@ -4,7 +4,7 @@ Tags: seo, sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.5
+Stable tag: 1.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -455,6 +455,37 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.1.6 =
+
+**New Features**
+
+* Added **SEO Meta Box — Post Types** card in `Settings → General`. Checkboxes let you enable or disable the Rank Bix SEO meta box per public post type. Default: all enabled (fully backward-compatible). Disabled post types also hide the SEO Score column from their post listing screens.
+
+**Developer Hooks**
+
+* Added `rankbix_seo_schema_type` filter in `class-rankbix-seo-schema.php`. Pro modules and third-party code can now override the resolved schema type for any post. The filter receives the current type string and the `WP_Post` object. Per-post manual schema selections always take priority — the hook fires only when the resolved type is `auto`.
+* Added `rankbix_seo_after_keyword_field` action in the post editor meta box keywords tab (`class-rankbix-seo-meta.php`). The action receives the current `WP_Post` object. Allows Pro modules to inject additional keyword fields directly below the primary focus keyword input without modifying the free meta box class.
+
+**New Features**
+
+* **Sitemap Index** — The XML sitemap is now structured as a proper sitemap index (`/sitemap_index.xml`) containing individual sub-sitemaps per post type and taxonomy (e.g. `/post-sitemap.xml`, `/page-sitemap.xml`, `/category-sitemap.xml`). Matches the Yoast SEO / Rank Math format recognised by Google Search Console.
+* **Styled sitemap browser view** — Visiting any sitemap URL in a browser now renders a fully styled HTML page (blue header, branded table layout, image count badges) instead of raw XML. Search engine crawlers continue to receive clean XML. Uses PHP browser detection via the `Accept` header — no XSL dependency, works reliably across all server environments.
+* **Back to Sitemap Index link** — Individual sub-sitemap pages (e.g. `/post-sitemap.xml`) display a "← Back to Sitemap Index" navigation link back to `/sitemap_index.xml`.
+* **Data Retention on Uninstall** — New setting in `Settings → Advanced → Data Retention on Uninstall`. Defaults to **OFF** so all SEO data (meta, settings, redirects, schema, database tables) is preserved even if the plugin is uninstalled. Users must explicitly tick the checkbox and save before data is removed on uninstall. Protects against accidental data loss.
+* **Redesigned Dashboard Widget** — The WordPress admin dashboard widget is now structured like Rank Math's Overview widget, with dedicated sections per feature. Free users see: SEO Coverage (posts with/without SEO title, posts without focus keyphrase) plus 404 Monitor (Log Count, URL Hits) and Redirections (Redirection Count, Redirection Hits) each in a 2-column metric grid. Pro users additionally see a SEO Score Overview bar (Good / OK / Poor distribution with visual bar) and an Analytics section showing Search Traffic, Total Impressions, Avg. CTR, and Average Position pulled from the GSC cache (requires GSC connection).
+
+**Bug Fixes**
+
+* Fixed Redirections page Edit / Off / Delete action buttons stacking vertically on desktop due to a stray CSS rule. Buttons now sit in a flex row with a gap and wrap gracefully on narrow screens.
+* Fixed the SEO Score column in post listing screens and the SEO Score sidebar meta box not respecting the new post-type enable/disable setting.
+* Fixed SEO Title field label showing `(60–70 chars)` instead of the correct `(40–70 chars)` — now consistent with the actual scoring logic and the SEO Score sidebar.
+* Fixed Meta Description field label using a hyphen `(120-160 chars)` instead of the correct en-dash `(120–160 chars)` — now visually consistent with the SEO Score sidebar.
+* Fixed SEO Score sidebar showing stale pass/fail results for SEO title and meta description when field values had been changed but not yet saved. The score now recalculates using the current editor values on every keystroke (800 ms debounce) and whenever the Recalculate Score button is clicked.
+
+**Security Improvements**
+* Improvements AI meta generation AJAX handlers (`rankbix_seo_ai_meta`, `rankbix_seo_get_provider_models`) requiring only `edit_posts`, allowing Contributors to trigger API calls against admin-configured paid API keys. Both handlers now require `manage_options`.
+* Improvements Duplicate Page `can_duplicate()` checking post-type-level `edit_posts` instead of per-post `edit_post` capability, which allowed Contributors to duplicate other users' private or draft posts.
+
 = 1.1.5 =
 
 **New Features**
@@ -463,7 +494,7 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 **Bug Fixes**
 
-* Fixed a bug where saving the Duplicate Page settings form wiped all General settings (homepage title, meta description, AI keys, and more). Duplicate Page settings were registered under the same WordPress Settings API group as General settings, causing WordPress to null every General option not present in the Duplicate Page form. Duplicate Page settings are now isolated in their own settings group.
+* Fixed a critical bug where saving the Duplicate Page settings form wiped all General settings (homepage title, meta description, AI keys, and more). Duplicate Page settings were registered under the same WordPress Settings API group as General settings, causing WordPress to null every General option not present in the Duplicate Page form. Duplicate Page settings are now isolated in their own settings group.
 * Fixed the `[rankbix_seo_toc]` shortcode ignoring the custom TOC title saved in the post meta box. The shortcode now uses the `_rankbix_seo_toc_title` meta value as the default title before falling back to "Table of Contents".
 
 **Improvements**
@@ -479,7 +510,7 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 **Improvements**
 
-* Added SEO health alerts to the WordPress toolbar. When a critical SEO issue is detected, a red badge appears in the admin bar — visible across all admin screens and on the front end for administrators — with a one-click link to the relevant fix. No configuration needed; alerts appear automatically and disappear once the issue is resolved. Props Rabin Kumar Pal (@@robinpal) for the report.
+* Added SEO health alerts to the WordPress toolbar. When a critical SEO issue is detected, a red badge appears in the admin bar — visible across all admin screens and on the front end for administrators — with a one-click link to the relevant fix. No configuration needed; alerts appear automatically and disappear once the issue is resolved. Props Rabin Kumar Pal (@robinpal) for the report.
 * Toolbar now warns when the WordPress "Discourage search engines" setting is enabled (`Settings → Reading`), preventing your site from being silently invisible to Google.
 * Toolbar now warns when the permalink structure is set to Plain (`?p=123`), which produces non-descriptive URLs that hurt crawlability and rankings. Links directly to `Settings → Permalinks`.
 * Toolbar now warns when a conflicting SEO plugin (Yoast SEO, Rank Math, or All in One SEO) is active alongside Rank Bix SEO. Running two SEO plugins simultaneously causes duplicate meta tags and competing sitemaps. Links to the Plugins screen.
@@ -616,6 +647,7 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 * Webmaster verification tags.
 
 == Upgrade Notice ==
+
 = 1.1.5 =
 Important update. Fixes a settings-saving issue where Duplicate Page settings could overwrite General SEO settings, including homepage title, meta description, and AI keys. Also adds the new Rank Bix SEO Overview dashboard widget, improves admin toolbar SEO alerts, adds 308 redirect support, and fixes the TOC shortcode custom title issue.
 

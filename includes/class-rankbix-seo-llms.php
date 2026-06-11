@@ -61,7 +61,10 @@ class RankBixSEO_LLMsTxt {
     public static function write_file(): void {
         $content = get_option( self::OPTION_CONTENT, '' ) ?: self::build_default_content();
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- llms.txt must live at the domain root per spec; wp_upload_dir() would place it under /wp-content/uploads/ which is not accessible at /llms.txt
-        file_put_contents( ABSPATH . 'llms.txt', wp_strip_all_tags( $content ) );
+        $written = file_put_contents( ABSPATH . 'llms.txt', wp_strip_all_tags( $content ) );
+        if ( false === $written ) {
+            error_log( 'RankBix SEO: failed to write llms.txt to ' . ABSPATH );
+        }
     }
 
     public static function delete_file(): void {

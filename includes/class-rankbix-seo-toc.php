@@ -94,8 +94,11 @@ class RankBixSEO_TOC {
                 $html .= '<ol>';
                 $open_levels++;
             } elseif ( $level < $prev_level && $open_levels > 0 ) {
-                $html .= '</ol>';
-                $open_levels--;
+                $levels_to_close = min( $prev_level - $level, $open_levels );
+                for ( $i = 0; $i < $levels_to_close; $i++ ) {
+                    $html .= '</ol>';
+                    $open_levels--;
+                }
             }
             $html      .= '<li><a href="#' . esc_attr( $id ) . '">' . esc_html( $text ) . '</a></li>';
             $prev_level = $level;
@@ -119,7 +122,7 @@ class RankBixSEO_TOC {
     }
 
     private function slugify( string $text ): string {
-        $text = strtolower( trim( $text ) );
+        $text = mb_strtolower( remove_accents( trim( $text ) ) );
         $text = preg_replace( '/[^a-z0-9\s-]/', '', $text );
         $text = preg_replace( '/[\s-]+/', '-', $text );
         return trim( $text, '-' ) ?: 'section';

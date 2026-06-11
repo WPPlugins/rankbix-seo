@@ -158,11 +158,30 @@
         window.rankbixSeoRedirData = { ajaxUrl: (typeof ajaxurl !== 'undefined' ? ajaxurl : ''), siteUrl: window.location.origin, nonceExport: '', nonceImport: '' };
     }
 
+    // Toggle "To URL" visibility when redirect type is 410 (no destination needed).
+    function attachGoneToggle() {
+        var typeSelect = document.getElementById('rbs-redir-type');
+        var toWrap     = document.getElementById('rbs-redir-to-wrap');
+        if (!typeSelect || !toWrap) return;
+
+        function toggle() {
+            var is410 = typeSelect.value === '410';
+            toWrap.style.opacity  = is410 ? '0.4' : '';
+            toWrap.style.pointerEvents = is410 ? 'none' : '';
+            var toInput = toWrap.querySelector('input[name="to_url"]');
+            if (toInput) toInput.required = !is410;
+        }
+
+        typeSelect.addEventListener('change', toggle);
+        toggle(); // run once on load in case editing a 410 entry
+    }
+
     // Init on DOM ready
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', attachUrlStrip);
+        document.addEventListener('DOMContentLoaded', function() { attachUrlStrip(); attachGoneToggle(); });
     } else {
         attachUrlStrip();
+        attachGoneToggle();
     }
 
 })();

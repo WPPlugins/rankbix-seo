@@ -21,7 +21,7 @@ class RankBixSEO_NewsSitemap {
     }
 
     public function append_to_robots( string $output ): string {
-        if ( get_option( 'rankbix_seo_sitemap_enabled', 1 ) ) {
+        if ( '0' !== get_option( 'rankbix_seo_sitemap_enabled', '1' ) ) {
             $output .= "\nSitemap: " . home_url( '/news-sitemap.xml' ) . "\n";
         }
         return $output;
@@ -29,7 +29,7 @@ class RankBixSEO_NewsSitemap {
 
     public function serve(): void {
         if ( ! get_query_var( 'rankbix_seo_news_sitemap' ) ) return;
-        if ( ! get_option( 'rankbix_seo_sitemap_enabled', 1 ) ) {
+        if ( '0' === get_option( 'rankbix_seo_sitemap_enabled', '1' ) ) {
             status_header( 404 );
             exit;
         }
@@ -80,6 +80,7 @@ class RankBixSEO_NewsSitemap {
 
     public function ping_google( int $post_id ): void {
         if ( ! get_option( 'rankbix_seo_sitemap_autoping', 1 ) ) return;
+        if ( get_post_meta( $post_id, '_rankbix_seo_noindex', true ) === '1' ) return;
         $url = 'https://www.google.com/ping?sitemap=' . urlencode( home_url( '/news-sitemap.xml' ) );
         wp_remote_get( $url, [ 'timeout' => 3, 'blocking' => false ] );
     }

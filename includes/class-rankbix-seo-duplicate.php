@@ -278,10 +278,10 @@ class RankBixSEO_Duplicate {
         }
 
         if ( 'original' === $target ) {
-            return get_edit_post_link( $original->ID, 'raw' );
+            return get_edit_post_link( $original->ID, 'raw' ) ?? admin_url( 'edit.php' );
         }
 
-        return get_edit_post_link( $new_post_id, 'raw' );
+        return get_edit_post_link( $new_post_id, 'raw' ) ?? admin_url( 'edit.php' );
     }
 
     /**
@@ -312,8 +312,7 @@ class RankBixSEO_Duplicate {
             return false;
         }
 
-        $capability = $post_type_object->cap->edit_posts ?? 'edit_posts';
-        return current_user_can( $capability );
+        return current_user_can( 'edit_post', $post->ID );
     }
 
     /**

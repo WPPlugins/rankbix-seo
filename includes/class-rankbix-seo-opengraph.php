@@ -102,7 +102,14 @@ class RankBixSEO_OpenGraph {
         }
 
         $default_id = get_option( 'rankbix_seo_og_default_image', '' );
-        if ( $default_id ) return $this->image_data( (int) $default_id );
+        if ( $default_id ) {
+            if ( is_numeric( $default_id ) ) {
+                $data = $this->image_data( (int) $default_id );
+            } else {
+                $data = [ 'url' => esc_url( $default_id ), 'width' => 1200, 'height' => 630 ];
+            }
+            if ( $data ) return $data;
+        }
 
         return null;
     }

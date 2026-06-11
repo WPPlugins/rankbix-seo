@@ -154,10 +154,9 @@ class RankBixSEO_BulkEditor {
         $total = (int) $query->found_posts;
         $pages = max( 1, (int) ceil( $total / $per_page ) );
 
-        RankBixSEO_Admin::header( 'rankbix-seo-bulk' );
+        RankBixSEO_Admin::header( 'rankbix-seo-bulk', __( 'Bulk SEO Editor', 'rankbix-seo' ), __( 'Edit SEO titles and descriptions for all your posts, pages, and custom post types in one place — works in fast paginated batches.', 'rankbix-seo' ) );
         ?>
         <div class="rankbix-seo-card">
-            <h3><?php esc_html_e( 'Bulk SEO Editor', 'rankbix-seo' ); ?></h3>
             <p class="desc rankbix-seo-tight-desc"><?php esc_html_e( 'Built for large sites: this editor works in paginated batches, so it stays fast even when you have thousands of posts, pages, products, or custom post types.', 'rankbix-seo' ); ?></p>
 
             <div class="rankbix-seo-cpt-filter">
@@ -236,10 +235,10 @@ class RankBixSEO_BulkEditor {
                             $seo_desc  = (string) get_post_meta( $p->ID, '_rankbix_seo_description', true );
                             $focus_kw  = (string) get_post_meta( $p->ID, '_rankbix_seo_focus_keyword', true );
                             $noindex   = (string) get_post_meta( $p->ID, '_rankbix_seo_noindex', true );
-                            $score     = $this->quick_score( $p, $seo_title, $seo_desc, $focus_kw );
+                            $score     = (int) apply_filters( 'rankbix_seo_post_score', $this->quick_score( $p, $seo_title, $seo_desc, $focus_kw ), $p->ID );
                             $score_col = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $focus_kw ? '#c0392b' : '#bdc3c7' ) );
-                            $tl        = strlen( $seo_title );
-                            $dl        = strlen( $seo_desc );
+                            $tl        = mb_strlen( $seo_title );
+                            $dl        = mb_strlen( $seo_desc );
                             ?>
                             <tr data-id="<?php echo esc_attr( (string) $p->ID ); ?>">
                                 <td data-label="Select"><input type="checkbox" class="rankbix-seo-row-check" value="<?php echo esc_attr( (string) $p->ID ); ?>"></td>
@@ -252,13 +251,13 @@ class RankBixSEO_BulkEditor {
                                     </span>
                                 </td>
                                 <td data-label="SEO Title">
-                                    <input type="text" class="rankbix-seo-bulk-input rankbix-seo-title-input <?php echo ( $tl >= 40 && $tl <= 65 ) ? 'good' : ( $tl > 0 ? 'warn' : '' ); ?>"
+                                    <input type="text" class="rankbix-seo-bulk-input rankbix-seo-title-input <?php echo ( $tl >= 40 && $tl <= 70 ) ? 'good' : ( $tl > 0 ? 'warn' : '' ); ?>"
                                         value="<?php echo esc_attr( $seo_title ); ?>"
                                         placeholder="<?php echo esc_attr( wp_trim_words( $p->post_title, 10, '' ) ); ?>"
                                         data-orig="<?php echo esc_attr( $seo_title ); ?>"
-                                        oninput="rmsBulkCount(this,'title',40,65)">
-                                    <div class="rankbix-seo-char-count <?php echo ( $tl >= 40 && $tl <= 65 ) ? 'good' : ( $tl > 65 ? 'bad' : ( $tl > 0 ? 'warn' : '' ) ); ?>">
-                                        <span class="rankbix-seo-cc"><?php echo esc_html( (string) $tl ); ?></span>/65
+                                        oninput="rmsBulkCount(this,'title',40,70)">
+                                    <div class="rankbix-seo-char-count <?php echo ( $tl >= 40 && $tl <= 70 ) ? 'good' : ( $tl > 70 ? 'bad' : ( $tl > 0 ? 'warn' : '' ) ); ?>">
+                                        <span class="rankbix-seo-cc"><?php echo esc_html( (string) $tl ); ?></span>/70
                                     </div>
                                 </td>
                                 <td data-label="Meta Description">
@@ -317,32 +316,52 @@ class RankBixSEO_BulkEditor {
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
     private function quick_score( WP_Post $post, string $title, string $desc, string $kw ): int {
-        if ( ! $kw ) {
-            return 0;
+        $kw_l      = mb_strtolower( trim( $kw ) );
+        $title_l   = mb_strtolower( trim( $title ) );
+        $desc_l    = mb_strtolower( trim( $desc ) );
+        $raw       = $post->post_content;
+        $content_l = mb_strtolower( wp_strip_all_tags( $raw ) );
+        $tlen      = mb_strlen( $title_l );
+        $dlen      = mb_strlen( $desc_l );
+        $words     = str_word_count( $content_l );
+
+        // First paragraph — fall back to first 300 chars when no <p> tag found
+        if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $raw, $m ) ) {
+            $first_p = mb_strtolower( wp_strip_all_tags( $m[1] ) );
+        } else {
+            $first_p = substr( $content_l, 0, 300 );
         }
-        $score = 0;
-        $kw_l  = strtolower( $kw );
-        if ( false !== strpos( strtolower( $title ), $kw_l ) ) {
-            $score += 20;
+
+        $img_count = (int) preg_match_all( '/<img/i', $raw );
+        $alt_count = (int) preg_match_all( '#alt=["\'][^"\']+["\']#i', $raw );
+
+        $int_links = 0;
+        preg_match_all( '#href=["\']([^"\']+)["\']#i', $raw, $href_m );
+        $home = home_url();
+        foreach ( $href_m[1] ?? [] as $h ) {
+            if ( strpos( $h, $home ) === 0 || ( isset( $h[0] ) && $h[0] === '/' ) ) {
+                $int_links++;
+            }
         }
-        if ( false !== strpos( strtolower( $desc ), $kw_l ) ) {
-            $score += 20;
+
+        // Same 11 checks as post listing column and pro SEO score meta box.
+        // Keyword checks only included when a keyword is set — same rule as pro.
+        $checks = [];
+        if ( $kw_l !== '' ) {
+            $checks[] = strpos( $title_l, $kw_l ) !== false;
+            $checks[] = strpos( $desc_l, $kw_l ) !== false;
+            $checks[] = strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false;
+            $checks[] = strpos( $content_l, $kw_l ) !== false;
+            $checks[] = strpos( $first_p, $kw_l ) !== false;
         }
-        if ( $title && strlen( $title ) >= 40 && strlen( $title ) <= 65 ) {
-            $score += 15;
-        }
-        if ( $desc && strlen( $desc ) >= 120 && strlen( $desc ) <= 160 ) {
-            $score += 15;
-        }
-        if ( false !== strpos( strtolower( $post->post_name ), str_replace( ' ', '-', $kw_l ) ) ) {
-            $score += 10;
-        }
-        if ( has_post_thumbnail( $post ) ) {
-            $score += 10;
-        }
-        if ( str_word_count( wp_strip_all_tags( $post->post_content ) ) >= 300 ) {
-            $score += 10;
-        }
-        return min( 100, $score );
+        $checks[] = $words >= 300;
+        $checks[] = $img_count === 0 || $alt_count >= $img_count;
+        $checks[] = has_post_thumbnail( $post->ID );
+        $checks[] = $int_links >= 1;
+        $checks[] = $tlen >= 40 && $tlen <= 70;
+        $checks[] = $dlen >= 120 && $dlen <= 160;
+
+        $total = count( $checks );
+        return $total > 0 ? (int) round( ( count( array_filter( $checks ) ) / $total ) * 100 ) : 0;
     }
 }

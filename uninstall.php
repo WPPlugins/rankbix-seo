@@ -3,32 +3,40 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
     exit;
 }
 
+// Safety gate — data is only wiped when the user has explicitly ticked
+// "Delete all data on uninstall" in Settings → Advanced → Data Retention
+// and saved. Default stored value is 0, so ALL existing installs are safe.
+// Must be strictly equal to 1 — any other value (missing, '0', false) keeps data.
+if ( (int) get_option( 'rankbix_seo_delete_on_uninstall', 0 ) !== 1 ) {
+    return;
+}
+
 global $wpdb;
 
 /**
- * Delete all _rankbix_seo_% postmeta safely
+ * Delete all _rankbix_seo_% and _rankbix_pro_% postmeta safely
  */
-$rankbix_seo_meta_key_like = '_rankbix_seo_%';
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-$rankbix_seo_post_ids = $wpdb->get_col(
-    $wpdb->prepare(
-        "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
-        $rankbix_seo_meta_key_like
-    )
-);
+foreach ( [ '_rankbix_seo_%', '_rankbix_pro_%' ] as $rankbix_seo_meta_key_like ) {
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $rankbix_seo_post_ids = $wpdb->get_col(
+        $wpdb->prepare(
+            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+            $rankbix_seo_meta_key_like
+        )
+    );
 
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-$wpdb->query(
-    $wpdb->prepare(
-        "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
-        $rankbix_seo_meta_key_like
-    )
-);
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $wpdb->query(
+        $wpdb->prepare(
+            "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+            $rankbix_seo_meta_key_like
+        )
+    );
 
-// Clear cache for affected posts
-if ( ! empty( $rankbix_seo_post_ids ) ) {
-    foreach ( $rankbix_seo_post_ids as $rankbix_seo_post_id ) {
-        wp_cache_delete( $rankbix_seo_post_id, 'post_meta' );
+    if ( ! empty( $rankbix_seo_post_ids ) ) {
+        foreach ( $rankbix_seo_post_ids as $rankbix_seo_post_id ) {
+            wp_cache_delete( $rankbix_seo_post_id, 'post_meta' );
+        }
     }
 }
 
@@ -120,6 +128,28 @@ $rankbix_seo_all_options = array(
     // v1.1.1+ additions
     'rankbix_seo_onboarding_dismissed',
     'rankbix_seo_version',
+    'rankbix_seo_delete_on_uninstall',
+    'rankbix_seo_enabled_post_types',
+    // Free Local Business (lat/lng/hours were missing from previous list)
+    'rankbix_seo_local_lat',
+    'rankbix_seo_local_lng',
+    'rankbix_seo_local_hours',
+    // Free Image SEO templates
+    'rankbix_seo_img_alt_template',
+    'rankbix_seo_img_title_template',
+    // Pro options
+    'rankbix_pro_gsc_token',
+    'rankbix_pro_gsc_site',
+    'rankbix_pro_white_label',
+    'rankbix_pro_role_caps',
+    'rankbix_pro_schema_templates',
+    'rankbix_pro_video_sitemap_post_types',
+    'rankbix_pro_audit_ai_provider',
+    // Pro — added in v1.1.7
+    'rankbix_pro_schema_rules',
+    'rankbix_pro_multi_location_enabled',
+    'rankbix_pro_img_caption_tpl',
+    'rankbix_pro_img_desc_tpl',
 );
 foreach ( $rankbix_seo_all_options as $rankbix_seo_option ) {
     delete_option( $rankbix_seo_option );
@@ -135,6 +165,29 @@ $rankbix_seo_tpl_options = $wpdb->get_col(
 );
 foreach ( $rankbix_seo_tpl_options as $rankbix_seo_tpl_option ) {
     delete_option( $rankbix_seo_tpl_option );
+}
+
+// Delete dynamic per-post-type Image SEO Pro template options.
+foreach ( [ 'rankbix_pro_img_alt_tpl_%', 'rankbix_pro_img_title_tpl_%' ] as $rankbix_seo_img_like ) {
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+    $rankbix_seo_img_opts = $wpdb->get_col(
+        $wpdb->prepare(
+            "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+            $rankbix_seo_img_like
+        )
+    );
+    foreach ( $rankbix_seo_img_opts as $rankbix_seo_img_opt ) {
+        delete_option( $rankbix_seo_img_opt );
+    }
+}
+
+// Delete all Multi-location CPT posts and their meta.
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+$rankbix_seo_loc_ids = $wpdb->get_col(
+    "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'rankbix_location'"
+);
+foreach ( $rankbix_seo_loc_ids as $rankbix_seo_loc_id ) {
+    wp_delete_post( (int) $rankbix_seo_loc_id, true );
 }
 
 // Delete physical llms.txt from WordPress root if it exists.

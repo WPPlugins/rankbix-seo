@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: Rank Bix SEO
- * Plugin URI:  https://wordpress.org/plugins/rankbix-seo/
- * Description: Lightweight SEO plugin for WordPress. Manage meta tags, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
- * Version:     1.1.5
+ * Plugin URI:  https://rankbix.com/
+ * Description: Lightweight SEO plugin for WordPress. Manage meta tags, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, 
+ * Version:     1.1.6
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.1.5' );
+define( 'RANKBIX_SEO_VERSION',  '1.1.6' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -60,6 +60,13 @@ $rankbix_seo_modules = [
 foreach ( $rankbix_seo_modules as $rankbix_seo_module ) {
     require_once RANKBIX_SEO_DIR . $rankbix_seo_module;
 }
+
+// Auto-load pro features if the pro folder is present — no direct class references.
+$rankbix_pro_entry = RANKBIX_SEO_DIR . 'pro/class-rankbix-pro-loader.php';
+if ( file_exists( $rankbix_pro_entry ) ) {
+    require_once $rankbix_pro_entry;
+}
+unset( $rankbix_pro_entry );
 
 final class RankBixSEO {
 
@@ -101,6 +108,8 @@ final class RankBixSEO {
         new RankBixSEO_404Monitor();
         new RankBixSEO_BrokenLinks();
         new RankBixSEO_DashboardWidget();
+
+        do_action( 'rankbix_seo_after_init' );
 
         // Flush rewrite rules once after a version upgrade so new rules take effect
         // without requiring deactivate/reactivate.

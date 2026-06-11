@@ -43,8 +43,8 @@ class RankBixSEO_Canonical {
             $author = get_queried_object();
             $url    = $author ? get_author_posts_url( $author->ID ) : '';
         } elseif ( is_archive() ) {
-            // Generic fallback for any other archive type.
-            $url = (string) get_queried_object_id() ? '' : '';
+            $obj = get_queried_object();
+            $url = $obj ? get_term_link( $obj ) : '';
         } else {
             $url = '';
         }

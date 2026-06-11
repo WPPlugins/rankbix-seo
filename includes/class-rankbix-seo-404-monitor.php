@@ -58,8 +58,12 @@ class RankBixSEO_404Monitor {
         );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
+        delete_transient( 'rankbix_seo_dw_404_stats' );
+
         // Prune oldest entries when cap exceeded — runs probabilistically (1-in-20) to stay cheap.
-        if ( wp_rand( 1, 20 ) === 1 ) {
+        // A short-TTL transient acts as an advisory lock to prevent concurrent prune races.
+        if ( wp_rand( 1, 20 ) === 1 && ! get_transient( 'rankbix_404_prune_lock' ) ) {
+            set_transient( 'rankbix_404_prune_lock', 1, 60 );
             $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
             if ( $total > self::MAX_ROWS ) {
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared

@@ -36,11 +36,18 @@ class RankBixSEO_Breadcrumbs {
             if ( is_singular( 'post' ) ) {
                 $cats = get_the_category( $post->ID );
                 if ( $cats ) {
-                    $cat = $cats[0];
+                    $cat       = $cats[0];
+                    $ancestors = [];
                     while ( $cat->parent ) {
-                        $parent  = get_category( $cat->parent );
-                        $parts[] = '<a href="' . esc_url( get_category_link( $parent ) ) . '">' . esc_html( $parent->name ) . '</a>';
-                        $cat     = $parent;
+                        $parent = get_category( $cat->parent );
+                        if ( ! $parent || is_wp_error( $parent ) ) {
+                            break;
+                        }
+                        $ancestors[] = $parent;
+                        $cat         = $parent;
+                    }
+                    foreach ( array_reverse( $ancestors ) as $anc ) {
+                        $parts[] = '<a href="' . esc_url( get_category_link( $anc ) ) . '">' . esc_html( $anc->name ) . '</a>';
                     }
                     $parts[] = '<a href="' . esc_url( get_category_link( $cats[0] ) ) . '">' . esc_html( $cats[0]->name ) . '</a>';
                 }

@@ -18,8 +18,9 @@ class RankBixSEO_IndexNow {
     public function get_key(): string {
         $key = (string) get_option( self::OPTION_KEY, '' );
         if ( ! $key ) {
-            $key = bin2hex( random_bytes( 16 ) );
-            update_option( self::OPTION_KEY, $key, false );
+            $new_key = bin2hex( random_bytes( 16 ) );
+            add_option( self::OPTION_KEY, $new_key, '', false );
+            $key = (string) get_option( self::OPTION_KEY, $new_key );
         }
         return $key;
     }

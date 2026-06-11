@@ -81,15 +81,6 @@ class RankBixSEO_Icons {
         '404' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5A4 4 0 1 1 9.5 6.5"/><line x1="4.8" y1="11.2" x2="2" y2="14"/><line x1="8" y1="4" x2="8" y2="2"/><line x1="12" y1="8" x2="14" y2="8"/><line x1="11.2" y1="4.8" x2="12.7" y2="3.3"/></svg>',
 
         'image' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><polyline points="1.5,10 5,6.5 8,9 10.5,6 14.5,10"/><circle cx="5.5" cy="5.5" r="1.2"/></svg>',
-
-        // Audit: clipboard with checkmark
-        'audit' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2H3a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1h-2"/><rect x="5" y="1" width="6" height="2.5" rx="1"/><polyline points="5.5,9.5 7,11 10.5,7.5"/></svg>',
-
-        // Ping: broadcast signal waves
-        'ping' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/><path d="M5.2 10.8a4 4 0 0 1 0-5.6"/><path d="M10.8 5.2a4 4 0 0 1 0 5.6"/><path d="M3 13a7 7 0 0 1 0-10"/><path d="M13 3a7 7 0 0 1 0 10"/></svg>',
-
-        // Report: document with bar chart
-        'report' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2h7l3 3v9H3z"/><polyline points="10,2 10,5 13,5"/><line x1="5" y1="9" x2="5" y2="12"/><line x1="8" y1="7" x2="8" y2="12"/><line x1="11" y1="10.5" x2="11" y2="12"/></svg>',
     ];
 
     public static function get( string $name, string $class = '' ): string {

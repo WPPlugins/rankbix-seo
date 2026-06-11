@@ -32,13 +32,12 @@ class RankBixSEO_DashboardWidget {
     // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
     public function render_widget(): void {
         $alerts   = $this->get_alerts();
-        $stats    = $this->get_stats();
         $is_clean = empty( $alerts );
         ?>
         <div class="rankbix-dw">
 
             <!-- SEO Health -->
-            <div class="rankbix-dw-section">
+            <div class="rankbix-dw-section rankbix-dw-section--health">
                 <?php if ( $is_clean ) : ?>
                     <div class="rankbix-dw-health-ok">
                         <span class="rankbix-dw-health-icon">&#10003;</span>
@@ -49,7 +48,7 @@ class RankBixSEO_DashboardWidget {
                     <ul class="rankbix-dw-alerts">
                         <?php foreach ( $alerts as $alert ) : ?>
                             <li>
-                                <span class="rankbix-dw-dot"></span>
+                                <span class="rankbix-dw-dot rankbix-dw-dot--red"></span>
                                 <a href="<?php echo esc_url( $alert['href'] ); ?>"><?php echo esc_html( $alert['label'] ); ?></a>
                             </li>
                         <?php endforeach; ?>
@@ -57,16 +56,17 @@ class RankBixSEO_DashboardWidget {
                 <?php endif; ?>
             </div>
 
-            <!-- Stats -->
-            <div class="rankbix-dw-stats">
-                <?php foreach ( $stats as $stat ) : ?>
-                    <?php if ( $stat['value'] === null ) continue; ?>
-                    <div class="rankbix-dw-stat <?php echo $stat['warn'] ? 'rankbix-dw-stat--warn' : ''; ?>">
-                        <a href="<?php echo esc_url( $stat['href'] ); ?>" class="rankbix-dw-stat-num"><?php echo esc_html( $stat['value'] ); ?></a>
-                        <span class="rankbix-dw-stat-lbl"><?php echo esc_html( $stat['label'] ); ?></span>
-                    </div>
-                <?php endforeach; ?>
-            </div>
+            <!-- Pro: SEO Score Overview (injected by pro module) -->
+            <?php do_action( 'rankbix_seo_dashboard_score_section' ); ?>
+
+            <!-- Free: SEO Coverage -->
+            <?php $this->render_coverage_section(); ?>
+
+            <!-- Pro: Analytics / GSC (injected by pro module) -->
+            <?php do_action( 'rankbix_seo_dashboard_analytics_section' ); ?>
+
+            <!-- Free: 404 Monitor + Redirections -->
+            <?php $this->render_monitor_sections(); ?>
 
             <!-- Quick links -->
             <div class="rankbix-dw-links">
@@ -84,11 +84,17 @@ class RankBixSEO_DashboardWidget {
                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-bulk' ) ); ?>" class="rankbix-dw-btn">
                     <?php esc_html_e( 'Bulk SEO', 'rankbix-seo' ); ?>
                 </a>
+                <?php foreach ( apply_filters( 'rankbix_seo_dashboard_quick_links', [] ) as $link ) : ?>
+                    <?php if ( empty( $link['href'] ) || empty( $link['label'] ) ) continue; ?>
+                    <a href="<?php echo esc_url( $link['href'] ); ?>" class="rankbix-dw-btn rankbix-dw-btn--pro">
+                        <?php echo esc_html( $link['label'] ); ?>
+                    </a>
+                <?php endforeach; ?>
             </div>
 
         </div>
 
-        <!-- Footer — styled like rank-math-widget-footer -->
+        <!-- Footer -->
         <div class="rankbix-dw-footer">
             <a href="https://wordpress.org/plugins/rankbix-seo/" target="_blank" rel="noopener noreferrer">
                 <?php esc_html_e( 'Documentation', 'rankbix-seo' ); ?> <span class="dashicons dashicons-external" style="font-size:13px;line-height:1.4;vertical-align:middle"></span>
@@ -103,6 +109,171 @@ class RankBixSEO_DashboardWidget {
         <?php
     }
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
+
+    // -------------------------------------------------------------------------
+    // SEO Coverage section (free)
+    // -------------------------------------------------------------------------
+
+    private function get_coverage_data(): array {
+        $cache_key = 'rankbix_seo_dw_cov_v1';
+        $cached    = get_transient( $cache_key );
+        if ( false !== $cached && is_array( $cached ) ) return $cached;
+
+        global $wpdb;
+        $types = array_values( array_diff( get_post_types( [ 'public' => true ], 'names' ), [ 'attachment' ] ) );
+        if ( empty( $types ) ) return [];
+
+        $ph = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery
+        $row = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT COUNT(DISTINCT p.ID) AS total,
+                        SUM(CASE WHEN COALESCE(pt.meta_value,'') != '' THEN 1 ELSE 0 END) AS has_title,
+                        SUM(CASE WHEN COALESCE(pd.meta_value,'') != '' THEN 1 ELSE 0 END) AS has_desc,
+                        SUM(CASE WHEN COALESCE(pk.meta_value,'') != '' THEN 1 ELSE 0 END) AS has_kw
+                 FROM {$wpdb->posts} p
+                 LEFT JOIN {$wpdb->postmeta} pt ON pt.post_id = p.ID AND pt.meta_key = '_rankbix_seo_title'
+                 LEFT JOIN {$wpdb->postmeta} pd ON pd.post_id = p.ID AND pd.meta_key = '_rankbix_seo_description'
+                 LEFT JOIN {$wpdb->postmeta} pk ON pk.post_id = p.ID AND pk.meta_key = '_rankbix_seo_focus_keyword'
+                 WHERE p.post_status = 'publish' AND p.post_type IN ({$ph})",
+                ...$types
+            )
+        );
+        // phpcs:enable
+
+        $result = [
+            'total'     => (int) ( $row->total     ?? 0 ),
+            'has_title' => (int) ( $row->has_title ?? 0 ),
+            'has_desc'  => (int) ( $row->has_desc  ?? 0 ),
+            'has_kw'    => (int) ( $row->has_kw    ?? 0 ),
+        ];
+        set_transient( $cache_key, $result, HOUR_IN_SECONDS );
+        return $result;
+    }
+
+    // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
+    private function render_coverage_section(): void {
+        $cov = $this->get_coverage_data();
+        if ( empty( $cov ) || $cov['total'] < 1 ) return;
+
+        $total     = $cov['total'];
+        $no_title  = $total - $cov['has_title'];
+        $no_kw     = $total - $cov['has_kw'];
+        $bulk_url  = admin_url( 'admin.php?page=rankbix-seo-bulk' );
+        ?>
+        <div class="rankbix-dw-section">
+            <div class="rankbix-dw-section-head">
+                <span class="rankbix-dw-section-title"><?php esc_html_e( 'SEO Coverage', 'rankbix-seo' ); ?></span>
+                <a href="<?php echo esc_url( $bulk_url ); ?>" class="rankbix-dw-section-link"><?php esc_html_e( 'Bulk SEO →', 'rankbix-seo' ); ?></a>
+            </div>
+            <ul class="rankbix-dw-rows">
+                <li>
+                    <span class="rankbix-dw-dot rankbix-dw-dot--green"></span>
+                    <a href="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>"><?php esc_html_e( 'Posts with SEO title set', 'rankbix-seo' ); ?></a>
+                    <span class="rankbix-dw-row-count"><?php echo esc_html( number_format_i18n( $cov['has_title'] ) ); ?></span>
+                </li>
+                <?php if ( $no_title > 0 ) : ?>
+                <li>
+                    <span class="rankbix-dw-dot rankbix-dw-dot--red"></span>
+                    <a href="<?php echo esc_url( $bulk_url ); ?>"><?php esc_html_e( 'Missing SEO title', 'rankbix-seo' ); ?></a>
+                    <span class="rankbix-dw-row-count rankbix-dw-row-count--warn"><?php echo esc_html( number_format_i18n( $no_title ) ); ?></span>
+                </li>
+                <?php endif; ?>
+                <li>
+                    <span class="rankbix-dw-dot rankbix-dw-dot--grey"></span>
+                    <a href="<?php echo esc_url( $bulk_url ); ?>"><?php esc_html_e( 'Posts without a focus keyphrase', 'rankbix-seo' ); ?></a>
+                    <span class="rankbix-dw-row-count <?php echo $no_kw > 0 ? 'rankbix-dw-row-count--warn' : ''; ?>"><?php echo esc_html( number_format_i18n( $no_kw ) ); ?></span>
+                </li>
+            </ul>
+        </div>
+        <?php
+    }
+    // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
+
+    // -------------------------------------------------------------------------
+    // 404 Monitor + Redirections sections (free)
+    // -------------------------------------------------------------------------
+
+    // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
+    private function render_monitor_sections(): void {
+        global $wpdb;
+
+        // 404 Monitor
+        if ( get_option( 'rankbix_seo_404_monitor_enabled', 1 ) ) {
+            $table_404  = $wpdb->prefix . 'rankbix_seo_404_logs';
+            $cache_404  = get_transient( 'rankbix_seo_dw_404_stats' );
+            if ( false === $cache_404 ) {
+                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $cache_404 = [
+                    'url_count' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table_404}`" ), // phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching
+                    'hit_total' => (int) $wpdb->get_var( "SELECT COALESCE(SUM(hit_count),0) FROM `{$table_404}`" ), // phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching
+                ];
+                // phpcs:enable
+                set_transient( 'rankbix_seo_dw_404_stats', $cache_404, 5 * MINUTE_IN_SECONDS );
+            }
+            $url_count = $cache_404['url_count'];
+            $hit_total = $cache_404['hit_total'];
+            ?>
+            <div class="rankbix-dw-section">
+                <div class="rankbix-dw-section-head">
+                    <span class="rankbix-dw-section-title"><?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?></span>
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-404' ) ); ?>" class="rankbix-dw-section-link"><?php esc_html_e( 'View →', 'rankbix-seo' ); ?></a>
+                </div>
+                <div class="rankbix-dw-metrics">
+                    <div class="rankbix-dw-metric">
+                        <span class="rankbix-dw-metric-val <?php echo $url_count > 0 ? 'rankbix-dw-metric-val--warn' : ''; ?>"><?php echo esc_html( number_format_i18n( $url_count ) ); ?></span>
+                        <span class="rankbix-dw-metric-lbl"><?php esc_html_e( 'Log Count', 'rankbix-seo' ); ?></span>
+                    </div>
+                    <div class="rankbix-dw-metric">
+                        <span class="rankbix-dw-metric-val <?php echo $hit_total > 0 ? 'rankbix-dw-metric-val--warn' : ''; ?>"><?php echo esc_html( number_format_i18n( $hit_total ) ); ?></span>
+                        <span class="rankbix-dw-metric-lbl"><?php esc_html_e( 'URL Hits', 'rankbix-seo' ); ?></span>
+                    </div>
+                </div>
+            </div>
+            <?php
+        }
+
+        // Redirections
+        if ( get_option( 'rankbix_seo_redirects_table_ready' ) ) {
+            $table_red  = $wpdb->prefix . 'rankbix_seo_redirects';
+            $cache_red  = get_transient( 'rankbix_seo_dw_redirect_stats' );
+            if ( false === $cache_red ) {
+                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $cache_red = [
+                    'red_count' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$table_red}` WHERE enabled = %d", 1 ) ), // phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching
+                    'red_hits'  => (int) $wpdb->get_var( "SELECT COALESCE(SUM(hit_count),0) FROM `{$table_red}`" ), // phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching
+                ];
+                // phpcs:enable
+                set_transient( 'rankbix_seo_dw_redirect_stats', $cache_red, 5 * MINUTE_IN_SECONDS );
+            }
+            $red_count = $cache_red['red_count'];
+            $red_hits  = $cache_red['red_hits'];
+            ?>
+            <div class="rankbix-dw-section">
+                <div class="rankbix-dw-section-head">
+                    <span class="rankbix-dw-section-title"><?php esc_html_e( 'Redirections', 'rankbix-seo' ); ?></span>
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-redirections' ) ); ?>" class="rankbix-dw-section-link"><?php esc_html_e( 'View →', 'rankbix-seo' ); ?></a>
+                </div>
+                <div class="rankbix-dw-metrics">
+                    <div class="rankbix-dw-metric">
+                        <span class="rankbix-dw-metric-val"><?php echo esc_html( number_format_i18n( $red_count ) ); ?></span>
+                        <span class="rankbix-dw-metric-lbl"><?php esc_html_e( 'Redirection Count', 'rankbix-seo' ); ?></span>
+                    </div>
+                    <div class="rankbix-dw-metric">
+                        <span class="rankbix-dw-metric-val"><?php echo esc_html( number_format_i18n( $red_hits ) ); ?></span>
+                        <span class="rankbix-dw-metric-lbl"><?php esc_html_e( 'Redirection Hits', 'rankbix-seo' ); ?></span>
+                    </div>
+                </div>
+            </div>
+            <?php
+        }
+    }
+    // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
+
+    // -------------------------------------------------------------------------
+    // Alerts
+    // -------------------------------------------------------------------------
 
     private function get_alerts(): array {
         $alerts = [];
@@ -160,61 +331,9 @@ class RankBixSEO_DashboardWidget {
         return $alerts;
     }
 
-    private function get_stats(): array {
-        $posts     = wp_count_posts( 'post' );
-        $pages     = wp_count_posts( 'page' );
-        $monitor   = get_option( 'rankbix_seo_404_monitor_enabled', 1 );
-        $errors404 = $monitor ? RankBixSEO_404Monitor::get_count() : null;
-        $bl_on     = get_option( 'rankbix_seo_broken_links_enabled', 0 );
-        $broken    = $bl_on ? count( RankBixSEO_BrokenLinks::get_results() ) : null;
-
-        $redir_count = 0;
-        if ( get_option( 'rankbix_seo_redirects_table_ready' ) ) {
-            $cache_key   = 'rankbix_seo_redirect_count';
-            $redir_count = wp_cache_get( $cache_key );
-            if ( false === $redir_count ) {
-                global $wpdb;
-                $table = $wpdb->prefix . 'rankbix_seo_redirects';
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-                $redir_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `{$table}` WHERE enabled = %d", 1 ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                wp_cache_set( $cache_key, $redir_count, '', 300 );
-            }
-            $redir_count = (int) $redir_count;
-        }
-
-        return [
-            [
-                'label' => __( 'Posts', 'rankbix-seo' ),
-                'value' => (int) ( $posts->publish ?? 0 ),
-                'href'  => admin_url( 'edit.php' ),
-                'warn'  => false,
-            ],
-            [
-                'label' => __( 'Pages', 'rankbix-seo' ),
-                'value' => (int) ( $pages->publish ?? 0 ),
-                'href'  => admin_url( 'edit.php?post_type=page' ),
-                'warn'  => false,
-            ],
-            [
-                'label' => __( 'Redirects', 'rankbix-seo' ),
-                'value' => $redir_count,
-                'href'  => admin_url( 'admin.php?page=rankbix-seo-redirections' ),
-                'warn'  => false,
-            ],
-            [
-                'label' => __( '404 Errors', 'rankbix-seo' ),
-                'value' => $errors404,
-                'href'  => admin_url( 'admin.php?page=rankbix-seo-404' ),
-                'warn'  => $errors404 > 0,
-            ],
-            [
-                'label' => __( 'Broken Links', 'rankbix-seo' ),
-                'value' => $broken,
-                'href'  => admin_url( 'admin.php?page=rankbix-seo-settings#tools' ),
-                'warn'  => $broken > 0,
-            ],
-        ];
-    }
+    // -------------------------------------------------------------------------
+    // CSS
+    // -------------------------------------------------------------------------
 
     private function widget_css(): string {
         return '
@@ -222,87 +341,150 @@ class RankBixSEO_DashboardWidget {
 #rankbix_seo_overview .inside { padding: 0; margin: 0; }
 #rankbix_seo_overview .hndle { display: inline; }
 
-.rankbix-dw { padding: 12px 14px 6px; }
+.rankbix-dw { padding: 0; }
 
-/* Health */
+/* Section layout — mirrors Rank Math sections */
+.rankbix-dw-section {
+    padding: 12px 14px;
+    border-bottom: 1px solid #f0f0f0;
+}
+.rankbix-dw-section--health { padding-bottom: 10px; }
+.rankbix-dw-section:last-of-type { border-bottom: none; }
+
+/* Section header */
+.rankbix-dw-section-head {
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: 10px;
+}
+.rankbix-dw-section-title {
+    font-size: 13px; font-weight: 600; color: #1d2327;
+    flex: 1;
+}
+.rankbix-dw-section-link {
+    font-size: 12px; color: #2271b1; text-decoration: none; margin-left: auto;
+    white-space: nowrap;
+}
+.rankbix-dw-section-link:hover { text-decoration: underline; }
+
+/* Metrics grid — 2 columns like Rank Math */
+.rankbix-dw-metrics {
+    display: flex; gap: 0;
+    border: 1px solid #e5e5e5; border-radius: 4px; overflow: hidden;
+}
+.rankbix-dw-metric {
+    flex: 1; display: flex; flex-direction: column; align-items: flex-start;
+    padding: 10px 14px; border-right: 1px solid #e5e5e5;
+}
+.rankbix-dw-metric:last-child { border-right: none; }
+.rankbix-dw-metric-val {
+    font-size: 20px; font-weight: 700; color: #1d2327; line-height: 1.2;
+}
+.rankbix-dw-metric-val--warn { color: #d63638; }
+.rankbix-dw-metric-lbl {
+    font-size: 11px; color: #787c82; margin-top: 2px;
+}
+
+/* Coverage + Score rows — Yoast-style list */
+.rankbix-dw-rows {
+    margin: 0; padding: 0; list-style: none;
+}
+.rankbix-dw-rows li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 4px 0; font-size: 13px; color: #1d2327;
+}
+.rankbix-dw-rows li a { color: #1d2327; text-decoration: none; flex: 1; }
+.rankbix-dw-rows li a:hover { color: #2271b1; }
+.rankbix-dw-row-count {
+    font-weight: 600; font-size: 13px; color: #1d2327;
+    margin-left: auto; white-space: nowrap;
+}
+.rankbix-dw-row-count--warn { color: #d63638; }
+
+/* Score bar */
+.rankbix-dw-score-bar {
+    display: flex; height: 8px; border-radius: 4px;
+    overflow: hidden; background: #e5e5e5; margin-bottom: 10px;
+}
+.rankbix-dw-bar-good { background: #27ae60; }
+.rankbix-dw-bar-ok   { background: #e67e22; }
+.rankbix-dw-bar-poor { background: #d63638; }
+
+/* Dot indicators */
+.rankbix-dw-dot {
+    display: inline-block; width: 10px; height: 10px;
+    border-radius: 50%; flex-shrink: 0;
+}
+.rankbix-dw-dot--green  { background: #27ae60; }
+.rankbix-dw-dot--orange { background: #e67e22; }
+.rankbix-dw-dot--red    { background: #d63638; }
+.rankbix-dw-dot--grey   { background: #bdc3c7; }
+
+/* Analytics 2x2 grid */
+.rankbix-dw-analytics-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 0; border: 1px solid #e5e5e5; border-radius: 4px; overflow: hidden;
+}
+.rankbix-dw-analytics-metric {
+    display: flex; flex-direction: column; align-items: flex-start;
+    padding: 10px 14px; border-right: 1px solid #e5e5e5;
+    border-bottom: 1px solid #e5e5e5;
+}
+.rankbix-dw-analytics-metric:nth-child(2n) { border-right: none; }
+.rankbix-dw-analytics-metric:nth-last-child(-n+2) { border-bottom: none; }
+.rankbix-dw-analytics-val {
+    font-size: 18px; font-weight: 700; color: #1d2327; line-height: 1.2;
+}
+.rankbix-dw-analytics-lbl {
+    font-size: 11px; color: #787c82; margin-top: 2px;
+}
+.rankbix-dw-connect-msg {
+    font-size: 12px; color: #50575e; margin: 0;
+}
+.rankbix-dw-connect-msg a { color: #2271b1; text-decoration: none; }
+.rankbix-dw-connect-msg a:hover { text-decoration: underline; }
+
+/* Health section */
 .rankbix-dw-health-ok {
     display: flex; align-items: center; gap: 7px;
     background: #f0faf4; border: 1px solid #c3e6cb;
     border-radius: 4px; padding: 8px 12px;
     color: #1a7f37; font-size: 13px; font-weight: 500;
-    margin-bottom: 12px;
 }
 .rankbix-dw-health-icon {
     font-size: 16px; font-weight: 700; color: #1a7f37;
 }
 .rankbix-dw-health-label {
     font-size: 12px; font-weight: 600; color: #50575e;
-    text-transform: uppercase; letter-spacing: .4px;
-    margin-bottom: 6px;
+    text-transform: uppercase; letter-spacing: .4px; margin-bottom: 6px;
 }
-.rankbix-dw-alerts {
-    margin: 0 0 12px; padding: 0; list-style: none;
-}
+.rankbix-dw-alerts { margin: 0; padding: 0; list-style: none; }
 .rankbix-dw-alerts li {
     display: flex; align-items: center; gap: 7px;
-    padding: 5px 0; border-bottom: 1px solid #f0f0f0;
-    font-size: 13px;
+    padding: 4px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px;
 }
 .rankbix-dw-alerts li:last-child { border-bottom: none; }
-.rankbix-dw-dot {
-    display: inline-block; width: 8px; height: 8px;
-    background: #d63638; border-radius: 50%; flex-shrink: 0;
-}
 .rankbix-dw-alerts a { color: #d63638; text-decoration: none; font-weight: 500; }
 .rankbix-dw-alerts a:hover { text-decoration: underline; }
-
-/* Stats */
-.rankbix-dw-stats {
-    display: flex; flex-wrap: wrap; gap: 0;
-    border: 1px solid #e5e5e5; border-radius: 4px;
-    overflow: hidden; margin-bottom: 12px;
-}
-.rankbix-dw-stat {
-    flex: 1; min-width: 70px;
-    display: flex; flex-direction: column; align-items: center;
-    padding: 10px 6px; text-align: center;
-    border-right: 1px solid #e5e5e5;
-}
-.rankbix-dw-stat:last-child { border-right: none; }
-.rankbix-dw-stat--warn { background: #fff8f0; }
-.rankbix-dw-stat-num {
-    font-size: 20px; font-weight: 700; color: #1d2327;
-    line-height: 1.2; text-decoration: none;
-}
-.rankbix-dw-stat--warn .rankbix-dw-stat-num { color: #d63638; }
-.rankbix-dw-stat-num:hover { color: #016AEA; }
-.rankbix-dw-stat-lbl {
-    font-size: 11px; color: #787c82; margin-top: 2px; white-space: nowrap;
-}
 
 /* Quick links */
 .rankbix-dw-links {
     display: flex; flex-wrap: wrap; gap: 6px;
-    padding-bottom: 12px;
+    padding: 12px 14px;
 }
 .rankbix-dw-btn {
     font-size: 12px; font-weight: 500;
     padding: 4px 10px; border-radius: 3px;
     background: #f0f0f1; color: #1d2327;
-    text-decoration: none; border: 1px solid #c3c4c7;
-    line-height: 1.6;
+    text-decoration: none; border: 1px solid #c3c4c7; line-height: 1.6;
 }
-.rankbix-dw-btn:hover {
-    background: #016AEA; color: #fff; border-color: #016AEA;
-}
+.rankbix-dw-btn:hover { background: #016AEA; color: #fff; border-color: #016AEA; }
+.rankbix-dw-btn--pro { background: #f5f0ff; color: #6941c6; border-color: #d6bcfa; }
+.rankbix-dw-btn--pro:hover { background: #6941c6; color: #fff; border-color: #6941c6; }
 
-/* Footer — mirrors rank-math-widget-footer */
+/* Footer */
 .rankbix-dw-footer {
     display: flex; align-items: center; gap: 0;
-    border-top: 1px solid #e5e5e5;
-    background: #f6f7f7;
-    padding: 8px 14px;
-    margin-top: 0;
+    border-top: 1px solid #e5e5e5; background: #f6f7f7; padding: 8px 14px;
 }
 .rankbix-dw-footer a {
     font-size: 12px; color: #50575e; text-decoration: none;

@@ -17,22 +17,22 @@ class RankBixSEO_Keywords {
      * @return array
      */
     public static function analyse( WP_Post $post, string $keyword ): array {
-        $kw      = strtolower( trim( $keyword ) );
+        $kw      = mb_strtolower( trim( $keyword ) );
         $content = wp_strip_all_tags( $post->post_content );
         $title   = get_post_meta( $post->ID, '_rankbix_seo_title', true ) ?: get_the_title( $post );
         $desc    = get_post_meta( $post->ID, '_rankbix_seo_description', true );
         $results = [];
 
         $results[] = [
-            'pass' => strpos( strtolower( $title ), $kw ) !== false,
+            'pass' => strpos( mb_strtolower( $title ), $kw ) !== false,
             'text' => 'Keyword in SEO title',
         ];
         $results[] = [
-            'pass' => strpos( strtolower( $desc ), $kw ) !== false,
+            'pass' => strpos( mb_strtolower( $desc ), $kw ) !== false,
             'text' => 'Keyword in meta description',
         ];
         $results[] = [
-            'pass' => strpos( strtolower( $post->post_name ), str_replace( ' ', '-', $kw ) ) !== false,
+            'pass' => strpos( mb_strtolower( $post->post_name ), str_replace( ' ', '-', $kw ) ) !== false,
             'text' => 'Keyword in URL slug',
         ];
 

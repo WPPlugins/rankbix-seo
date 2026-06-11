@@ -16,37 +16,49 @@ img#rankbix_seo_prev_img, img#rankbix_seo_og_preview_img {
     color: #7a5c00;
 }
 
-/* Tab bar */
+/* Tab bar — modern underline style (matches settings page) */
 .rankbix-seo-mb-tabs {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px;
-    border-bottom: 1px solid #c3c4c7;
+    gap: 0;
+    border-bottom: 2px solid #e5e7eb;
     margin-bottom: 16px;
 }
 
 .rankbix-seo-mb-tab {
-    background: #f6f7f7;
-    border: 1px solid #c3c4c7;
-    border-bottom: none;
-    border-radius: 3px 3px 0 0;
-    padding: 6px 12px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    border-radius: 0;
+    padding: 8px 11px;
     font-size: 12px;
-    font-weight: 600;
-    color: #50575e;
+    font-weight: 500;
+    color: #6b7280;
     cursor: pointer;
-    position: relative;
-    bottom: -1px;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    transition: color 0.15s;
+    white-space: nowrap;
+    line-height: 1.4;
 }
 
-.rankbix-seo-mb-tab:hover { color: var(--wp-rankbix-seo-color); background: #fff; }
-.rankbix-seo-mb-tab.active { background: #fff; color: var(--wp-rankbix-seo-color); border-bottom-color: #fff; }
+.rankbix-seo-mb-tab:hover  { color: #374151; background: transparent; }
+.rankbix-seo-mb-tab.active {
+    color: var(--wp-rankbix-seo-color);
+    border-bottom-color: var(--wp-rankbix-seo-color);
+    background: transparent;
+    font-weight: 600;
+}
 
 .rankbix-seo-mb-panel { display: none; }
-.rankbix-seo-mb-panel.active { display: block; }
+.rankbix-seo-mb-panel.active { display: block; animation: rbs-tab-in 0.14s ease; }
+
+@keyframes rbs-tab-in {
+    from { opacity: 0; transform: translateY(3px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
 
 /* Buttons */
 .rankbix-seo-btn {
@@ -70,18 +82,34 @@ img#rankbix_seo_prev_img, img#rankbix_seo_og_preview_img {
 .rankbix-seo-green     { background: #2e7d32; color: #fff; border-color: #1b5e20; }
 .rankbix-seo-green:hover { background: #1b5e20; color: #fff; }
 
-/* SERP preview */
+/* SERP preview — Google-accurate */
 .rankbix-seo-serp {
     background: #fff;
-    border: 1px solid #e0e0e0;
-    border-radius: 4px;
-    padding: 12px 14px;
+    border: 1px solid #dfe1e5;
+    border-radius: 8px;
+    padding: 14px 16px 12px;
     margin-bottom: 14px;
     font-family: arial, sans-serif;
+    max-width: 600px;
 }
-.rankbix-seo-serp-site  { font-size: 12px; color: #555; margin-bottom: 3px; }
-.rankbix-seo-serp-title { display: block; font-size: 18px; color: #1a0dab; line-height: 1.3; margin-bottom: 3px; }
-.rankbix-seo-serp-desc  { font-size: 13px; color: #545454; line-height: 1.5; }
+.rbp-serp-url-row { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+.rbp-serp-favicon {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 1px solid #dfe1e5; background: #f8f9fa;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; overflow: hidden;
+}
+.rbp-serp-favicon img { width: 16px; height: 16px; display: block; }
+.rbp-serp-url-info { flex: 1; min-width: 0; line-height: 1.3; }
+.rbp-serp-site-name { font-size: 14px; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rbp-serp-breadcrumb { font-size: 12px; color: #4d5156; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rbp-serp-kebab { color: #70757a; font-size: 20px; line-height: 1; flex-shrink: 0; user-select: none; }
+.rbp-serp-title {
+    font-size: 20px; line-height: 1.3; color: #1a0dab;
+    margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rbp-serp-desc-row { font-size: 14px; color: #4d5156; line-height: 1.58; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rbp-serp-date { color: #70757a; }
 
 /* Two-col row */
 .rankbix-seo-mb-row {
@@ -126,6 +154,13 @@ img#rankbix_seo_prev_img, img#rankbix_seo_og_preview_img {
 .rankbix-seo-check .icon { font-style: normal; font-size: 14px; flex-shrink: 0; }
 .rankbix-seo-check.pass .icon { color: #2e7d32; }
 .rankbix-seo-check.fail .icon { color: #c62828; }
+.rankbix-seo-check--clickable { cursor: pointer; }
+.rankbix-seo-check--clickable:hover { background: #fafafa; }
+.rankbix-seo-check-expand { margin-left: auto; font-size: 10px; color: #999; }
+.rankbix-seo-check-detail { margin: 0 0 4px 22px; }
+.rankbix-seo-check-detail-inner { background: #fff8f8; border-left: 3px solid #ffcccc; padding: 8px 10px; font-size: 11.5px; color: #555; line-height: 1.5; }
+.rankbix-seo-check-detail-inner p { margin: 0 0 4px; }
+.rankbix-seo-check-detail-inner p:last-child { margin: 0; }
 
 /* AI panel */
 .rankbix-seo-ai-box { border: 1px solid #c3c4c7; border-radius: 4px; overflow: hidden; }
@@ -247,10 +282,10 @@ img#rankbix_seo_prev_img, img#rankbix_seo_og_preview_img {
 
 
 button.rankbix-seo-mb-tab svg.rankbix-seo-tab-icon {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
     flex-shrink: 0;
-    opacity: 0.55;
+    opacity: 0.45;
     transition: opacity 0.15s;
 }
 

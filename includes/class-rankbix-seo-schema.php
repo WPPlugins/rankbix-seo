@@ -8,6 +8,7 @@ class RankBixSEO_Schema {
     }
 
     public function output_schema(): void {
+        global $post;
         $schemas = [];
 
         if ( is_front_page() || is_home() ) {
@@ -34,6 +35,8 @@ class RankBixSEO_Schema {
         if ( is_singular() ) {
             global $post;
             $schema_type = get_post_meta( $post->ID, '_rankbix_seo_schema_type', true ) ?: 'auto';
+            // Allow the Pro rules engine (or any third-party code) to override the schema type.
+            $schema_type = (string) apply_filters( 'rankbix_seo_schema_type', $schema_type, $post );
 
             if ( $schema_type === 'review' ) {
                 $s = $this->review_schema();
@@ -254,7 +257,7 @@ class RankBixSEO_Schema {
         $name = get_option( 'rankbix_seo_local_name', '' );
         if ( ! $name ) return null;
 
-        return [
+        $schema = [
             '@context'  => 'https://schema.org',
             '@type'     => get_option( 'rankbix_seo_local_type', 'LocalBusiness' ),
             'name'      => $name,
@@ -267,6 +270,26 @@ class RankBixSEO_Schema {
                 'addressCountry'  => get_option( 'rankbix_seo_local_country', '' ),
             ],
         ];
+
+        $lat = trim( (string) get_option( 'rankbix_seo_local_lat', '' ) );
+        $lng = trim( (string) get_option( 'rankbix_seo_local_lng', '' ) );
+        if ( $lat !== '' && $lng !== '' ) {
+            $schema['geo'] = [
+                '@type'     => 'GeoCoordinates',
+                'latitude'  => (float) $lat,
+                'longitude' => (float) $lng,
+            ];
+        }
+
+        $hours_raw = (string) get_option( 'rankbix_seo_local_hours', '' );
+        if ( $hours_raw ) {
+            $hours = array_values( array_filter( array_map( 'trim', explode( "\n", $hours_raw ) ) ) );
+            if ( $hours ) {
+                $schema['openingHours'] = $hours;
+            }
+        }
+
+        return $schema;
     }
 
     private function faq_schema(): ?array {
@@ -319,7 +342,9 @@ class RankBixSEO_Schema {
         global $post;
         $price    = get_post_meta( $post->ID, '_rankbix_seo_product_price', true );
         $currency = get_post_meta( $post->ID, '_rankbix_seo_product_currency', true ) ?: 'USD';
-        $avail    = get_post_meta( $post->ID, '_rankbix_seo_product_avail', true ) ?: 'InStock';
+        $avail_raw  = (string) get_post_meta( $post->ID, '_rankbix_seo_product_avail', true );
+        $avail_list = [ 'InStock', 'OutOfStock', 'PreOrder', 'BackOrder', 'Discontinued', 'InStoreOnly', 'LimitedAvailability', 'OnlineOnly', 'PreSale', 'SoldOut' ];
+        $avail      = in_array( $avail_raw, $avail_list, true ) ? $avail_raw : 'InStock';
         $brand    = get_post_meta( $post->ID, '_rankbix_seo_product_brand', true );
         $rating   = get_post_meta( $post->ID, '_rankbix_seo_review_rating', true );
         $schema   = [
