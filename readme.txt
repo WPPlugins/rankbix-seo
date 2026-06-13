@@ -4,7 +4,7 @@ Tags: seo, xml sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.7
+Stable tag: 1.1.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -455,6 +455,20 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.1.8 =
+
+**Bug Fixes**
+
+* **XML Sitemap — proper sitemap index structure** — `sitemap_index.xml` was incorrectly
+  outputting a flat `<urlset>` containing every URL on the site in a single file. It now
+  outputs a `<sitemapindex>` listing individual sub-sitemaps per content type
+  (`post-sitemap.xml`, `page-sitemap.xml`, `category-sitemap.xml`,
+  `post_tag-sitemap.xml`), matching the structure search engines expect. The
+  "← Back to Sitemap Index" link in the browser view now correctly navigates back to the
+  index instead of reloading the same page. `/sitemap.xml` now 301-redirects to
+  `/sitemap_index.xml`. Trailing-slash variants of sitemap URLs are also redirected to
+  the canonical form to prevent duplicate indexing.
+
 = 1.1.7 =
 
 **New Features**
@@ -637,6 +651,8 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Upgrade Notice ==
 
+= 1.1.8 =
+Fixed and update XML Sitemap url — proper sitemap index structure and URL
 
 = 1.1.7 =
 Recommended update. Adds 404 Monitor summary cards and daily discovery chart, Bulk SEO Editor coverage progress bars, live Google SERP preview in General Settings, Duplicate Page SEO meta copy option, and redirections bulk delete with pagination.
