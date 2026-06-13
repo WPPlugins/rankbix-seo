@@ -41,13 +41,7 @@
         var kw    = document.getElementById('rankbix_seo_focus');
         var title = document.getElementById('rankbix_seo_title');
         var desc  = document.getElementById('rankbix_seo_desc');
-        if (!kw || !kw.value.trim()) {
-            var panel = document.getElementById('rankbix_seo_analysis_panel');
-            if (panel) panel.innerHTML = '<div class="rankbix-seo-check fail" style="padding:8px 0">'
-                + '<i class="icon">&#9888;</i>'
-                + '<span><strong>No focus keyword set.</strong> Add a focus keyword above to see keyword analysis.</span></div>';
-            return;
-        }
+        if (!kw || !kw.value.trim()) return;
 
         var panel = document.getElementById('rankbix_seo_analysis_panel');
         if (panel) panel.innerHTML = '<div style="color:#aaa;font-size:12px;padding:10px 0">Checking&hellip;</div>';
@@ -569,31 +563,9 @@
         });
     }
 
-    function rmsGetContent() {
-        if (typeof wp !== 'undefined' && wp.data && wp.data.select) {
-            try {
-                var html = wp.data.select('core/editor').getEditedPostContent();
-                if (html && html.trim()) {
-                    var tmp = document.createElement('div');
-                    tmp.innerHTML = html;
-                    return tmp.textContent || tmp.innerText || '';
-                }
-            } catch(e) {}
-        }
-        if (typeof tinymce !== 'undefined') {
-            var ed = tinymce.get('content');
-            if (ed && !ed.isHidden()) {
-                var tmp2 = document.createElement('div');
-                tmp2.innerHTML = ed.getContent();
-                return tmp2.textContent || tmp2.innerText || '';
-            }
-        }
-        return d.postContent || '';
-    }
-
     // Readability analysis
     window.rmsRunReadability = function() {
-        var content = rmsGetContent();
+        var content = d.postContent;
         if (!content || !content.trim()) {
             var errEl = document.getElementById('rankbix_seo_read_error');
             if (errEl) { errEl.textContent = 'No content to analyse.'; errEl.style.display = 'block'; }
@@ -622,11 +594,9 @@
         if (labelEl) labelEl.textContent = grade;
 
         var avgWords = words.length / Math.max(1, sentences.length);
-        var longSentExamples = sentences.filter(function(s) { return s.split(' ').length > 20; });
-        var longSents = longSentExamples.length;
-        var passiveExamples = sentences.filter(function(s) { return /\b(was|were|is|are|been|being)\s+\w+ed\b/gi.test(s); });
+        var longSents = sentences.filter(function(s) { return s.split(' ').length > 20; }).length;
         var passiveCount = (content.match(/\b(was|were|is|are|been|being)\s+\w+ed\b/gi) || []).length;
-        var transitWords = (content.match(/\b(however|therefore|furthermore|additionally|moreover|consequently|nevertheless|meanwhile|subsequently|thus|hence|accordingly|besides|likewise|similarly|also|although|whereas|conversely|alternatively|notwithstanding|nonetheless)\b/gi) || []).length;
+        var transitWords = (content.match(/\b(however|therefore|furthermore|additionally|moreover|consequently|nevertheless|meanwhile|subsequently|thus|hence|accordingly|besides|likewise|similarly|also|but|yet|so|for|nor|and|or)\b/gi) || []).length;
 
         var kw = document.getElementById('rankbix_seo_focus');
         var kwVal = kw ? kw.value.trim().toLowerCase() : '';
@@ -634,38 +604,23 @@
         var kwDensity = words.length > 0 && kwVal ? ((kwCount / words.length) * 100).toFixed(1) : null;
 
         var checks = [
-            { pass: flesch >= 60,      type: 'reading_ease',       text: 'Reading ease score: ' + flesch + ' (' + grade + ')',                                                         examples: [] },
-            { pass: avgWords <= 20,    type: 'avg_sentence_length', text: 'Average sentence length: ' + Math.round(avgWords) + ' words' + (avgWords > 20 ? ' (aim for under 20)' : ''), examples: [] },
-            { pass: longSents === 0,   type: 'long_sentences',      text: 'Long sentences (>20 words): ' + longSents + (longSents > 0 ? ' found' : ' — good'),                          examples: longSentExamples },
-            { pass: passiveCount <= 2, type: 'passive_voice',       text: 'Passive voice: ' + passiveCount + ' instances' + (passiveCount > 2 ? ' (try to reduce)' : ''),               examples: passiveExamples },
-            { pass: transitWords >= 3, type: 'transition_words',    text: 'Transition words: ' + transitWords + (transitWords < 3 ? ' (add more for flow)' : ' — good'),               examples: [] },
+            { pass: flesch >= 60,      text: 'Reading ease score: ' + flesch + ' (' + grade + ')' },
+            { pass: avgWords <= 20,    text: 'Average sentence length: ' + Math.round(avgWords) + ' words' + (avgWords > 20 ? ' (aim for under 20)' : '') },
+            { pass: longSents === 0,   text: 'Long sentences (>20 words): ' + longSents + (longSents > 0 ? ' found' : ' — good') },
+            { pass: passiveCount <= 2, text: 'Passive voice: ' + passiveCount + ' instances' + (passiveCount > 2 ? ' (try to reduce)' : '') },
+            { pass: transitWords >= 3, text: 'Transition words: ' + transitWords + (transitWords < 3 ? ' (add more for flow)' : ' — good') },
         ];
 
         if (kwDensity !== null) {
             var density = parseFloat(kwDensity);
-            checks.push({ pass: density >= 0.5 && density <= 2.5, type: 'keyword_density', text: 'Keyword density: ' + kwDensity + '%' + (density < 0.5 ? ' (too low)' : (density > 2.5 ? ' (too high — keyword stuffing risk)' : ' — good')), examples: [] });
+            checks.push({ pass: density >= 0.5 && density <= 2.5, text: 'Keyword density: ' + kwDensity + '%' + (density < 0.5 ? ' (too low)' : (density > 2.5 ? ' (too high — keyword stuffing risk)' : ' — good')) });
         }
 
         if (checksEl) {
             checksEl.innerHTML = checks.map(function(c) {
-                var hasDetail = !c.pass && c.examples && c.examples.length > 0;
-                var detailId = 'rankbix-rdc-' + c.type;
-                var row = '<div class="rankbix-seo-check ' + (c.pass ? 'pass' : 'fail') + (hasDetail ? ' rankbix-seo-check--clickable' : '') + '"'
-                    + (hasDetail ? ' onclick="var e=document.getElementById(\'' + detailId + '\');if(e)e.style.display=e.style.display===\'block\'?\'none\':\'block\';"' : '')
-                    + ' data-type="' + c.type + '">'
+                return '<div class="rankbix-seo-check ' + (c.pass ? 'pass' : 'fail') + '">'
                     + '<i class="icon">' + (c.pass ? '&#10003;' : '&#10007;') + '</i>'
-                    + '<span>' + c.text + '</span>'
-                    + (hasDetail ? '<span class="rankbix-seo-check-expand">&#9660;</span>' : '')
-                    + '</div>';
-                if (hasDetail) {
-                    row += '<div id="' + detailId + '" class="rankbix-seo-check-detail" style="display:none">'
-                        + '<div class="rankbix-seo-check-detail-inner">'
-                        + c.examples.slice(0, 3).map(function(s) {
-                            return '<p>' + s.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</p>';
-                        }).join('')
-                        + '</div></div>';
-                }
-                return row;
+                    + '<span>' + c.text + '</span></div>';
             }).join('');
         }
 

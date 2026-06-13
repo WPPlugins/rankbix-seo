@@ -1,10 +1,10 @@
 === Rank Bix SEO ===
 Contributors: sumitsingh
-Tags: seo, sitemap, redirection, schema, open-graph
+Tags: seo, xml sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.6
+Stable tag: 1.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,7 +92,7 @@ Rank Bix SEO includes sitemap support to help search engines discover and crawl 
 
 Features include:
 
-* XML sitemap at `/sitemap.xml`
+* XML sitemap at `/sitemap_index.xml` (also accessible at `/sitemap.xml`)
 * HTML sitemap at `/html-sitemap/`
 * HTML sitemap shortcode: `[rankbix_seo_sitemap]`
 * Google News sitemap at `/news-sitemap.xml`
@@ -455,36 +455,25 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.1.7 =
+
+**New Features**
+
+* **404 Monitor — summary stats + daily chart** — The 404 Monitor page now opens with four at-a-glance stat cards (Total URLs, Total Hits, Top URL, Last 24 h) and a 14-day "New 404 URLs Discovered" bar chart above the log table. A one-time schema migration adds a `first_seen` datetime column to the log table so each URL's discovery date is tracked, enabling the per-day chart.
+* **Bulk SEO Editor — SEO coverage summary** — A coverage panel now appears above the editor table showing what percentage of posts for the selected post type have an SEO title and meta description set, displayed as fillable progress bars with percentage labels. Each bar includes a "Fix N missing →" link that applies the relevant missing-field filter in one click. Counts are cached for 10 minutes per post-type and status combination.
+* **General Settings — Google SERP preview** — A live Google-style search result preview appears below the Homepage Meta Description field in Settings → General. It shows the homepage title (or site name as fallback), domain, and description exactly as they would appear in Google search results, and updates in real time as you type — no save required.
+* **Duplicate Page — copy SEO meta data** — A new "Copy SEO meta data" checkbox in Duplicate Page settings controls whether SEO title, meta description, focus keyword, and noindex flag are copied to the duplicated post. Enabled by default for backwards-compatible behaviour.
+
+**Improvements**
+
+* **Redirections — bulk delete** — A select-all checkbox, per-row checkboxes, and a bulk delete button now appear in the redirections table. A per-page selector (20 / 50 / 100 / 200) and pagination controls replace the previous flat list for sites with many redirect rules.
+
 = 1.1.6 =
 
 **New Features**
 
-* Added **SEO Meta Box — Post Types** card in `Settings → General`. Checkboxes let you enable or disable the Rank Bix SEO meta box per public post type. Default: all enabled (fully backward-compatible). Disabled post types also hide the SEO Score column from their post listing screens.
-
-**Developer Hooks**
-
-* Added `rankbix_seo_schema_type` filter in `class-rankbix-seo-schema.php`. Pro modules and third-party code can now override the resolved schema type for any post. The filter receives the current type string and the `WP_Post` object. Per-post manual schema selections always take priority — the hook fires only when the resolved type is `auto`.
-* Added `rankbix_seo_after_keyword_field` action in the post editor meta box keywords tab (`class-rankbix-seo-meta.php`). The action receives the current `WP_Post` object. Allows Pro modules to inject additional keyword fields directly below the primary focus keyword input without modifying the free meta box class.
-
-**New Features**
-
-* **Sitemap Index** — The XML sitemap is now structured as a proper sitemap index (`/sitemap_index.xml`) containing individual sub-sitemaps per post type and taxonomy (e.g. `/post-sitemap.xml`, `/page-sitemap.xml`, `/category-sitemap.xml`). Matches the Yoast SEO / Rank Math format recognised by Google Search Console.
-* **Styled sitemap browser view** — Visiting any sitemap URL in a browser now renders a fully styled HTML page (blue header, branded table layout, image count badges) instead of raw XML. Search engine crawlers continue to receive clean XML. Uses PHP browser detection via the `Accept` header — no XSL dependency, works reliably across all server environments.
-* **Back to Sitemap Index link** — Individual sub-sitemap pages (e.g. `/post-sitemap.xml`) display a "← Back to Sitemap Index" navigation link back to `/sitemap_index.xml`.
-* **Data Retention on Uninstall** — New setting in `Settings → Advanced → Data Retention on Uninstall`. Defaults to **OFF** so all SEO data (meta, settings, redirects, schema, database tables) is preserved even if the plugin is uninstalled. Users must explicitly tick the checkbox and save before data is removed on uninstall. Protects against accidental data loss.
-* **Redesigned Dashboard Widget** — The WordPress admin dashboard widget is now structured like Rank Math's Overview widget, with dedicated sections per feature. Free users see: SEO Coverage (posts with/without SEO title, posts without focus keyphrase) plus 404 Monitor (Log Count, URL Hits) and Redirections (Redirection Count, Redirection Hits) each in a 2-column metric grid. Pro users additionally see a SEO Score Overview bar (Good / OK / Poor distribution with visual bar) and an Analytics section showing Search Traffic, Total Impressions, Avg. CTR, and Average Position pulled from the GSC cache (requires GSC connection).
-
-**Bug Fixes**
-
-* Fixed Redirections page Edit / Off / Delete action buttons stacking vertically on desktop due to a stray CSS rule. Buttons now sit in a flex row with a gap and wrap gracefully on narrow screens.
-* Fixed the SEO Score column in post listing screens and the SEO Score sidebar meta box not respecting the new post-type enable/disable setting.
-* Fixed SEO Title field label showing `(60–70 chars)` instead of the correct `(40–70 chars)` — now consistent with the actual scoring logic and the SEO Score sidebar.
-* Fixed Meta Description field label using a hyphen `(120-160 chars)` instead of the correct en-dash `(120–160 chars)` — now visually consistent with the SEO Score sidebar.
-* Fixed SEO Score sidebar showing stale pass/fail results for SEO title and meta description when field values had been changed but not yet saved. The score now recalculates using the current editor values on every keystroke (800 ms debounce) and whenever the Recalculate Score button is clicked.
-
-**Security Improvements**
-* Improvements AI meta generation AJAX handlers (`rankbix_seo_ai_meta`, `rankbix_seo_get_provider_models`) requiring only `edit_posts`, allowing Contributors to trigger API calls against admin-configured paid API keys. Both handlers now require `manage_options`.
-* Improvements Duplicate Page `can_duplicate()` checking post-type-level `edit_posts` instead of per-post `edit_post` capability, which allowed Contributors to duplicate other users' private or draft posts.
+* **Sitemap — XSLT browser view** — The XML sitemap now includes an `<?xml-stylesheet?>` processing instruction pointing to `assets/sitemap.xsl`. Browsers automatically download and apply the stylesheet, rendering a fully styled HTML page (blue gradient header, branded table layout) — identical in appearance to Rank Math's sitemap view. Search engine crawlers ignore the PI and receive clean XML as before.
+* **Sitemap — unified primary URL** — `/sitemap_index.xml` is now the primary sitemap URL, matching the Pro version. `/sitemap.xml` continues to work for backwards compatibility. `robots.txt` and search engine auto-pings now advertise `/sitemap_index.xml`.
 
 = 1.1.5 =
 
@@ -510,7 +499,7 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 **Improvements**
 
-* Added SEO health alerts to the WordPress toolbar. When a critical SEO issue is detected, a red badge appears in the admin bar — visible across all admin screens and on the front end for administrators — with a one-click link to the relevant fix. No configuration needed; alerts appear automatically and disappear once the issue is resolved. Props Rabin Kumar Pal (@robinpal) for the report.
+* Added SEO health alerts to the WordPress toolbar. When a critical SEO issue is detected, a red badge appears in the admin bar — visible across all admin screens and on the front end for administrators — with a one-click link to the relevant fix. No configuration needed; alerts appear automatically and disappear once the issue is resolved. Props Rabin Kumar Pal (@@robinpal) for the report.
 * Toolbar now warns when the WordPress "Discourage search engines" setting is enabled (`Settings → Reading`), preventing your site from being silently invisible to Google.
 * Toolbar now warns when the permalink structure is set to Plain (`?p=123`), which produces non-descriptive URLs that hurt crawlability and rankings. Links directly to `Settings → Permalinks`.
 * Toolbar now warns when a conflicting SEO plugin (Yoast SEO, Rank Math, or All in One SEO) is active alongside Rank Bix SEO. Running two SEO plugins simultaneously causes duplicate meta tags and competing sitemaps. Links to the Plugins screen.
@@ -647,6 +636,13 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 * Webmaster verification tags.
 
 == Upgrade Notice ==
+
+
+= 1.1.7 =
+Recommended update. Adds 404 Monitor summary cards and daily discovery chart, Bulk SEO Editor coverage progress bars, live Google SERP preview in General Settings, Duplicate Page SEO meta copy option, and redirections bulk delete with pagination.
+
+= 1.1.6 =
+Major update. Adds a new Sitemap Index with Google-friendly sub-sitemaps and styled sitemap pages, introduces SEO Meta Box post type controls, Data Retention on Uninstall, a redesigned dashboard widget, new developer hooks, multiple SEO Score and UI fixes, and important security improvements for AI meta generation and Duplicate Page permissions.
 
 = 1.1.5 =
 Important update. Fixes a settings-saving issue where Duplicate Page settings could overwrite General SEO settings, including homepage title, meta description, and AI keys. Also adds the new Rank Bix SEO Overview dashboard widget, improves admin toolbar SEO alerts, adds 308 redirect support, and fixes the TOC shortcode custom title issue.

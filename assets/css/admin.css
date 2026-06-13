@@ -68,7 +68,7 @@
 .rankbix-seo-card--muted { background:#f8fafc; margin-top:16px; }
 .rankbix-seo-nowrap { white-space:nowrap; }
 .rankbix-seo-toggle-muted { background:#f5f5f5; color:#333; }
-.rankbix-seo-hit-count { text-align:left; font-weight:700; color:var(--wp-rankbix-seo-color); }
+.rankbix-seo-hit-count { text-align:center; font-weight:700; color:var(--wp-rankbix-seo-color); }
 .rankbix-seo-mono { font-family:monospace; }
 .rankbix-seo-list-compact { font-size:13px; line-height:2.2; }
 .rankbix-seo-active-badge { font-size:11px; font-weight:400; opacity:.8; margin-left:auto; }
@@ -345,9 +345,6 @@
 .rankbix-seo-site-info-key { color: #777; padding: 6px 0; width: 40%; }
 .rankbix-seo-input-small { max-width: 80px; display: inline-block; box-sizing: border-box; }
 .rankbix-seo-note { font-size: 12px; color: #777; margin-top: 0; }
-.rankbix-seo-check-row { display: flex; align-items: center; gap: 6px; font-weight: 400; font-size: 13px; margin-bottom: 4px; cursor: pointer; }
-.rankbix-seo-check-row input[type="checkbox"] { margin: 0; flex-shrink: 0; }
-.rankbix-seo-slug { background: #f0f0f1; color: #50575e; font-size: 11px; padding: 1px 5px; border-radius: 3px; font-family: monospace; }
 .rankbix-seo-codevar { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; }
 .rankbix-seo-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .rankbix-seo-field-label-strong { font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; }
@@ -579,8 +576,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 12px;
-    margin-top: 8px;
-    margin-bottom: 24px;
+    margin-bottom: 16px;
     text-align: center;
 }
 
@@ -797,3 +793,111 @@
     .rbs-dash-stats { grid-template-columns: repeat(2, 1fr); }
     .rbs-modules-grid { grid-template-columns: 1fr; }
 }
+
+/* ── 404 Monitor: summary stat cards ───────────────────────────── */
+.rbs-404-summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+}
+@media (max-width: 900px) { .rbs-404-summary { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 500px) { .rbs-404-summary { grid-template-columns: 1fr; } }
+
+.rbs-404-stat {
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 8px;
+    padding: 20px 16px;
+    text-align: center;
+    border-top: 3px solid #dcdcde;
+}
+.rbs-404-stat--warn { border-top-color: #c62828; }
+.rbs-404-stat--ok   { border-top-color: #2e7d32; }
+
+.rbs-404-stat-val {
+    display: block;
+    font-size: 30px;
+    font-weight: 700;
+    color: #1d2327;
+    line-height: 1.1;
+    margin-bottom: 6px;
+}
+.rbs-404-stat--warn .rbs-404-stat-val { color: #c62828; }
+.rbs-404-stat--ok   .rbs-404-stat-val { color: #2e7d32; }
+.rbs-404-stat-val--sm { font-size: 14px; font-weight: 600; word-break: break-all; }
+
+.rbs-404-stat-lbl {
+    display: block;
+    font-size: 12px;
+    color: #787c82;
+    font-weight: 500;
+}
+
+/* ── 404 Monitor: daily bar chart ──────────────────────────────── */
+.rbs-404-chart-card { margin-bottom: 20px; }
+
+.rbs-404-chart { user-select: none; }
+
+.rbs-404-chart-bars {
+    display: flex;
+    align-items: flex-end;
+    height: 100px;
+    gap: 4px;
+    border-bottom: 1px solid #dcdcde;
+    padding-bottom: 0;
+}
+
+.rbs-404-chart-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 100%;
+    position: relative;
+    cursor: default;
+}
+
+.rbs-404-bar-val {
+    font-size: 10px;
+    color: #787c82;
+    margin-bottom: 3px;
+    min-height: 14px;
+    line-height: 1;
+}
+
+.rbs-404-bar {
+    width: 100%;
+    background: linear-gradient(180deg, #b91c1c 0%, #ef4444 100%);
+    border-radius: 3px 3px 0 0;
+    transition: opacity 0.15s;
+    min-height: 0;
+}
+.rbs-404-bar--zero { background: #f0f0f1; min-height: 2px; }
+.rbs-404-chart-col:hover .rbs-404-bar:not(.rbs-404-bar--zero) { opacity: 0.75; }
+
+.rbs-404-chart-xlabels {
+    display: flex;
+    gap: 4px;
+    margin-top: 5px;
+}
+
+.rbs-404-xlabel {
+    flex: 1;
+    text-align: center;
+    font-size: 10px;
+    color: #787c82;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+/* ── SERP snippet preview (Settings > General) ──────────────────── */
+.rbs-serp-preview-wrap { margin-top: 16px; }
+.rbs-serp-label { font-size: 11px; font-weight: 700; color: #50575e; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 8px; }
+.rbs-serp-preview { background: #fff; border: 1px solid #dfe1e5; border-radius: 8px; padding: 14px 18px; max-width: 600px; font-family: Arial, sans-serif; }
+.rbs-serp-url-bar { font-size: 12px; color: #4d5156; margin-bottom: 2px; }
+.rbs-serp-title { font-size: 18px; color: #1a0dab; line-height: 1.3; margin-bottom: 4px; word-break: break-word; }
+.rbs-serp-title--long { color: #c62828; }
+.rbs-serp-desc { font-size: 13px; color: #4d5156; line-height: 1.58; }
+.rbs-serp-desc--empty { color: #aaa; font-style: italic; }

@@ -26,6 +26,8 @@ class RankBixSEO_404Monitor {
     public function maybe_create_table(): void {
         if ( ! get_option( self::OPTION_READY ) ) {
             self::create_table();
+        } elseif ( ! get_option( 'rankbix_seo_404_v2' ) ) {
+            self::migrate_v2();
         }
     }
 
@@ -49,8 +51,8 @@ class RankBixSEO_404Monitor {
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $wpdb->query(
             $wpdb->prepare(
-                "INSERT INTO `{$table}` (request_uri, hit_count, last_seen, referrer)
-                 VALUES (%s, 1, NOW(), %s)
+                "INSERT INTO `{$table}` (request_uri, hit_count, first_seen, last_seen, referrer)
+                 VALUES (%s, 1, NOW(), NOW(), %s)
                  ON DUPLICATE KEY UPDATE hit_count = hit_count + 1, last_seen = NOW()",
                 $uri,
                 $referrer
@@ -58,12 +60,8 @@ class RankBixSEO_404Monitor {
         );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-        delete_transient( 'rankbix_seo_dw_404_stats' );
-
         // Prune oldest entries when cap exceeded — runs probabilistically (1-in-20) to stay cheap.
-        // A short-TTL transient acts as an advisory lock to prevent concurrent prune races.
-        if ( wp_rand( 1, 20 ) === 1 && ! get_transient( 'rankbix_404_prune_lock' ) ) {
-            set_transient( 'rankbix_404_prune_lock', 1, 60 );
+        if ( wp_rand( 1, 20 ) === 1 ) {
             $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
             if ( $total > self::MAX_ROWS ) {
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -108,6 +106,49 @@ class RankBixSEO_404Monitor {
         return self::get_paged( $limit, 0 );
     }
 
+    public static function get_summary(): array {
+        global $wpdb;
+        if ( ! get_option( self::OPTION_READY ) ) {
+            return [ 'total_urls' => 0, 'total_hits' => 0, 'top_url' => null, 'last_24h' => 0 ];
+        }
+        $table = esc_sql( $wpdb->prefix . self::TABLE );
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $agg  = $wpdb->get_row( "SELECT COUNT(*) as total_urls, COALESCE(SUM(hit_count),0) as total_hits FROM `{$table}`" );
+        $top  = $wpdb->get_row( "SELECT request_uri, hit_count FROM `{$table}` ORDER BY hit_count DESC LIMIT 1" );
+        $h24  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}` WHERE last_seen >= DATE_SUB(NOW(), INTERVAL 24 HOUR)" );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        return [
+            'total_urls' => (int) ( $agg->total_urls ?? 0 ),
+            'total_hits' => (int) ( $agg->total_hits ?? 0 ),
+            'top_url'    => $top ? [ 'url' => $top->request_uri, 'hits' => (int) $top->hit_count ] : null,
+            'last_24h'   => $h24,
+        ];
+    }
+
+    public static function get_daily_new( int $days = 14 ): array {
+        global $wpdb;
+        $result = [];
+        for ( $i = $days - 1; $i >= 0; $i-- ) {
+            $result[ gmdate( 'Y-m-d', strtotime( "-{$i} days" ) ) ] = 0;
+        }
+        if ( ! get_option( self::OPTION_READY ) ) return $result;
+        $table = esc_sql( $wpdb->prefix . self::TABLE );
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $rows  = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT DATE(first_seen) as d, COUNT(*) as cnt FROM `{$table}`
+                 WHERE first_seen >= DATE_SUB(NOW(), INTERVAL %d DAY)
+                 GROUP BY DATE(first_seen) ORDER BY d ASC",
+                $days
+            )
+        ) ?: [];
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        foreach ( $rows as $r ) {
+            if ( isset( $result[ $r->d ] ) ) $result[ $r->d ] = (int) $r->cnt;
+        }
+        return $result;
+    }
+
     public static function create_table(): void {
         global $wpdb;
         $table   = $wpdb->prefix . self::TABLE;
@@ -117,12 +158,34 @@ class RankBixSEO_404Monitor {
             id          bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
             request_uri varchar(255) NOT NULL,
             hit_count   bigint(20)   NOT NULL DEFAULT 1,
+            first_seen  datetime     DEFAULT NULL,
             last_seen   datetime     DEFAULT CURRENT_TIMESTAMP,
             referrer    varchar(255) DEFAULT '',
             PRIMARY KEY  (id),
             UNIQUE KEY   request_uri (request_uri(191))
         ) {$charset};" );
         update_option( self::OPTION_READY, 1, false );
+        update_option( 'rankbix_seo_404_v2', 1, false );
+    }
+
+    public static function migrate_v2(): void {
+        global $wpdb;
+        $table   = $wpdb->prefix . self::TABLE;
+        $charset = $wpdb->get_charset_collate();
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta( "CREATE TABLE {$table} (
+            id          bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+            request_uri varchar(255) NOT NULL,
+            hit_count   bigint(20)   NOT NULL DEFAULT 1,
+            first_seen  datetime     DEFAULT NULL,
+            last_seen   datetime     DEFAULT CURRENT_TIMESTAMP,
+            referrer    varchar(255) DEFAULT '',
+            PRIMARY KEY  (id),
+            UNIQUE KEY   request_uri (request_uri(191))
+        ) {$charset};" );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $wpdb->query( "UPDATE `{$table}` SET first_seen = last_seen WHERE first_seen IS NULL" );
+        update_option( 'rankbix_seo_404_v2', 1, false );
     }
 
     public static function drop_table(): void {

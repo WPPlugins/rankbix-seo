@@ -19,10 +19,11 @@ class RankBixSEO_Duplicate {
     const OPTION_LINK_TITLE  = 'rankbix_seo_duplicate_link_title';
     const OPTION_PREFIX      = 'rankbix_seo_duplicate_title_prefix';
     const OPTION_SUFFIX      = 'rankbix_seo_duplicate_title_suffix';
-    const OPTION_COPY_META   = 'rankbix_seo_duplicate_copy_meta';
-    const OPTION_COPY_TAX    = 'rankbix_seo_duplicate_copy_taxonomies';
-    const OPTION_COPY_AUTHOR = 'rankbix_seo_duplicate_keep_author';
-    const OPTION_COPY_SLUG   = 'rankbix_seo_duplicate_copy_slug';
+    const OPTION_COPY_META     = 'rankbix_seo_duplicate_copy_meta';
+    const OPTION_COPY_SEO_META = 'rankbix_seo_duplicate_copy_seo_meta';
+    const OPTION_COPY_TAX      = 'rankbix_seo_duplicate_copy_taxonomies';
+    const OPTION_COPY_AUTHOR   = 'rankbix_seo_duplicate_keep_author';
+    const OPTION_COPY_SLUG     = 'rankbix_seo_duplicate_copy_slug';
 
     /**
      * Constructor.
@@ -62,8 +63,9 @@ class RankBixSEO_Duplicate {
         register_setting( 'rankbix_seo_duplicate_group', self::OPTION_LINK_TITLE, array( 'sanitize_callback' => 'sanitize_text_field' ) );
         register_setting( 'rankbix_seo_duplicate_group', self::OPTION_PREFIX, array( 'sanitize_callback' => 'sanitize_text_field' ) );
         register_setting( 'rankbix_seo_duplicate_group', self::OPTION_SUFFIX, array( 'sanitize_callback' => 'sanitize_text_field' ) );
-        register_setting( 'rankbix_seo_duplicate_group', self::OPTION_COPY_META, array( 'sanitize_callback' => 'absint' ) );
-        register_setting( 'rankbix_seo_duplicate_group', self::OPTION_COPY_TAX, array( 'sanitize_callback' => 'absint' ) );
+        register_setting( 'rankbix_seo_duplicate_group', self::OPTION_COPY_META,     array( 'sanitize_callback' => 'absint' ) );
+        register_setting( 'rankbix_seo_duplicate_group', self::OPTION_COPY_SEO_META, array( 'sanitize_callback' => 'absint' ) );
+        register_setting( 'rankbix_seo_duplicate_group', self::OPTION_COPY_TAX,      array( 'sanitize_callback' => 'absint' ) );
         register_setting( 'rankbix_seo_duplicate_group', self::OPTION_COPY_AUTHOR, array( 'sanitize_callback' => 'absint' ) );
         register_setting( 'rankbix_seo_duplicate_group', self::OPTION_COPY_SLUG, array( 'sanitize_callback' => 'absint' ) );
     }
@@ -228,7 +230,24 @@ class RankBixSEO_Duplicate {
      */
     private function copy_meta( int $from_id, int $to_id ): void {
         $meta = get_post_meta( $from_id );
+
         $skip = array( '_edit_lock', '_edit_last', '_wp_old_slug' );
+
+        // SEO fields that are unique per URL — copying them causes duplicate
+        // titles/descriptions in SERPs, keyword cannibalization, and wrong canonicals.
+        $seo_meta_keys = array(
+            '_rankbix_seo_title',
+            '_rankbix_seo_description',
+            '_rankbix_seo_focus_keyword',
+            '_rankbix_seo_focus_keywords_extra',
+            '_rankbix_seo_canonical',
+            '_rankbix_seo_cornerstone',
+        );
+
+        if ( ! get_option( self::OPTION_COPY_SEO_META, 0 ) ) {
+            $skip = array_merge( $skip, $seo_meta_keys );
+        }
+
         $skip = apply_filters( 'rankbix_seo_duplicate_skip_meta_keys', $skip, $from_id, $to_id );
 
         foreach ( $meta as $meta_key => $values ) {
@@ -239,6 +258,12 @@ class RankBixSEO_Duplicate {
             foreach ( $values as $value ) {
                 add_post_meta( $to_id, $meta_key, maybe_unserialize( $value ) );
             }
+        }
+
+        // When SEO meta is not copied, noindex the duplicate so it can't be
+        // accidentally indexed with the original's content before unique SEO is added.
+        if ( ! get_option( self::OPTION_COPY_SEO_META, 0 ) ) {
+            update_post_meta( $to_id, '_rankbix_seo_noindex', 1 );
         }
     }
 
@@ -312,7 +337,8 @@ class RankBixSEO_Duplicate {
             return false;
         }
 
-        return current_user_can( 'edit_post', $post->ID );
+        $capability = $post_type_object->cap->edit_posts ?? 'edit_posts';
+        return current_user_can( $capability );
     }
 
     /**

@@ -154,6 +154,29 @@ class RankBixSEO_BulkEditor {
         $total = (int) $query->found_posts;
         $pages = max( 1, (int) ceil( $total / $per_page ) );
 
+        // Coverage counts — cached 10 min per post type + status combination.
+        $cov_key  = 'rankbix_bulk_cov_' . md5( $type . serialize( $post_status_query ) );
+        $coverage = get_transient( $cov_key );
+        if ( $coverage === false ) {
+            global $wpdb;
+            $status_vals = is_array( $post_status_query ) ? $post_status_query : [ $post_status_query ];
+            $status_in   = "'" . implode( "','", array_map( 'esc_sql', $status_vals ) ) . "'";
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+            $cov_all    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$status_in})", $type ) );
+            $cov_miss_t = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON p.ID = m.post_id AND m.meta_key = '_rankbix_seo_title' WHERE p.post_type = %s AND p.post_status IN ({$status_in}) AND (m.meta_value IS NULL OR m.meta_value = '')", $type ) );
+            $cov_miss_d = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON p.ID = m.post_id AND m.meta_key = '_rankbix_seo_description' WHERE p.post_type = %s AND p.post_status IN ({$status_in}) AND (m.meta_value IS NULL OR m.meta_value = '')", $type ) );
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+            $coverage = [ 'total' => $cov_all, 'miss_title' => $cov_miss_t, 'miss_desc' => $cov_miss_d ];
+            set_transient( $cov_key, $coverage, 600 );
+        }
+        $cov_total     = (int) $coverage['total'];
+        $cov_miss_t    = (int) $coverage['miss_title'];
+        $cov_miss_d    = (int) $coverage['miss_desc'];
+        $cov_t_pct     = $cov_total > 0 ? max( 0, min( 100, (int) round( ( $cov_total - $cov_miss_t ) / $cov_total * 100 ) ) ) : 100;
+        $cov_d_pct     = $cov_total > 0 ? max( 0, min( 100, (int) round( ( $cov_total - $cov_miss_d ) / $cov_total * 100 ) ) ) : 100;
+        $cov_label     = $cpts[ $type ]->labels->name ?? $type;
+        $cov_base_url  = admin_url( 'admin.php?page=rankbix-seo-bulk&type=' . $type . '&post_status=' . $status );
+
         RankBixSEO_Admin::header( 'rankbix-seo-bulk', __( 'Bulk SEO Editor', 'rankbix-seo' ), __( 'Edit SEO titles and descriptions for all your posts, pages, and custom post types in one place — works in fast paginated batches.', 'rankbix-seo' ) );
         ?>
         <div class="rankbix-seo-card">
@@ -203,6 +226,47 @@ class RankBixSEO_BulkEditor {
                 <button type="submit" class="button button-primary"><?php esc_html_e( 'Apply Filters', 'rankbix-seo' ); ?></button>
                 <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-bulk&type=' . $type ) ); ?>" class="button"><?php esc_html_e( 'Reset', 'rankbix-seo' ); ?></a>
             </form>
+
+            <?php if ( $cov_total > 0 ) : ?>
+            <div class="rbs-bulk-coverage">
+                <div class="rbs-bulk-cov-header">
+                    <span class="rbs-bulk-cov-title"><?php
+                        /* translators: %s: post type name (e.g. "Posts") */
+                        echo esc_html( sprintf( __( 'SEO Coverage — %s', 'rankbix-seo' ), $cov_label ) ); ?></span>
+                    <span class="rankbix-seo-small-muted"><?php echo esc_html( number_format_i18n( $cov_total ) ); ?> <?php esc_html_e( 'total posts', 'rankbix-seo' ); ?></span>
+                </div>
+                <div class="rbs-bulk-cov-rows">
+                    <div class="rbs-bulk-cov-row">
+                        <span class="rbs-bulk-cov-lbl"><?php esc_html_e( 'SEO Title', 'rankbix-seo' ); ?></span>
+                        <div class="rbs-bulk-cov-track">
+                            <div class="rbs-bulk-cov-fill rbs-bulk-cov-fill--title" style="width:<?php echo esc_attr( $cov_t_pct ); ?>%"></div>
+                        </div>
+                        <span class="rbs-bulk-cov-pct"><?php echo esc_html( $cov_t_pct ); ?>%</span>
+                        <?php if ( $cov_miss_t > 0 ) : ?>
+                        <a href="<?php echo esc_url( $cov_base_url . '&seo_state=missing_title' ); ?>" class="rbs-bulk-cov-fix">
+                            <?php
+                            /* translators: %s: number of posts missing SEO title */
+                            echo esc_html( sprintf( __( 'Fix %s missing', 'rankbix-seo' ), number_format_i18n( $cov_miss_t ) ) ); ?> &rarr;
+                        </a>
+                        <?php endif; ?>
+                    </div>
+                    <div class="rbs-bulk-cov-row">
+                        <span class="rbs-bulk-cov-lbl"><?php esc_html_e( 'Meta Description', 'rankbix-seo' ); ?></span>
+                        <div class="rbs-bulk-cov-track">
+                            <div class="rbs-bulk-cov-fill rbs-bulk-cov-fill--desc" style="width:<?php echo esc_attr( $cov_d_pct ); ?>%"></div>
+                        </div>
+                        <span class="rbs-bulk-cov-pct"><?php echo esc_html( $cov_d_pct ); ?>%</span>
+                        <?php if ( $cov_miss_d > 0 ) : ?>
+                        <a href="<?php echo esc_url( $cov_base_url . '&seo_state=missing_description' ); ?>" class="rbs-bulk-cov-fix">
+                            <?php
+                            /* translators: %s: number of posts missing meta description */
+                            echo esc_html( sprintf( __( 'Fix %s missing', 'rankbix-seo' ), number_format_i18n( $cov_miss_d ) ) ); ?> &rarr;
+                        </a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
 
             <div class="rankbix-seo-bulk-toolbar">
                 <button type="button" onclick="rmsBulkSave()" class="button button-primary" id="rankbix_seo_bulk_save_btn"><?php esc_html_e( 'Save All Changes', 'rankbix-seo' ); ?></button>
