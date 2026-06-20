@@ -18,6 +18,11 @@
     };
 
     document.addEventListener('DOMContentLoaded', function() {
+        // URL-based nav tabs (Technical SEO, Content, Schema) use PHP to set the active
+        // class — they have no data-tab attribute. Skip JS init for those pages.
+        var firstTab = document.querySelector('.rankbix-seo-tab');
+        if (!firstTab || !firstTab.hasAttribute('data-tab')) return;
+
         // Priority 1: explicit hash in URL (direct link, browser back/forward).
         // Priority 2: last saved tab in sessionStorage (survives save-redirect).
         // Priority 3: first tab.

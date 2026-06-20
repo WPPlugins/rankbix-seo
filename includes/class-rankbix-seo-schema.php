@@ -35,6 +35,8 @@ class RankBixSEO_Schema {
         if ( is_singular() ) {
             global $post;
             $schema_type = get_post_meta( $post->ID, '_rankbix_seo_schema_type', true ) ?: 'auto';
+            // Allow the Pro rules engine (or any third-party code) to override the schema type.
+            $schema_type = (string) apply_filters( 'rankbix_seo_schema_type', $schema_type, $post );
 
             if ( $schema_type === 'review' ) {
                 $s = $this->review_schema();
@@ -133,7 +135,7 @@ class RankBixSEO_Schema {
 
         foreach ( $schemas as $schema ) {
             if ( ! $schema ) continue;
-            echo '<script type="application/ld+json">' . wp_json_encode( $schema ) . '</script>' . "\n";
+            echo '<script type="application/ld+json">' . wp_json_encode( $schema, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' . "\n";
         }
     }
 
@@ -255,7 +257,7 @@ class RankBixSEO_Schema {
         $name = get_option( 'rankbix_seo_local_name', '' );
         if ( ! $name ) return null;
 
-        return [
+        $schema = [
             '@context'  => 'https://schema.org',
             '@type'     => get_option( 'rankbix_seo_local_type', 'LocalBusiness' ),
             'name'      => $name,
@@ -268,6 +270,26 @@ class RankBixSEO_Schema {
                 'addressCountry'  => get_option( 'rankbix_seo_local_country', '' ),
             ],
         ];
+
+        $lat = trim( (string) get_option( 'rankbix_seo_local_lat', '' ) );
+        $lng = trim( (string) get_option( 'rankbix_seo_local_lng', '' ) );
+        if ( $lat !== '' && $lng !== '' ) {
+            $schema['geo'] = [
+                '@type'     => 'GeoCoordinates',
+                'latitude'  => (float) $lat,
+                'longitude' => (float) $lng,
+            ];
+        }
+
+        $hours_raw = (string) get_option( 'rankbix_seo_local_hours', '' );
+        if ( $hours_raw ) {
+            $hours = array_values( array_filter( array_map( 'trim', explode( "\n", $hours_raw ) ) ) );
+            if ( $hours ) {
+                $schema['openingHours'] = $hours;
+            }
+        }
+
+        return $schema;
     }
 
     private function faq_schema(): ?array {
@@ -376,7 +398,7 @@ class RankBixSEO_Schema {
             'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ),
             'step'        => $step_objs,
         ];
-        if ( $totaltime ) $schema['totalTime'] = $totaltime;
+        if ( $totaltime && preg_match( '/^P[0-9YMWDTHS]+$/', $totaltime ) ) $schema['totalTime'] = $totaltime;
         $thumb = get_the_post_thumbnail_url( $post, 'large' );
         if ( $thumb ) $schema['image'] = $thumb;
         return $schema;

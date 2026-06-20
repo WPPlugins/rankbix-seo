@@ -39,7 +39,7 @@ class RankBixSEO_Keywords {
         $word_count = str_word_count( $content );
         $results[]  = [
             'pass' => $word_count >= 300,
-            'text' => "Content length ($word_count words — aim for 300+)",
+            'text' => "Content length ($word_count words, aim for 300+)",
         ];
 
         return $results;

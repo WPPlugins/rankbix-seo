@@ -9,11 +9,26 @@ class RankBixSEO_BulkEditor {
         add_action( 'admin_menu', [ $this, 'add_menu' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue' ] );
         add_action( 'wp_ajax_rankbix_seo_bulk_save', [ $this, 'ajax_save' ] );
+        add_action( 'save_post', [ $this, 'clear_coverage_transients' ] );
+    }
+
+    /**
+     * Bust all coverage transients when any post is saved.
+     * The transients are keyed by type+status, so it is simpler to wipe them all
+     * than to reconstruct every possible key. They are cheap to rebuild on next load.
+     */
+    public function clear_coverage_transients(): void {
+        if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+            return;
+        }
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_rankbix_bulk_cov_%' OR option_name LIKE '_transient_timeout_rankbix_bulk_cov_%'" );
     }
 
     public function add_menu() {
         add_submenu_page(
-            'rankbix-seo',
+            null,
             __( 'Bulk SEO Editor', 'rankbix-seo' ),
             __( 'Bulk SEO Editor', 'rankbix-seo' ),
             'edit_posts',
@@ -23,7 +38,7 @@ class RankBixSEO_BulkEditor {
     }
 
     public function enqueue( $hook ) {
-        if ( 'rank-bix-seo_page_rankbix-seo-bulk' !== $hook ) {
+        if ( 'rank-bix-seo_page_rankbix-seo-bulk' !== $hook && 'rank-bix-seo_page_rankbix-seo-content' !== $hook ) {
             return;
         }
 
@@ -31,10 +46,11 @@ class RankBixSEO_BulkEditor {
         wp_enqueue_style( 'rankbix-seo-bulk-editor', RANKBIX_SEO_URL . 'assets/css/bulk-editor.css', [ 'rankbix-seo-admin' ], RANKBIX_SEO_VERSION );
         wp_enqueue_script( 'rankbix-seo-bulk-editor', RANKBIX_SEO_URL . 'assets/js/bulk-editor.js', [], RANKBIX_SEO_VERSION, true );
         wp_localize_script( 'rankbix-seo-bulk-editor', 'rankbixSeoBulkData', [
-            'nonce'   => wp_create_nonce( 'rankbix_seo_bulk_save' ),
-            'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-            'saving'  => __( 'Saving…', 'rankbix-seo' ),
-            'saved'   => __( 'Save All Changes', 'rankbix-seo' ),
+            'nonce'      => wp_create_nonce( 'rankbix_seo_bulk_save' ),
+            'nonceScore' => class_exists( 'RankBixPro_ContentAI' ) ? wp_create_nonce( 'rankbix_pro' ) : '',
+            'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+            'saving'     => __( 'Saving…', 'rankbix-seo' ),
+            'saved'      => __( 'Save All Changes', 'rankbix-seo' ),
         ] );
     }
 
@@ -46,39 +62,71 @@ class RankBixSEO_BulkEditor {
         }
 
         $rows_json = isset( $_POST['rows'] )
-		? sanitize_textarea_field( wp_unslash( $_POST['rows'] ) )
-		: '';
+            ? wp_unslash( $_POST['rows'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON envelope; individual values sanitised after decode below
+            : '';
 
         $rows      = json_decode( $rows_json, true );
         if ( ! is_array( $rows ) ) {
             wp_send_json_error( array( 'message' => __( 'No data', 'rankbix-seo' ) ) );
         }
 
-        $saved = 0;
+        $saved  = 0;
+        $scores = [];
+        $pro    = class_exists( 'RankBixPro_ContentAI' ) ? RankBixPro_ContentAI::instance() : null;
+
+        $enabled_types = get_option( 'rankbix_seo_enabled_post_types' );
         foreach ( $rows as $row ) {
             $id = absint( $row['id'] ?? 0 );
             if ( ! $id || ! current_user_can( 'edit_post', $id ) ) {
                 continue;
             }
+            if ( is_array( $enabled_types ) ) {
+                $post_type = get_post_type( $id );
+                if ( ! in_array( $post_type, $enabled_types, true ) ) {
+                    continue;
+                }
+            }
 
-            update_post_meta( $id, '_rankbix_seo_title', sanitize_text_field( $row['title'] ?? '' ) );
-            update_post_meta( $id, '_rankbix_seo_description', sanitize_textarea_field( $row['desc'] ?? '' ) );
+            update_post_meta( $id, '_rankbix_seo_title',         sanitize_text_field( $row['title'] ?? '' ) );
+            update_post_meta( $id, '_rankbix_seo_description',   sanitize_textarea_field( $row['desc'] ?? '' ) );
             update_post_meta( $id, '_rankbix_seo_focus_keyword', sanitize_text_field( $row['kw'] ?? '' ) );
-            update_post_meta( $id, '_rankbix_seo_noindex', ( ( $row['noindex'] ?? '' ) === '1' ) ? '1' : '0' );
+            update_post_meta( $id, '_rankbix_seo_noindex',       ( ( $row['noindex'] ?? '' ) === '1' ) ? '1' : '0' );
+
+            if ( $pro ) {
+                $result          = $pro->calculate( $id );
+                update_post_meta( $id, '_rankbix_pro_seo_score',         $result['score'] );
+                update_post_meta( $id, '_rankbix_pro_seo_score_details', $result['checks'] );
+                $scores[ $id ] = $result['score'];
+            }
             $saved++;
         }
 
-        wp_send_json_success( [ 'saved' => $saved ] );
+        // Clear coverage transient so counts refresh immediately.
+        $cov_type   = isset( $_POST['type'] )        ? sanitize_key( wp_unslash( $_POST['type'] ) )        : '';
+        $cov_status = isset( $_POST['post_status'] ) ? sanitize_key( wp_unslash( $_POST['post_status'] ) ) : 'any';
+        if ( $cov_type ) {
+            $cov_status_q = ( 'any' === $cov_status )
+                ? array( 'publish', 'draft', 'pending', 'private', 'future' )
+                : $cov_status;
+            delete_transient( 'rankbix_bulk_cov_' . md5( $cov_type . serialize( $cov_status_q ) ) );
+        }
+
+        wp_send_json_success( [ 'saved' => $saved, 'scores' => $scores ] );
+    }
+
+    public function render_page() {
+        wp_safe_redirect( admin_url( 'admin.php?page=rankbix-seo-content&tab=bulk' ) );
+        exit;
     }
 
     // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
-    public function render_page() {
+    public static function render_tab() {
 
        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		 
+
 		// Only verify nonce if the form is submitted
 		// We detect this by checking a required form field; here we use 'page' and 'rankbix_seo_nonce'
-		$is_form_submit = isset( $_GET['page'], $_GET['rankbix_seo_nonce'] ) && $_GET['page'] === 'rankbix-seo-bulk';
+		$is_form_submit = isset( $_GET['page'], $_GET['rankbix_seo_nonce'] ) && $_GET['page'] === 'rankbix-seo-content';
 
 		if ( $is_form_submit ) {
 			$raw_nonce = isset( $_GET['rankbix_seo_nonce'] ) ? sanitize_text_field( wp_unslash( $_GET['rankbix_seo_nonce'] ) ) : '';
@@ -88,8 +136,8 @@ class RankBixSEO_BulkEditor {
 			}
 		}
 
-		 
-        
+
+
         $type = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : 'post';
         $search    = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
         $paged     = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
@@ -101,6 +149,14 @@ class RankBixSEO_BulkEditor {
         $exclude = array( 'attachment', 'product_variation', 'elementor_library', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_block', 'bricks_template', 'ct_template', 'fl-builder-template', 'breakdance_template', 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page', 'jet-popup' );
         foreach ( $exclude as $excluded_type ) {
             unset( $cpts[ $excluded_type ] );
+        }
+        $enabled_types = get_option( 'rankbix_seo_enabled_post_types' );
+        if ( is_array( $enabled_types ) ) {
+            foreach ( array_keys( $cpts ) as $pt ) {
+                if ( ! in_array( $pt, $enabled_types, true ) ) {
+                    unset( $cpts[ $pt ] );
+                }
+            }
         }
         if ( ! isset( $cpts[ $type ] ) ) {
             $type = 'post';
@@ -140,6 +196,9 @@ class RankBixSEO_BulkEditor {
             'no_found_rows'          => false,
             'update_post_meta_cache' => true,
             'update_post_term_cache' => false,
+            // Polylang: '' means "all languages" — prevents the plugin from filtering
+            // the query to the current admin language and hiding posts in other languages.
+            'lang'                   => '',
         ];
         if ( $search ) {
             $args['s'] = $search;
@@ -159,13 +218,13 @@ class RankBixSEO_BulkEditor {
         $coverage = get_transient( $cov_key );
         if ( $coverage === false ) {
             global $wpdb;
-            $status_vals = is_array( $post_status_query ) ? $post_status_query : [ $post_status_query ];
-            $status_in   = "'" . implode( "','", array_map( 'esc_sql', $status_vals ) ) . "'";
-            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
-            $cov_all    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$status_in})", $type ) );
-            $cov_miss_t = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON p.ID = m.post_id AND m.meta_key = '_rankbix_seo_title' WHERE p.post_type = %s AND p.post_status IN ({$status_in}) AND (m.meta_value IS NULL OR m.meta_value = '')", $type ) );
-            $cov_miss_d = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON p.ID = m.post_id AND m.meta_key = '_rankbix_seo_description' WHERE p.post_type = %s AND p.post_status IN ({$status_in}) AND (m.meta_value IS NULL OR m.meta_value = '')", $type ) );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+            $status_vals        = is_array( $post_status_query ) ? array_map( 'sanitize_key', $post_status_query ) : [ sanitize_key( $post_status_query ) ];
+            $status_placeholders = implode( ', ', array_fill( 0, count( $status_vals ), '%s' ) );
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+            $cov_all    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ({$status_placeholders})", array_merge( [ $type ], $status_vals ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $cov_miss_t = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON p.ID = m.post_id AND m.meta_key = '_rankbix_seo_title' WHERE p.post_type = %s AND p.post_status IN ({$status_placeholders}) AND (m.meta_value IS NULL OR m.meta_value = '')", array_merge( [ $type ], $status_vals ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $cov_miss_d = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} m ON p.ID = m.post_id AND m.meta_key = '_rankbix_seo_description' WHERE p.post_type = %s AND p.post_status IN ({$status_placeholders}) AND (m.meta_value IS NULL OR m.meta_value = '')", array_merge( [ $type ], $status_vals ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
             $coverage = [ 'total' => $cov_all, 'miss_title' => $cov_miss_t, 'miss_desc' => $cov_miss_d ];
             set_transient( $cov_key, $coverage, 600 );
         }
@@ -175,16 +234,15 @@ class RankBixSEO_BulkEditor {
         $cov_t_pct     = $cov_total > 0 ? max( 0, min( 100, (int) round( ( $cov_total - $cov_miss_t ) / $cov_total * 100 ) ) ) : 100;
         $cov_d_pct     = $cov_total > 0 ? max( 0, min( 100, (int) round( ( $cov_total - $cov_miss_d ) / $cov_total * 100 ) ) ) : 100;
         $cov_label     = $cpts[ $type ]->labels->name ?? $type;
-        $cov_base_url  = admin_url( 'admin.php?page=rankbix-seo-bulk&type=' . $type . '&post_status=' . $status );
+        $cov_base_url  = admin_url( 'admin.php?page=rankbix-seo-content&tab=bulk&type=' . $type . '&post_status=' . $status );
 
-        RankBixSEO_Admin::header( 'rankbix-seo-bulk', __( 'Bulk SEO Editor', 'rankbix-seo' ), __( 'Edit SEO titles and descriptions for all your posts, pages, and custom post types in one place — works in fast paginated batches.', 'rankbix-seo' ) );
         ?>
         <div class="rankbix-seo-card">
             <p class="desc rankbix-seo-tight-desc"><?php esc_html_e( 'Built for large sites: this editor works in paginated batches, so it stays fast even when you have thousands of posts, pages, products, or custom post types.', 'rankbix-seo' ); ?></p>
 
             <div class="rankbix-seo-cpt-filter">
                 <?php foreach ( $cpts as $cpt ) : ?>
-                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-bulk&type=' . $cpt->name . '&post_status=' . $status . '&per_page=' . $per_page . ( $search ? '&s=' . rawurlencode( $search ) : '' ) . ( $seo_state ? '&seo_state=' . $seo_state : '' ) ) ); ?>"
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content&tab=bulk&type=' . $cpt->name . '&post_status=' . $status . '&per_page=' . $per_page . ( $search ? '&s=' . rawurlencode( $search ) : '' ) . ( $seo_state ? '&seo_state=' . $seo_state : '' ) ) ); ?>"
                        class="rankbix-seo-cpt-btn <?php echo ( $type === $cpt->name ) ? 'active' : ''; ?>">
                         <?php echo esc_html( $cpt->labels->name ); ?>
                     </a>
@@ -192,7 +250,8 @@ class RankBixSEO_BulkEditor {
             </div>
 
             <form method="get" class="rankbix-seo-bulk-filters rankbix-seo-filters-row">
-                <input type="hidden" name="page" value="rankbix-seo-bulk">
+                <input type="hidden" name="page" value="rankbix-seo-content">
+                <input type="hidden" name="tab" value="bulk">
                 <?php wp_nonce_field( 'rankbix_seo_filter_action', 'rankbix_seo_nonce' ); ?>
                 <input type="hidden" name="type" value="<?php echo esc_attr( $type ); ?>">
                 <input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search title or content…', 'rankbix-seo' ); ?>" class="rankbix-seo-input-medium">
@@ -224,7 +283,7 @@ class RankBixSEO_BulkEditor {
 				</select>
 				
                 <button type="submit" class="button button-primary"><?php esc_html_e( 'Apply Filters', 'rankbix-seo' ); ?></button>
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-bulk&type=' . $type ) ); ?>" class="button"><?php esc_html_e( 'Reset', 'rankbix-seo' ); ?></a>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content&tab=bulk&type=' . $type ) ); ?>" class="button"><?php esc_html_e( 'Reset', 'rankbix-seo' ); ?></a>
             </form>
 
             <?php if ( $cov_total > 0 ) : ?>
@@ -232,7 +291,7 @@ class RankBixSEO_BulkEditor {
                 <div class="rbs-bulk-cov-header">
                     <span class="rbs-bulk-cov-title"><?php
                         /* translators: %s: post type name (e.g. "Posts") */
-                        echo esc_html( sprintf( __( 'SEO Coverage — %s', 'rankbix-seo' ), $cov_label ) ); ?></span>
+                        echo esc_html( sprintf( __( 'SEO Coverage: %s', 'rankbix-seo' ), $cov_label ) ); ?></span>
                     <span class="rankbix-seo-small-muted"><?php echo esc_html( number_format_i18n( $cov_total ) ); ?> <?php esc_html_e( 'total posts', 'rankbix-seo' ); ?></span>
                 </div>
                 <div class="rbs-bulk-cov-rows">
@@ -299,7 +358,8 @@ class RankBixSEO_BulkEditor {
                             $seo_desc  = (string) get_post_meta( $p->ID, '_rankbix_seo_description', true );
                             $focus_kw  = (string) get_post_meta( $p->ID, '_rankbix_seo_focus_keyword', true );
                             $noindex   = (string) get_post_meta( $p->ID, '_rankbix_seo_noindex', true );
-                            $score     = (int) apply_filters( 'rankbix_seo_post_score', $this->quick_score( $p, $seo_title, $seo_desc, $focus_kw ), $p->ID );
+                            $stored    = class_exists( 'RankBixPro_ContentAI' ) ? (int) get_post_meta( $p->ID, '_rankbix_pro_seo_score', true ) : 0;
+                            $score     = (int) apply_filters( 'rankbix_seo_post_score', $stored > 0 ? $stored : self::quick_score( $p, $seo_title, $seo_desc, $focus_kw ), $p->ID );
                             $score_col = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $focus_kw ? '#c0392b' : '#bdc3c7' ) );
                             $tl        = mb_strlen( $seo_title );
                             $dl        = mb_strlen( $seo_desc );
@@ -354,7 +414,7 @@ class RankBixSEO_BulkEditor {
                     <div class="rankbix-seo-pager">
                         <?php for ( $pg = 1; $pg <= $pages; $pg++ ) : ?>
                             <?php $active = ( $pg === $paged ) ? ' active' : ''; ?>
-                            <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-bulk&type=' . $type . '&paged=' . $pg . '&post_status=' . $status . '&per_page=' . $per_page . ( $search ? '&s=' . rawurlencode( $search ) : '' ) . ( $seo_state ? '&seo_state=' . $seo_state : '' ) ) ); ?>" class="rankbix-seo-page-link<?php echo esc_attr( $active ); ?>">
+                            <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content&tab=bulk&type=' . $type . '&paged=' . $pg . '&post_status=' . $status . '&per_page=' . $per_page . ( $search ? '&s=' . rawurlencode( $search ) : '' ) . ( $seo_state ? '&seo_state=' . $seo_state : '' ) ) ); ?>" class="rankbix-seo-page-link<?php echo esc_attr( $active ); ?>">
                                <?php echo esc_html( $pg ); ?>
                             </a>
                         <?php endfor; ?>
@@ -375,11 +435,10 @@ class RankBixSEO_BulkEditor {
             <?php endif; ?>
         </div>
         <?php
-        RankBixSEO_Admin::footer();
     }
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
-    private function quick_score( WP_Post $post, string $title, string $desc, string $kw ): int {
+    private static function quick_score( WP_Post $post, string $title, string $desc, string $kw ): int {
         $kw_l      = mb_strtolower( trim( $kw ) );
         $title_l   = mb_strtolower( trim( $title ) );
         $desc_l    = mb_strtolower( trim( $desc ) );

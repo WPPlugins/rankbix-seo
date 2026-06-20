@@ -68,6 +68,17 @@ class RankBixSEO_Icons {
         // Sitemap nav (same as sitemap tab)
         'sitemap-nav' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="1" width="5" height="3" rx="1"/><rect x="1" y="12" width="4" height="3" rx="1"/><rect x="6" y="12" width="4" height="3" rx="1"/><rect x="11" y="12" width="4" height="3" rx="1"/><line x1="8" y1="4" x2="8" y2="8"/><line x1="3" y1="8" x2="13" y2="8"/><line x1="3" y1="8" x2="3" y2="12"/><line x1="8" y1="8" x2="8" y2="12"/><line x1="13" y1="8" x2="13" y2="12"/></svg>',
 
+        // --- Dashboard coverage / freshness stat icons ---
+
+        // Meta description: document with highlighted description line
+        'meta-desc' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2h7l3 3v9H3z"/><polyline points="10,2 10,5 13,5"/><line x1="5" y1="7.5" x2="11" y2="7.5"/><line x1="5" y1="10" x2="11" y2="10"/><line x1="5" y1="12.5" x2="8.5" y2="12.5"/></svg>',
+
+        // Keyword coverage: target / bullseye
+        'keyword-cov' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><circle cx="8" cy="8" r="3.5"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/></svg>',
+
+        // Stale content: clock face
+        'stale' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><polyline points="8,4.5 8,8 10.5,9.5"/></svg>',
+
         // --- Dashboard status icons ---
 
         'check' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,8.5 6,12.5 14,4.5"/></svg>',
@@ -81,12 +92,74 @@ class RankBixSEO_Icons {
         '404' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5A4 4 0 1 1 9.5 6.5"/><line x1="4.8" y1="11.2" x2="2" y2="14"/><line x1="8" y1="4" x2="8" y2="2"/><line x1="12" y1="8" x2="14" y2="8"/><line x1="11.2" y1="4.8" x2="12.7" y2="3.3"/></svg>',
 
         'image' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><polyline points="1.5,10 5,6.5 8,9 10.5,6 14.5,10"/><circle cx="5.5" cy="5.5" r="1.2"/></svg>',
+
+        // --- Feature cards ---
+
+        'copy' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11"/></svg>',
+
+        'breadcrumbs' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="2" cy="8" r="1.5" fill="currentColor" stroke="none"/><polyline points="4.5,5.5 7,8 4.5,10.5"/><circle cx="9" cy="8" r="1.5" fill="currentColor" stroke="none"/><polyline points="11.5,5.5 14,8 11.5,10.5"/></svg>',
+
+        'indexnow' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="10,1 5.5,9 10,9 6,15"/></svg>',
+
+        'broken-link' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="5.5" width="5" height="5" rx="2.5"/><rect x="9.5" y="5.5" width="5" height="5" rx="2.5"/><line x1="6.5" y1="8" x2="9.5" y2="8" stroke-dasharray="1.5 1.5"/></svg>',
+
+        'toc' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="4" x2="10" y2="4"/><line x1="5" y1="7" x2="14" y2="7"/><line x1="5" y1="10" x2="14" y2="10"/><line x1="2" y1="13" x2="10" y2="13"/></svg>',
+
+        'robots' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="9" height="7.5" rx="1.5"/><line x1="8" y1="3" x2="8" y2="6"/><circle cx="8" cy="2.5" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="9.5" r="1" fill="currentColor" stroke="none"/><line x1="5.5" y1="11.5" x2="10.5" y2="11.5"/></svg>',
+
+        'gsc' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9.5" width="3" height="4.5" rx="0.5"/><rect x="6.5" y="6" width="3" height="8" rx="0.5"/><rect x="11" y="2.5" width="3" height="11.5" rx="0.5"/></svg>',
+
+        'seo-score' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12A6 6 0 0 1 13.5 12"/><line x1="8" y1="12" x2="11.5" y2="6.5"/><circle cx="8" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>',
+
+        'audit' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2H3v12h10V6z"/><polyline points="9,2 9,6 13,6"/><polyline points="5,9.5 6.5,11 9.5,8"/></svg>',
+
+        'video' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3.5" width="10" height="9" rx="1.5"/><polyline points="11,6.5 15,4.5 15,11.5 11,9.5"/></svg>',
+
+        'woocommerce' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 2.5H3.5L5.5 10H13L14.5 5H5"/><circle cx="7" cy="13.5" r="1.3"/><circle cx="12" cy="13.5" r="1.3"/></svg>',
+
+        'white-label' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5h8L13.5 8 10 11.5H2z"/><circle cx="4.5" cy="8" r="1.3"/></svg>',
+
+        'role-manager' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L2 4.5V8.5C2 12 8 14.5 8 14.5S14 12 14 8.5V4.5z"/><circle cx="8" cy="7" r="2"/><path d="M4.5 13a4 4 0 0 1 7 0"/></svg>',
+
+        'reports' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2h7l3 3v9H3z"/><polyline points="10,2 10,5 13,5"/><rect x="5" y="9.5" width="1.5" height="3"/><rect x="7.25" y="7.5" width="1.5" height="5"/><rect x="9.5" y="8.5" width="1.5" height="4"/></svg>',
+
+        'ping' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="1.5"/><path d="M5 11a4.2 4.2 0 0 1 0-6"/><path d="M11 5a4.2 4.2 0 0 1 0 6"/><path d="M3 13a7.5 7.5 0 0 1 0-10"/><path d="M13 3a7.5 7.5 0 0 1 0 10"/></svg>',
+
+        'modules' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="1.5" width="5" height="5" rx="1"/><rect x="9.5" y="1.5" width="5" height="5" rx="1"/><rect x="1.5" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/></svg>',
+
+        // --- GSC device icons ---
+        'mobile'  => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="1" width="8" height="14" rx="1.5"/><line x1="6.5" y1="13" x2="9.5" y2="13"/></svg>',
+        'desktop' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="14" height="9.5" rx="1"/><line x1="5.5" y1="14" x2="10.5" y2="14"/><line x1="8" y1="11.5" x2="8" y2="14"/></svg>',
+        'tablet'  => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="1" width="11" height="14" rx="1.5"/><circle cx="8" cy="13" r="0.75" fill="currentColor" stroke="none"/></svg>',
+
+        // --- GSC opportunity card icons ---
+        'near-rank'    => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="6.5" r="4.5"/><line x1="10.1" y1="10.1" x2="14" y2="14"/></svg>',
+        'low-ctr'      => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2l10 6.5-4.5 1-1 4.5z"/></svg>',
+        'traffic-drop' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,4 5,9 9,6 15,13"/><polyline points="10,13 15,13 15,8"/></svg>',
+        'top-growth'   => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1,12 5,7 9,10 15,3"/><polyline points="10,3 15,3 15,8"/></svg>',
+
+        // --- Inline directional arrows ---
+        'arrow-up'   => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="13" x2="8" y2="3"/><polyline points="4,7 8,3 12,7"/></svg>',
+        'arrow-down' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="3" x2="8" y2="13"/><polyline points="4,9 8,13 12,9"/></svg>',
+
+        // --- GSC connected status ---
+        'connected' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><polyline points="5,8.5 7,10.5 11,6"/></svg>',
+
+        // --- Warning / caution triangle ---
+        'warning' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L14.5 13.5H1.5z"/><line x1="8" y1="6" x2="8" y2="9.5"/><circle cx="8" cy="11.5" r="0.6" fill="currentColor" stroke="none"/></svg>',
     ];
 
-    public static function get( string $name, string $class = '' ): string {
-        $svg = self::$icons[ $name ] ?? self::$icons['seo'];
+    public static function get( string $name, string $class = '', int $size = 0 ): string {
+        $svg   = self::$icons[ $name ] ?? self::$icons['seo'];
+        $attrs = '';
         if ( $class ) {
-            $svg = str_replace( '<svg ', '<svg class="' . esc_attr( $class ) . '" ', $svg );
+            $attrs .= ' class="' . esc_attr( $class ) . '"';
+        }
+        if ( $size > 0 ) {
+            $attrs .= ' width="' . $size . '" height="' . $size . '"';
+        }
+        if ( $attrs ) {
+            $svg = str_replace( '<svg ', '<svg' . $attrs . ' ', $svg );
         }
         return $svg;
     }

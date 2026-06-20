@@ -74,7 +74,7 @@ class RankBixSEO_Sitemap {
     public function serve_sitemap(): void {
         $type = get_query_var( 'rankbix_seo_sitemap' );
         if ( ! $type ) return;
-        if ( '0' === get_option( 'rankbix_seo_sitemap_enabled', '1' ) ) return;
+        if ( ! rankbix_seo_module( 'sitemap' ) ) return;
 
         $format = get_option( 'rankbix_seo_sitemap_format', 'xml' );
 
@@ -92,7 +92,7 @@ class RankBixSEO_Sitemap {
                 wp_redirect( home_url( '/html-sitemap/' ), 301 );
                 exit;
             }
-            $request_path = strtok( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ), '?' );
+            $request_path = strtok( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ), '?' );
             if ( substr( $request_path, -1 ) === '/' ) {
                 // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
                 wp_redirect( home_url( '/sitemap_index.xml' ), 301 );
@@ -118,7 +118,7 @@ class RankBixSEO_Sitemap {
                 wp_redirect( home_url( '/sitemap_index.xml' ), 301 );
                 exit;
             }
-            $request_path = strtok( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ), '?' );
+            $request_path = strtok( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ), '?' );
             if ( substr( $request_path, -4 ) === 'xml/' ) {
                 // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
                 wp_redirect( home_url( '/' . $sub_type . '-sitemap.xml' ), 301 );
@@ -145,12 +145,122 @@ class RankBixSEO_Sitemap {
 
     /* ---------------------------------------------------------------
      * Inject XSL stylesheet PI — browsers render the XSL; bots ignore it.
+     * The PI is added at serve time so cached XML stays clean.
      * ------------------------------------------------------------- */
 
     private function inject_xsl_pi( string $xml ): string {
         $xsl_url = esc_url( RANKBIX_SEO_URL . 'assets/sitemap.xsl' );
         $pi      = '<?xml-stylesheet type="text/xsl" href="' . $xsl_url . '"?>';
         return str_replace( '<?xml version="1.0" encoding="UTF-8"?>', '<?xml version="1.0" encoding="UTF-8"?>' . $pi, $xml );
+    }
+
+    /* ---------------------------------------------------------------
+     * Shared HTML page wrapper
+     * ------------------------------------------------------------- */
+
+    private function sitemap_page( string $title, string $inner_html, bool $show_back = false ): string {
+        $index_url = esc_url( home_url( '/sitemap_index.xml' ) );
+
+        $html  = '<!DOCTYPE html><html lang="en"><head>';
+        $html .= '<meta charset="UTF-8">';
+        $html .= '<meta name="viewport" content="width=device-width,initial-scale=1">';
+        $html .= '<title>' . esc_html( $title ) . ' &#8212; Rank Bix SEO</title>';
+        $html .= '<style>';
+        $html .= '*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}';
+        $html .= 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f0f2f7;color:#1e1e2e;min-height:100vh}';
+        $html .= '.rb-header{background:linear-gradient(135deg,#3558d6 0%,#2343b8 100%);color:#fff;padding:32px 48px 28px}';
+        $html .= '.rb-header h1{font-size:26px;font-weight:700;letter-spacing:-.3px;margin-bottom:12px}';
+        $html .= '.rb-header p{font-size:14px;line-height:1.7;opacity:.88;max-width:760px}';
+        $html .= '.rb-wrap{max-width:1100px;margin:32px auto;padding:0 24px 48px}';
+        $html .= '.rb-back{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#3558d6;text-decoration:none;margin-bottom:16px;padding:7px 14px;background:#fff;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.08);border:1px solid #e0e4f0}';
+        $html .= '.rb-back:hover{background:#eef1fc;border-color:#b0bcf0}';
+        $html .= '.rb-card{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.07);overflow:hidden}';
+        $html .= '.rb-summary{padding:20px 28px;border-bottom:1px solid #e8eaf0;font-size:14px;color:#555}';
+        $html .= '.rb-summary strong{color:#1e1e2e}';
+        $html .= 'table{width:100%;border-collapse:collapse}';
+        $html .= 'thead tr{background:#3558d6}';
+        $html .= 'thead th{padding:14px 20px;text-align:left;color:#fff;font-size:13px;font-weight:600;letter-spacing:.4px;text-transform:uppercase}';
+        $html .= 'thead th.rb-r{text-align:right} thead th.rb-c{text-align:center}';
+        $html .= 'tbody tr:nth-child(odd){background:#fff} tbody tr:nth-child(even){background:#f6f8ff}';
+        $html .= 'tbody tr:hover{background:#eef1fc}';
+        $html .= 'tbody td{padding:13px 20px;font-size:14px;border-bottom:1px solid #e8eaf0;vertical-align:middle}';
+        $html .= 'tbody td.rb-r{text-align:right;color:#666;font-size:13px;white-space:nowrap}';
+        $html .= 'tbody td.rb-c{text-align:center;color:#666;font-size:13px}';
+        $html .= 'tbody td a{color:#3558d6;text-decoration:none;word-break:break-all}';
+        $html .= 'tbody td a:hover{text-decoration:underline}';
+        $html .= '.rb-badge{display:inline-block;background:#e8eef9;color:#3558d6;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600}';
+        $html .= '.rb-footer{margin-top:24px;text-align:center;font-size:12px;color:#aaa}';
+        $html .= '</style></head><body>';
+
+        $html .= '<div class="rb-header">';
+        $html .= '<h1>XML Sitemap</h1>';
+        $html .= '<p>This XML Sitemap is generated by the <a href="https://rankbix.com/" target="_blank" rel="noopener noreferrer" style="color:#ffffff"><strong>Rank Bix SEO Plugin</strong></a>. ';
+        $html .= 'It is what search engines like Google use to crawl and recrawl posts, pages, products, images and archives on your website.</p>';
+        $html .= '<p style="margin-top:8px;font-size:13px;opacity:.8">For more information about XML sitemaps, visit <a href="https://www.sitemaps.org" target="_blank" rel="noopener noreferrer" style="color:#ffffff">sitemaps.org</a>.</p>';
+        $html .= '</div>';
+
+        $html .= '<div class="rb-wrap">';
+        if ( $show_back ) {
+            $html .= '<a class="rb-back" href="' . $index_url . '">&#8592; Back to Sitemap Index</a>';
+        }
+        $html .= $inner_html;
+        $html .= '<p class="rb-footer">Generated by <a href="https://rankbix.com/" target="_blank" rel="noopener noreferrer" style="color:#3558d6;text-decoration:none">Rank Bix SEO Plugin</a></p>';
+        $html .= '</div></body></html>';
+
+        return $html;
+    }
+
+    /* ---------------------------------------------------------------
+     * HTML view — sitemap index
+     * ------------------------------------------------------------- */
+
+    private function render_index_html(): string {
+        $sitemaps = $this->build_index_data();
+
+        $inner  = '<div class="rb-card">';
+        $inner .= '<div class="rb-summary">This XML Sitemap Index file contains <strong>' . count( $sitemaps ) . '</strong> sitemaps.</div>';
+        $inner .= '<table><thead><tr><th>Sitemap</th><th class="rb-r" style="width:220px">Last Modified</th></tr></thead><tbody>';
+
+        foreach ( $sitemaps as $sm ) {
+            $inner .= '<tr>';
+            $inner .= '<td><a href="' . esc_url( $sm['loc'] ) . '">' . esc_html( $sm['loc'] ) . '</a></td>';
+            $inner .= '<td class="rb-r">' . esc_html( $sm['lastmod'] ?? '' ) . '</td>';
+            $inner .= '</tr>';
+        }
+
+        $inner .= '</tbody></table></div>';
+
+        return $this->sitemap_page( 'XML Sitemap Index', $inner, false );
+    }
+
+    /* ---------------------------------------------------------------
+     * HTML view — individual sub-sitemap (with back link)
+     * ------------------------------------------------------------- */
+
+    private function render_sub_html( string $type ): string {
+        $urls  = $this->build_sub_data( $type );
+        $label = ucwords( str_replace( [ '_', '-' ], ' ', $type ) );
+
+        $inner  = '<div class="rb-card">';
+        $inner .= '<div class="rb-summary">This XML Sitemap contains <strong>' . count( $urls ) . '</strong> URLs.</div>';
+        $inner .= '<table><thead><tr>';
+        $inner .= '<th>URL</th>';
+        $inner .= '<th class="rb-c" style="width:80px">Images</th>';
+        $inner .= '<th class="rb-r" style="width:180px">Last Modified</th>';
+        $inner .= '</tr></thead><tbody>';
+
+        foreach ( $urls as $url ) {
+            $image_count = count( $url['images'] ?? [] );
+            $inner .= '<tr>';
+            $inner .= '<td><a href="' . esc_url( $url['loc'] ) . '">' . esc_html( $url['loc'] ) . '</a></td>';
+            $inner .= '<td class="rb-c">' . ( $image_count > 0 ? '<span class="rb-badge">' . $image_count . '</span>' : '' ) . '</td>';
+            $inner .= '<td class="rb-r">' . esc_html( $url['lastmod'] ?? '' ) . '</td>';
+            $inner .= '</tr>';
+        }
+
+        $inner .= '</tbody></table></div>';
+
+        return $this->sitemap_page( $label . ' Sitemap', $inner, true );
     }
 
     /* ---------------------------------------------------------------
@@ -278,9 +388,15 @@ class RankBixSEO_Sitemap {
     }
 
     private function render_xml( array $urls ): string {
+        $has_hreflang = (bool) array_filter( $urls, static fn( $u ) => ! empty( $u['xhtml_links'] ) );
+
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
-        $xml .= ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
+        $xml .= ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"';
+        if ( $has_hreflang ) {
+            $xml .= ' xmlns:xhtml="http://www.w3.org/1999/xhtml"';
+        }
+        $xml .= '>' . "\n";
         foreach ( $urls as $url ) {
             if ( is_wp_error( $url['loc'] ?? '' ) ) continue;
             $xml .= '  <url>' . "\n";
@@ -288,6 +404,11 @@ class RankBixSEO_Sitemap {
             if ( ! empty( $url['lastmod'] ) )    $xml .= '    <lastmod>'    . esc_html( $url['lastmod'] )    . '</lastmod>'    . "\n";
             if ( ! empty( $url['changefreq'] ) ) $xml .= '    <changefreq>' . esc_html( $url['changefreq'] ) . '</changefreq>' . "\n";
             if ( ! empty( $url['priority'] ) )   $xml .= '    <priority>'   . esc_html( $url['priority'] )   . '</priority>'   . "\n";
+            if ( ! empty( $url['xhtml_links'] ) ) {
+                foreach ( $url['xhtml_links'] as $alt ) {
+                    $xml .= '    <xhtml:link rel="alternate" hreflang="' . esc_attr( $alt['hreflang'] ) . '" href="' . esc_url( $alt['href'] ) . '"/>' . "\n";
+                }
+            }
             if ( ! empty( $url['images'] ) ) {
                 foreach ( $url['images'] as $img ) {
                     $xml .= '    <image:image>' . "\n";
@@ -366,9 +487,6 @@ class RankBixSEO_Sitemap {
 
     /* ---------------------------------------------------------------
      * Shortcode  [rankbix_seo_sitemap]
-     * Attributes:
-     *   show_pages="1"  show_posts="1"  show_categories="1"  show_tags="1"
-     *   columns="2"     orderby="title" (title|date)
      * ------------------------------------------------------------- */
 
     public function shortcode( $atts ): string {
@@ -423,7 +541,13 @@ class RankBixSEO_Sitemap {
         }
 
         if ( $show_posts ) {
-            $all   = get_posts( [ 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => $orderby, 'order' => 'ASC' ] );
+            $all = [];
+            $_o  = 0;
+            do {
+                $_b  = get_posts( [ 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 500, 'offset' => $_o, 'orderby' => $orderby, 'order' => 'ASC' ] );
+                $all = array_merge( $all, $_b );
+                $_o += 500;
+            } while ( count( $_b ) === 500 );
             $posts = array_filter( $all, fn( $p ) => ! in_array( $p->ID, $excluded_ids, true ) && ! get_post_meta( $p->ID, '_rankbix_seo_noindex', true ) );
             if ( ! empty( $posts ) ) {
                 echo '<div class="rankbix-seo-sm-section"><h3>' . esc_html__( 'Posts', 'rankbix-seo' ) . '</h3><div class="rankbix-seo-sm-grid">';
@@ -467,10 +591,10 @@ class RankBixSEO_Sitemap {
      * ------------------------------------------------------------- */
 
     public function ping_search_engines(): void {
-        if ( '0' === get_option( 'rankbix_seo_sitemap_enabled', '1' ) ) return;
+        if ( ! rankbix_seo_module( 'sitemap' ) ) return;
         if ( ! get_option( 'rankbix_seo_sitemap_autoping', 1 ) ) return;
 
-        $sitemap_url = urlencode( home_url( '/sitemap_index.xml' ) );
+        $sitemap_url = rawurlencode( home_url( '/sitemap_index.xml' ) );
         foreach ( [
             'https://www.google.com/ping?sitemap=' . $sitemap_url,
             'https://www.bing.com/ping?sitemap='   . $sitemap_url,

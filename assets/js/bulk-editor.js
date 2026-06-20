@@ -1,16 +1,63 @@
 /* RankBix SEO - Bulk SEO Editor JS */
 (function() {
-    var originals = {};
+    var originals   = {};
+    var scoreTimers = {};
+    var d = (typeof rankbixSeoBulkData !== 'undefined') ? rankbixSeoBulkData : {};
+
+    function updateRowScore(row, score, hasFocusKw) {
+        var scoreEl = row.querySelector('.rankbix-seo-score-large');
+        if (!scoreEl) return;
+        scoreEl.textContent = score;
+        var cls = score >= 70 ? 'good' : (score >= 40 ? 'warn' : (hasFocusKw ? 'poor' : 'neutral'));
+        scoreEl.className = 'rankbix-seo-score-large ' + cls;
+    }
+
+    function scheduleRowScore(row) {
+        if (!d.nonceScore) return;
+        var id = row.getAttribute('data-id');
+        if (!id) return;
+        clearTimeout(scoreTimers[id]);
+        scoreTimers[id] = setTimeout(function() {
+            var titleEl = row.querySelector('.rankbix-seo-title-input');
+            var descEl  = row.querySelector('.rankbix-seo-desc-input');
+            var kwEl    = row.querySelector('.rankbix-seo-kw-input');
+            var title   = titleEl ? titleEl.value : '';
+            var desc    = descEl  ? descEl.value  : '';
+            var kw      = kwEl    ? kwEl.value    : '';
+            fetch(d.ajaxUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: [
+                    'action=rankbix_pro_seo_score',
+                    'nonce='   + encodeURIComponent(d.nonceScore),
+                    'post_id=' + encodeURIComponent(id),
+                    'title='   + encodeURIComponent(title),
+                    'desc='    + encodeURIComponent(desc),
+                    'keyword=' + encodeURIComponent(kw),
+                ].join('&')
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data && data.success) updateRowScore(row, data.data.score, kw !== '');
+            })
+            .catch(function() {});
+        }, 800);
+    }
 
     // Snapshot original values on load so we can detect changes / undo
     document.querySelectorAll('#rankbix_seo_bulk_table tbody tr').forEach(function(row) {
         var id = row.getAttribute('data-id');
         originals[id] = {
-            title:   row.querySelector('.rankbix-seo-title-input')  ? row.querySelector('.rankbix-seo-title-input').value  : '',
-            desc:    row.querySelector('.rankbix-seo-desc-input')   ? row.querySelector('.rankbix-seo-desc-input').value   : '',
-            kw:      row.querySelector('.rankbix-seo-kw-input')     ? row.querySelector('.rankbix-seo-kw-input').value     : '',
+            title:   row.querySelector('.rankbix-seo-title-input')   ? row.querySelector('.rankbix-seo-title-input').value   : '',
+            desc:    row.querySelector('.rankbix-seo-desc-input')    ? row.querySelector('.rankbix-seo-desc-input').value    : '',
+            kw:      row.querySelector('.rankbix-seo-kw-input')      ? row.querySelector('.rankbix-seo-kw-input').value      : '',
             noindex: row.querySelector('.rankbix-seo-noindex-input') ? (row.querySelector('.rankbix-seo-noindex-input').checked ? '1' : '0') : '0',
         };
+        // Attach live score listener to SEO fields
+        ['.rankbix-seo-title-input', '.rankbix-seo-desc-input', '.rankbix-seo-kw-input'].forEach(function(sel) {
+            var el = row.querySelector(sel);
+            if (el) el.addEventListener('input', function() { scheduleRowScore(row); });
+        });
     });
 
     // Mark rows dirty on change
@@ -65,10 +112,14 @@
             });
         });
 
-        fetch((typeof rankbixSeoBulkData !== 'undefined' ? rankbixSeoBulkData.ajaxUrl : (typeof ajaxurl !== 'undefined' ? ajaxurl : '')) || ajaxurl, {
+        var urlParams  = new URLSearchParams(window.location.search);
+        var bulkType   = urlParams.get('type') || 'post';
+        var bulkStatus = urlParams.get('post_status') || 'any';
+
+        fetch(d.ajaxUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'action=rankbix_seo_bulk_save&nonce=' + (typeof rankbixSeoBulkData !== 'undefined' ? rankbixSeoBulkData.nonce : '') + '&rows=' + encodeURIComponent(JSON.stringify(rows))
+            body: 'action=rankbix_seo_bulk_save&nonce=' + encodeURIComponent(d.nonce) + '&rows=' + encodeURIComponent(JSON.stringify(rows)) + '&type=' + encodeURIComponent(bulkType) + '&post_status=' + encodeURIComponent(bulkStatus)
         })
         .then(function(r) { return r.json(); })
         .then(function(data) {
@@ -76,15 +127,19 @@
             if (data.success) {
                 document.querySelectorAll('tr.changed').forEach(function(r) { r.classList.remove('changed'); });
                 setStatus('Saved ' + data.data.saved + ' post' + (data.data.saved !== 1 ? 's' : ''));
-                // Update originals snapshot
+                // Update originals snapshot and score display
                 document.querySelectorAll('#rankbix_seo_bulk_table tbody tr').forEach(function(row) {
-                    var id = row.getAttribute('data-id');
+                    var id  = row.getAttribute('data-id');
+                    var kwEl = row.querySelector('.rankbix-seo-kw-input');
                     originals[id] = {
                         title:   row.querySelector('.rankbix-seo-title-input')   ? row.querySelector('.rankbix-seo-title-input').value   : '',
                         desc:    row.querySelector('.rankbix-seo-desc-input')    ? row.querySelector('.rankbix-seo-desc-input').value    : '',
-                        kw:      row.querySelector('.rankbix-seo-kw-input')      ? row.querySelector('.rankbix-seo-kw-input').value      : '',
+                        kw:      kwEl      ? kwEl.value      : '',
                         noindex: row.querySelector('.rankbix-seo-noindex-input') ? (row.querySelector('.rankbix-seo-noindex-input').checked ? '1' : '0') : '0',
                     };
+                    if (data.data.scores && data.data.scores[id] !== undefined) {
+                        updateRowScore(row, data.data.scores[id], kwEl ? kwEl.value !== '' : false);
+                    }
                 });
             } else {
                 setStatus('Save failed. Please try again.');

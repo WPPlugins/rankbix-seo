@@ -4,9 +4,10 @@ Tags: seo, xml sitemap, redirection, schema, open-graph
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.8
+Stable tag: 1.1.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Domain Path: /languages
 
 Lightweight WordPress SEO plugin with sitemaps, schema, redirects, AI meta, bulk editing, IndexNow, LLMs.txt, and 404 Monitor.
 
@@ -15,8 +16,6 @@ Lightweight WordPress SEO plugin with sitemaps, schema, redirects, AI meta, bulk
 Rank Bix SEO is a lightweight, practical, and fully featured SEO plugin for WordPress. It helps website owners manage essential SEO settings without unnecessary bloat.
 
 With Rank Bix SEO, you can optimize meta titles and descriptions, improve social sharing previews, generate XML and HTML sitemaps, output Schema / JSON-LD structured data, manage redirects, improve image SEO, analyze focus keywords, add breadcrumbs, duplicate pages, update SEO data in bulk, notify search engines instantly via IndexNow, serve an LLMs.txt file for AI systems, and monitor 404 errors.
-
-Rank Bix SEO is built for blogs, business websites, WooCommerce stores, agencies, developers, and custom WordPress projects that need clean SEO tools inside one simple plugin.
 
 = Why Choose Rank Bix SEO? =
 
@@ -28,7 +27,6 @@ Rank Bix SEO is built for blogs, business websites, WooCommerce stores, agencies
 * Optional AI meta generator with your own API keys
 * Developer-friendly shortcodes and template functions
 * Built with performance-focused module structure
-* Passes the official WordPress Plugin Check (PCP) tool with no errors or warnings — General, Plugin Repo, Security, Performance, and Accessibility categories all clear
 
 = Popular Features =
 
@@ -53,317 +51,16 @@ Rank Bix SEO is built for blogs, business websites, WooCommerce stores, agencies
 * Local Business schema
 * Import SEO data from Yoast SEO, Rank Math, and All in One SEO
 
-= Meta Title & Description =
+= Translations =
 
-Rank Bix SEO lets you manage custom SEO titles and meta descriptions for your WordPress content.
+Rank Bix SEO is translation-ready and currently available in the following languages:
 
-You can add custom SEO metadata from the post editor and configure global title templates for different content types.
+* **English (US)** — default
+* **Hindi (hi_IN)** — हिन्दी
+* **Korean (ko_KR)** — 한국어
+* **Portuguese (Brazil) (pt_BR)** — Português (Brasil)
 
-Features include:
-
-* Custom SEO title per post
-* Custom meta description per post
-* Homepage SEO title and description
-* Title separator setting
-* SEO title templates for post types
-* Template variables including `%post_title%`, `%site_name%`, `%sep%`, `%category%`, `%author%`, `%year%`, `%excerpt%`, and `%term_title%`
-* Custom canonical URL per post
-* Per-post robots controls including noindex, nofollow, noarchive, and nosnippet
-
-= Open Graph & Twitter Cards =
-
-Rank Bix SEO helps control how your content appears when shared on social platforms.
-
-Features include:
-
-* Open Graph title
-* Open Graph description
-* Open Graph image
-* Open Graph type and URL
-* Twitter / X Card support
-* Twitter title, description, and image tags
-* Custom social image per post
-* Global default social image fallback
-* Summary large image card support
-
-= XML Sitemap =
-
-Rank Bix SEO includes sitemap support to help search engines discover and crawl your website content.
-
-Features include:
-
-* XML sitemap at `/sitemap_index.xml` (also accessible at `/sitemap.xml`)
-* HTML sitemap at `/html-sitemap/`
-* HTML sitemap shortcode: `[rankbix_seo_sitemap]`
-* Google News sitemap at `/news-sitemap.xml`
-* Image sitemap entries
-* Featured image and inline image support
-* Sitemap cache for better performance
-* Automatic cache clearing when content changes
-* Optional auto-ping for Google and Bing when new content is published
-* Noindex content is automatically excluded from sitemaps
-
-= Schema / JSON-LD =
-
-Rank Bix SEO outputs structured data to help search engines better understand your website content.
-
-Supported schema types include:
-
-* Website
-* WebPage
-* Article
-* BlogPosting
-* Product
-* Review
-* HowTo
-* FAQ
-* BreadcrumbList
-* Local Business
-
-You can also choose schema types per post and create FAQ or HowTo schema data directly from the post editor.
-
-= Image SEO =
-
-Rank Bix SEO helps improve image SEO and accessibility by handling missing image attributes.
-
-Features include:
-
-* Automatically fills missing image alt text
-* Uses attachment title or filename when alt text is missing
-* Adds alt text for newly uploaded images
-* Fixes missing alt and title attributes in post content images at display time
-* Helps improve basic image SEO and accessibility
-
-= Keyword Analysis =
-
-Rank Bix SEO includes focus keyword analysis inside the post editor to help improve on-page SEO.
-
-Features include:
-
-* Focus keyword field
-* On-page keyword checks
-* SEO scoring inside the post editor
-* Helpful content optimization suggestions
-* Works with posts, pages, and supported custom post types
-
-= Breadcrumbs =
-
-Rank Bix SEO includes breadcrumb support for better navigation and structured data.
-
-Features include:
-
-* Breadcrumb shortcode: `[rankbix_seo_breadcrumbs]`
-* Theme function: `rankbix_seo_breadcrumbs()`
-* Custom breadcrumb separator
-* BreadcrumbList JSON-LD schema output
-* Useful for themes, page builders, and custom templates
-
-= Duplicate Page =
-
-Rank Bix SEO includes a built-in Duplicate Page feature so you can clone content without needing a separate plugin.
-
-Features include:
-
-* Duplicate posts, pages, and custom post types
-* Choose which user roles can duplicate content
-* Choose supported post types
-* Configure duplicate link location
-* Set duplicated content status
-* Copy SEO meta data
-* Copy custom fields
-* Copy categories, tags, and taxonomies
-* Keep original author if needed
-
-= Redirections =
-
-Rank Bix SEO includes a redirection manager to help manage changed URLs and avoid broken links.
-
-Features include:
-
-* 301 permanent redirects
-* 302 temporary redirects
-* 307 temporary redirects
-* Enable or disable individual redirects
-* Redirect hit counter
-* CSV import
-* CSV export
-* Dedicated database table for performance
-* Trailing-slash-aware matching
-* Admin debug mode for redirect testing
-
-= Bulk SEO Editor =
-
-The Bulk SEO Editor helps you update SEO data for many posts at once.
-
-Features include:
-
-* Bulk edit SEO titles
-* Bulk edit meta descriptions
-* Bulk edit focus keywords
-* Bulk manage noindex settings
-* Filter by post type
-* Filter by post status
-* Filter by missing SEO title, description, or keyword
-* Live character count
-* SEO quality score per row
-* Works with posts, pages, WooCommerce products, and custom post types
-
-= AI Meta Generator =
-
-Rank Bix SEO includes optional AI-powered SEO title and meta description generation.
-
-Supported AI providers include:
-
-* OpenAI / ChatGPT
-* Anthropic / Claude
-* Google Gemini
-* Groq
-* Cohere
-
-AI features only work when you add your own API key. No data is sent to AI providers unless you configure an API key and manually click a generation button.
-
-Features include:
-
-* Generate SEO titles
-* Generate meta descriptions
-* Choose tone of voice
-* Optional post content sharing
-* Disable sending post content if needed
-* Provider model selection
-
-= Table of Contents =
-
-Rank Bix SEO includes a simple Table of Contents feature for long-form content.
-
-Features include:
-
-* Auto-generated table of contents from H2 and H3 headings
-* Enable per post in the SEO meta box
-* Smooth scroll anchor links
-* Customizable TOC title
-
-= IndexNow =
-
-Rank Bix SEO automatically notifies Bing, Yandex, and all IndexNow-participating search engines whenever a post or page is published or updated. It auto-generates and serves the required key verification file. Enable or disable in Settings → Tools.
-
-= LLMs.txt =
-
-Rank Bix SEO generates and serves /llms.txt at your domain root to help AI systems understand your site. Includes a customisable content editor and an opt-in setting to block common AI crawlers (GPTBot, Claude-Web, CCBot, Bytespider, PerplexityBot, and others) via robots.txt.
-
-= 404 Monitor =
-
-Rank Bix SEO logs all 404 errors to a dedicated database table (up to 500 entries, auto-pruned). The admin page shows the request URL, referrer, hit count, and last seen date. Clicking "+ Redirect" pre-fills the redirections form with the 404 URL for quick resolution.
-
-= Broken Link Checker =
-
-Rank Bix SEO includes an optional background broken link checker. A WP-Cron job runs twice daily checking external links in published post content using HTTP HEAD requests and stores up to 50 broken links. Disabled by default — opt-in in Settings → Tools.
-
-= Admin Toolbar Menu =
-
-Rank Bix SEO adds a quick-access menu to the WordPress admin toolbar with links to Dashboard, Settings, Redirections, Sitemap, Bulk SEO, and 404 Monitor. Includes an External Tools submenu with one-click links to Google PageSpeed Insights, Rich Results Test, Search Console, Facebook Sharing Debugger, and Schema Markup Validator — pre-filled with the current page URL on the front end.
-
-= Advanced SEO Settings =
-
-Rank Bix SEO includes advanced controls for technical SEO.
-
-Features include:
-
-* Google Search Console verification
-* Bing Webmaster Tools verification
-* Pinterest verification
-* Yandex Webmaster verification
-* Custom robots.txt rules
-* Sitemap URL added to robots.txt
-* Noindex search pages
-* Noindex date and author archives
-* Canonical URL handling
-* Local Business schema settings
-* AI provider API key settings
-
-= Local Business Schema =
-
-Rank Bix SEO includes Local Business schema settings for business websites.
-
-Fields include:
-
-* Business name
-* Business type
-* Phone number
-* Street address
-* City
-* Country code
-
-= Import SEO Data =
-
-Rank Bix SEO can import SEO data from popular SEO plugins.
-
-Supported imports include:
-
-* Yoast SEO
-* Rank Math
-* All in One SEO
-
-The importer can transfer SEO titles, meta descriptions, focus keywords, canonical URLs, and noindex settings.
-
-= Shortcodes =
-
-Rank Bix SEO includes useful shortcodes:
-
-`[rankbix_seo_sitemap]`
-
-Display an HTML sitemap on any page.
-
-`[rankbix_seo_breadcrumbs]`
-
-Display breadcrumbs on any page or template area that supports shortcodes.
-
-= Developer Friendly =
-
-Rank Bix SEO includes a theme function for breadcrumbs:
-
-`<?php rankbix_seo_breadcrumbs(); ?>`
-
-You can add this directly inside your theme template files.
-
-= Built for Performance =
-
-Rank Bix SEO is designed to stay lightweight and fast.
-
-Performance-focused features include:
-
-* Cached XML sitemap
-* Lazy AI model loading
-* Dedicated redirect database table
-* Fast redirect lookup
-* Clean module-based plugin structure
-* No unnecessary frontend bloat
-
-= Plugin Settings Sections =
-
-Rank Bix SEO includes simple admin settings sections:
-
-* General
-* Social
-* Sitemap
-* Advanced
-* Local Business
-* Tools
-
-These sections help you manage the most important SEO features from one place.
-
-= Perfect For =
-
-Rank Bix SEO is useful for:
-
-* Bloggers
-* Business websites
-* WooCommerce stores
-* Agencies
-* Developers
-* Portfolio websites
-* Local business websites
-* Content-heavy websites
-* Custom post type websites
+All translations are community-contributed at [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/rankbix-seo/). Thank you to every contributor who has helped make this plugin accessible worldwide.
 
 = Lightweight SEO for Better WordPress Rankings =
 
@@ -389,7 +86,7 @@ Yes. Rank Bix SEO supports public custom post types with UI. They can be used in
 
 = Can I import SEO data from Yoast SEO, Rank Math, or All in One SEO? =
 
-Yes. Go to **Rank Bix SEO → Import SEO** and choose your source plugin. Rank Bix SEO can import SEO titles, meta descriptions, focus keywords, canonical URLs, and noindex settings.
+Yes. Go to **Rank Bix SEO → Content Manager → Import SEO** tab and choose your source plugin. Rank Bix SEO can import SEO titles, meta descriptions, focus keywords, canonical URLs, and noindex settings.
 
 = Will Rank Bix SEO slow down my website? =
 
@@ -454,6 +151,24 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 13. WordPress Plugin Check (PCP) results showing Rank Bix SEO passing all checks across General, Plugin Repo, Security, Performance, and Accessibility categories with no errors or warnings found.
 
 == Changelog ==
+
+= 1.1.9 =
+
+**New Features**
+
+* **Features page — module enable/disable** — A new **Rank Bix SEO → Features** page lets you toggle individual modules on or off using toggle switches. Available modules: XML Sitemap, Redirections, 404 Monitor, Duplicate Page, Breadcrumbs, IndexNow, LLMs.txt, Broken Link Checker, Table of Contents, and Robots.txt. Core features (Meta Title & Description, Open Graph, Schema / JSON-LD, Image SEO, Bulk SEO Editor) are always active and listed separately. Your data is preserved when a module is disabled. Disabled modules are hidden from the admin nav automatically.
+
+* **Content Manager page** — Bulk SEO Editor and Import SEO are now combined under a single **Rank Bix SEO → Content Manager** page with two tabs: **Bulk SEO Editor** and **Import SEO**. The previous separate submenu items have been replaced by this unified page.
+
+* **Multilingual support — Polylang & WPML** — Rank Bix SEO now detects and integrates with Polylang and WPML automatically. SEO title, meta description, focus keyword, and secondary keywords are registered as translatable fields with Polylang Pro's Translation Editor so translators can localise them per language. When a new translation is created in Polylang, all SEO meta fields (title, description, focus keyword, noindex, schema type, social image, and more) are automatically copied to the translated post as a starting point. Structural fields (noindex, schema type, social image ID) are copied but not flagged as translatable, so they remain shared across translations unless overridden. WPML support uses the standard `wpml_object_id` filter for per-language URL resolution; custom field translation for WPML can be configured via WPML → Settings → Custom Fields Translation.
+
+* **XML Sitemap — hreflang alternates** — On multilingual sites running Polylang or WPML, each `<url>` entry in the XML sitemap now includes `<xhtml:link rel="alternate" hreflang="...">` tags for every available translation, with an additional `x-default` entry pointing to the default-language version. The `xmlns:xhtml` namespace declaration is added to `<urlset>` only when hreflang links are present, keeping single-language sitemaps unchanged. Translated post URLs are injected as their own `<url>` entries with their own full hreflang set — ensuring Google sees reciprocal hreflang on every language version. Sitemap caches are automatically invalidated when a translation is saved (`pll_save_post` / `wpml_translation_job_saved`), so the sitemap always reflects the latest translation state.
+
+**Improvements**
+
+* **Admin navigation** — The sidebar nav now shows Content Manager and Features as dedicated nav items. Module-conditional items (Redirections, 404 Monitor, Duplicate Page) are hidden from the nav automatically when their module is disabled.
+* **Sitemap under Settings** — The Sitemap configuration is now accessed via **Settings → Sitemap** tab. The old standalone Sitemap menu item redirects to Settings for backwards compatibility.
+* **Admin toolbar** — The admin toolbar dropdown now links to **Content Manager** instead of the previous separate Bulk SEO link.
 
 = 1.1.8 =
 
@@ -592,7 +307,7 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 * Added 404 Monitor — logs all 404 errors to a dedicated database table (up to 500 entries, auto-pruned). Admin page shows URL, referrer, hit count, and last seen date. Clicking "+ Redirect" opens the redirections form with the URL pre-filled.
 * Added Broken Link Checker — background WP-Cron job (twice daily, 5 posts per run) checks external links in published post content using HTTP HEAD requests. Stores up to 50 broken links. Disabled by default; opt-in in Settings → Tools.
 * Added Tools settings tab — centralised settings for IndexNow, LLMs.txt, 404 Monitor, and Broken Link Checker.
-* Added WordPress toolbar (admin bar) menu with quick links to Dashboard, Settings, Redirections, Sitemap, Bulk SEO, and 404 Monitor.
+* Added WordPress toolbar (admin bar) menu with quick links to Dashboard, Settings, Redirections, and 404 Monitor.
 * Added External Tools submenu in the toolbar with one-click links to Google PageSpeed Insights, Google Rich Results Test, Google Search Console, Facebook Sharing Debugger, and Schema Markup Validator — pre-filled with the current page URL where applicable.
 
 **Security Fixes**
@@ -651,6 +366,9 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Upgrade Notice ==
 
+= 1.1.9 =
+Recommended update. Adds a Features page for module enable/disable, a combined Content Manager page (Bulk SEO Editor + Import SEO), multilingual support for Polylang and WPML with hreflang sitemap alternates, and admin navigation improvements.
+
 = 1.1.8 =
 Fixed and update XML Sitemap url — proper sitemap index structure and URL
 
@@ -658,10 +376,10 @@ Fixed and update XML Sitemap url — proper sitemap index structure and URL
 Recommended update. Adds 404 Monitor summary cards and daily discovery chart, Bulk SEO Editor coverage progress bars, live Google SERP preview in General Settings, Duplicate Page SEO meta copy option, and redirections bulk delete with pagination.
 
 = 1.1.6 =
-Major update. Adds a new Sitemap Index with Google-friendly sub-sitemaps and styled sitemap pages, introduces SEO Meta Box post type controls, Data Retention on Uninstall, a redesigned dashboard widget, new developer hooks, multiple SEO Score and UI fixes, and important security improvements for AI meta generation and Duplicate Page permissions.
+Major update. New Sitemap Index with sub-sitemaps, SEO Meta Box post type controls, Data Retention on Uninstall, redesigned dashboard widget, new developer hooks, SEO Score fixes, and security improvements for AI meta generation and Duplicate Page permissions.
 
 = 1.1.5 =
-Important update. Fixes a settings-saving issue where Duplicate Page settings could overwrite General SEO settings, including homepage title, meta description, and AI keys. Also adds the new Rank Bix SEO Overview dashboard widget, improves admin toolbar SEO alerts, adds 308 redirect support, and fixes the TOC shortcode custom title issue.
+Important update. Fixes Duplicate Page settings overwriting General SEO settings. Adds the new dashboard widget, improves admin toolbar SEO alerts, adds 308 redirect support, and fixes the TOC shortcode custom title issue.
 
 = 1.1.4 =
 Adds SEO health alerts to the WordPress toolbar, including warnings for discouraged search engines, plain permalinks, conflicting SEO plugins, missing homepage SEO title, and disabled XML sitemap.

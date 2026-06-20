@@ -57,6 +57,7 @@ class RankBixSEO_BrokenLinks {
 
             foreach ( $m[1] as $href ) {
                 if ( count( $broken ) >= self::MAX_RESULTS ) break;
+                $href = esc_url_raw( $href );
                 // External links only, skip already-known broken ones.
                 if ( strpos( $href, 'http' ) !== 0 || strpos( $href, $home ) === 0 ) continue;
                 if ( isset( $broken[ $href ] ) ) continue;
@@ -93,7 +94,7 @@ class RankBixSEO_BrokenLinks {
         delete_option( self::OPTION_CURSOR );
         // Schedule an immediate single run.
         wp_schedule_single_event( time(), self::CRON_HOOK );
-        wp_send_json_success( [ 'message' => __( 'Rescan scheduled — check back in a minute.', 'rankbix-seo' ) ] );
+        wp_send_json_success( [ 'message' => __( 'Rescan scheduled. Check back in a minute.', 'rankbix-seo' ) ] );
     }
 
     public static function get_results(): array {

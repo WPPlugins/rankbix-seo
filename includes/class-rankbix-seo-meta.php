@@ -53,7 +53,7 @@ class RankBixSEO_Meta {
             'nonceSuggest' => wp_create_nonce( 'rankbix_seo_link_suggest' ),
             'postId'       => $post->ID,
             'postTitle'    => get_the_title( $post ),
-            'postContent'  => wp_trim_words( wp_strip_all_tags( $post->post_content ), 80, '' ),
+            'postContent'  => wp_trim_words( wp_strip_all_tags( $post->post_content ), 500, '' ),
             'siteName'     => get_bloginfo( 'name' ),
             'hasFocus'     => (bool) get_post_meta( $post->ID, '_rankbix_seo_focus_keyword', true ),
             'faqCount'     => count( $faq_items ),
@@ -154,9 +154,11 @@ class RankBixSEO_Meta {
     }
 
     public function register_meta_box(): void {
-        $cpts = get_post_types( [ 'public' => true ], 'names' );
-        unset( $cpts['attachment'] );
-        foreach ( $cpts as $cpt ) {
+        $all  = get_post_types( [ 'public' => true ], 'names' );
+        unset( $all['attachment'] );
+        $saved   = get_option( 'rankbix_seo_enabled_post_types' );
+        $enabled = is_array( $saved ) ? $saved : array_keys( $all );
+        foreach ( array_intersect( array_keys( $all ), $enabled ) as $cpt ) {
             add_meta_box( 'rankbix_seo_meta_box', __( 'Rank Bix SEO', 'rankbix-seo' ), [ $this, 'render_meta_box' ], $cpt, 'normal', 'high' );
         }
     }
@@ -228,7 +230,9 @@ class RankBixSEO_Meta {
 
             <div class="rankbix-seo-mb-tabs">
                 <button class="rankbix-seo-mb-tab active" onclick="rmsMbTab('seo',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'seo', 'SEO' ) ); ?></button>
+                <?php if ( rankbix_seo_module( 'keyword_analysis' ) ) : ?>
                 <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('keywords',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'keywords', 'Keywords' ) ); ?></button>
+                <?php endif; ?>
                 <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('ai',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'ai', 'AI Meta' ) ); ?></button>
                 <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('faq',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'faq', 'FAQ Schema' ) ); ?></button>
                 <button class="rankbix-seo-mb-tab" onclick="rmsMbTab('social',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'social', 'Social Preview' ) ); ?></button>
@@ -239,23 +243,40 @@ class RankBixSEO_Meta {
 
             <!-- SEO tab -->
             <div id="rankbix-seopanel-seo" class="rankbix-seo-mb-panel active">
+                <?php
+                // Build URL breadcrumb from post permalink
+                $parsed_url = wp_parse_url( $post_url );
+                $url_segs   = array_filter( explode( '/', trim( $parsed_url['path'] ?? '', '/' ) ) );
+                $breadcrumb = $site_host;
+                if ( $url_segs ) {
+                    $breadcrumb .= ' › ' . implode( ' › ', array_slice( array_values( $url_segs ), 0, 3 ) );
+                }
+                $favicon_url = get_site_icon_url( 16 );
+                ?>
                 <div class="rankbix-seo-serp">
-                    <div class="rankbix-seo-serp-site"><?php echo esc_html( get_bloginfo( 'name' ) ); ?> &rsaquo; <?php echo esc_html( $post_title ); ?></div>
-                    <span class="rankbix-seo-serp-title" id="rankbix_seo_prev_title"><?php echo esc_html( $title ?: $post_title ); ?></span>
-                    <div class="rankbix-seo-serp-desc" id="rankbix_seo_prev_desc"><?php echo esc_html( $desc ); ?></div>
-                    <?php if ( $og_image_url ): ?>
-                        <div class="rankbix-seo-mt-8">
-                            <img id="rankbix_seo_prev_img" src="<?php echo esc_url( $og_image_url ); ?>" class="rankbix-seo-img-preview-sm">
+                    <div class="rbp-serp-url-row">
+                        <div class="rbp-serp-favicon">
+                            <?php if ( $favicon_url ) : ?>
+                            <img src="<?php echo esc_url( $favicon_url ); ?>" width="16" height="16" alt="">
+                            <?php else : ?>
+                            <svg width="14" height="14" viewBox="0 0 14 14" xmlns="http://www.w3.org/2000/svg"><circle cx="7" cy="7" r="7" fill="#e8eaed"/><text x="7" y="11" text-anchor="middle" font-size="8" fill="#5f6368" font-family="arial,sans-serif">G</text></svg>
+                            <?php endif; ?>
                         </div>
-                    <?php else: ?>
-                        <div class="rankbix-seo-mt-8">
-                            <img id="rankbix_seo_prev_img" src="" class="rankbix-seo-img-preview-sm rankbix-seo-hidden">
+                        <div class="rbp-serp-url-info">
+                            <div class="rbp-serp-site-name"><?php echo esc_html( get_bloginfo( 'name' ) ); ?></div>
+                            <div class="rbp-serp-breadcrumb"><?php echo esc_html( $breadcrumb ); ?></div>
                         </div>
-                    <?php endif; ?>
+                        <div class="rbp-serp-kebab">&#8942;</div>
+                    </div>
+                    <div class="rbp-serp-title" id="rankbix_seo_prev_title"><?php echo esc_html( $title ?: $post_title ); ?></div>
+                    <div class="rbp-serp-desc-row">
+                        <span class="rbp-serp-date"><?php echo esc_html( get_the_date( 'M j, Y', $post ) ); ?> &mdash; </span><span id="rankbix_seo_prev_desc"><?php echo esc_html( $desc ); ?></span>
+                    </div>
+                    <img id="rankbix_seo_prev_img" src="<?php echo esc_url( $og_image_url ); ?>" class="rankbix-seo-img-preview-sm rankbix-seo-mt-8<?php echo $og_image_url ? '' : ' rankbix-seo-hidden'; ?>" alt="">
                 </div>
                 <div class="rankbix-seo-mb-row">
                     <div>
-                        <label for="rankbix_seo_title">SEO Title <small class="rankbix-seo-small-note">(60-70 chars)</small></label>
+                        <label for="rankbix_seo_title">SEO Title <small class="rankbix-seo-small-note">(40-70 chars)</small></label>
                         <input type="text" id="rankbix_seo_title" name="rankbix_seo_title"
                                value="<?php echo esc_attr( $title ); ?>"
                                placeholder="<?php echo esc_attr( $post_title ); ?>"
@@ -279,7 +300,7 @@ class RankBixSEO_Meta {
                     </div>
                 </div>
                 <div class="rankbix-seo-mb-sm">
-                    <label for="rankbix_seo_desc">Meta Description <small class="rankbix-seo-small-note">(120-160 chars)</small></label>
+                    <label for="rankbix_seo_desc">Meta Description <small class="rankbix-seo-small-note">(120–160 chars)</small></label>
                     <textarea id="rankbix_seo_desc" name="rankbix_seo_description"
                               placeholder="Write a compelling meta description..."
                               maxlength="160"
@@ -352,6 +373,7 @@ class RankBixSEO_Meta {
             </div>
 
             <!-- Keywords tab -->
+            <?php if ( rankbix_seo_module( 'keyword_analysis' ) ) : ?>
             <div id="rankbix-seopanel-keywords" class="rankbix-seo-mb-panel">
                 <div class="rankbix-seo-mb-sm">
                     <label>Focus Keyword</label>
@@ -370,7 +392,9 @@ class RankBixSEO_Meta {
                         <div class="rankbix-seo-muted-13 rankbix-seo-text-center">Enter a focus keyword above to run the analysis</div>
                     <?php endif; ?>
                 </div>
+                <?php do_action( 'rankbix_seo_after_keyword_field', $post ); ?>
             </div>
+            <?php endif; ?>
 
             <!-- AI Meta tab -->
             <div id="rankbix-seopanel-ai" class="rankbix-seo-mb-panel">
@@ -648,6 +672,7 @@ class RankBixSEO_Meta {
                         <small>-1 = unlimited, 0 = no snippet</small>
                     </div>
                 </div>
+                <?php if ( rankbix_seo_module( 'toc' ) ) : ?>
                 <div class="rankbix-seo-section-box">
                     <h4>Table of Contents</h4>
                     <label class="rankbix-seo-inline-label rankbix-seo-mb-10">
@@ -660,6 +685,7 @@ class RankBixSEO_Meta {
                     </div>
                     <p class="rankbix-seo-small-muted">Or use shortcode: <code>[rankbix_seo_toc]</code></p>
                 </div>
+                <?php endif; ?>
                 <div class="rankbix-seo-section-box">
                     <h4>Link Analyser</h4>
                     <div class="rankbix-seo-link-stats">
@@ -864,6 +890,22 @@ class RankBixSEO_Meta {
             echo '<meta name="robots" content="noindex, follow">' . "\n";
         }
 
+        // Global noindex by post type.
+        if ( is_singular() ) {
+            $pt = (string) get_post_type();
+            if ( $pt && '1' === get_option( 'rankbix_seo_noindex_pt_' . $pt ) ) {
+                echo '<meta name="robots" content="noindex, follow">' . "\n";
+            }
+        }
+
+        // Global noindex by taxonomy archive.
+        if ( is_tax() || is_category() || is_tag() ) {
+            $queried = get_queried_object();
+            if ( $queried instanceof WP_Term && '1' === get_option( 'rankbix_seo_noindex_tax_' . $queried->taxonomy ) ) {
+                echo '<meta name="robots" content="noindex, follow">' . "\n";
+            }
+        }
+
         /**
          * Fires inside wp_head after RankBix SEO outputs its meta tags.
          * Use this to append extra <meta> or <link> tags without touching plugin code.
@@ -981,67 +1023,100 @@ class RankBixSEO_Meta {
     public function ajax_analyze_keyword(): void {
         check_ajax_referer( 'rankbix_seo_analyze_keyword', 'nonce' );
         if ( ! current_user_can( 'edit_posts' ) ) wp_send_json_error( 'Unauthorized' );
-		 
+
         $post_id = isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
-        $keyword = mb_strtolower( trim( sanitize_text_field( wp_unslash( $_POST['keyword'] ?? '' ) ) ) );
-		$title   = mb_strtolower( sanitize_text_field( wp_unslash( $_POST['title'] ?? '' ) ) );
-		$desc    = mb_strtolower( sanitize_text_field( wp_unslash( $_POST['description'] ?? '' ) ) );
+        $keyword = trim( sanitize_text_field( wp_unslash( $_POST['keyword'] ?? '' ) ) );
+        $title   = array_key_exists( 'title',       $_POST ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : null;
+        $desc    = array_key_exists( 'description', $_POST ) ? sanitize_textarea_field( wp_unslash( $_POST['description'] ) ) : null;
 
-        if ( ! $keyword ) wp_send_json_error( 'No keyword' );
-
-        $post   = get_post( $post_id );
-        $checks = [];
-
-        $checks[] = [ 'pass' => strpos( $title, $keyword ) !== false, 'text' => 'Focus keyword in SEO title' ];
-        $checks[] = [ 'pass' => strpos( $desc, $keyword ) !== false,  'text' => 'Focus keyword in meta description' ];
-
-        if ( $post ) {
-            $content    = mb_strtolower( wp_strip_all_tags( $post->post_content ) );
-            $slug       = $post->post_name;
-            $word_count = str_word_count( wp_strip_all_tags( $post->post_content ) );
-
-            $checks[] = [ 'pass' => strpos( $slug, str_replace( ' ', '-', $keyword ) ) !== false, 'text' => 'Focus keyword in URL slug' ];
-            $checks[] = [ 'pass' => strpos( $content, $keyword ) !== false, 'text' => 'Focus keyword found in content body' ];
-
-            // First paragraph — fall back to first 300 chars of plain text when no <p> tag found (e.g. Gutenberg blocks)
-            if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $post->post_content, $m ) ) {
-                $first_p = mb_strtolower( wp_strip_all_tags( $m[1] ) );
-            } else {
-                $first_p = substr( $content, 0, 300 );
-            }
-            $checks[] = [ 'pass' => strpos( $first_p, $keyword ) !== false, 'text' => 'Focus keyword in first paragraph' ];
-            $checks[] = [ 'pass' => $word_count >= 300, 'text' => "Content length: {$word_count} words" . ( $word_count < 300 ? ' (aim for 300+)' : ' (good)' ) ];
-
-            $img_count = (int) preg_match_all( '/<img/i', $post->post_content );
-            $alt_count = (int) preg_match_all( '#alt=["\'][^"\']+["\']#i', $post->post_content );
-            $checks[]  = [
-                'pass' => $img_count === 0 || $alt_count >= $img_count,
-                'text' => $img_count > 0 ? "Images with alt text: {$alt_count}/{$img_count}" : 'No images found in content',
-            ];
-
-            $checks[] = [ 'pass' => has_post_thumbnail( $post ), 'text' => 'Featured image is set' ];
-
-            $internal_links = 0;
-            preg_match_all( '#href=["\']([^"\']+)["\']#i', $post->post_content, $href_kw );
-            $home = home_url();
-            foreach ( $href_kw[1] ?? [] as $h ) {
-                if ( strpos( $h, $home ) === 0 || ( isset( $h[0] ) && $h[0] === '/' ) ) $internal_links++;
-            }
-            $checks[] = [ 'pass' => $internal_links >= 1, 'text' => "Internal links: {$internal_links} found" . ( $internal_links < 1 ? ' (add at least 1)' : '' ) ];
-
-            $title_len = mb_strlen( $title );
-            $checks[]  = [ 'pass' => $title_len >= 40 && $title_len <= 70, 'text' => "SEO title length: {$title_len} chars" . ( $title_len < 40 ? ' (too short)' : ( $title_len > 70 ? ' (too long)' : ' (good)' ) ) ];
-
-            $desc_len = mb_strlen( $desc );
-            $checks[] = [ 'pass' => $desc_len >= 120 && $desc_len <= 160, 'text' => "Meta description: {$desc_len} chars" . ( $desc_len < 120 ? ' (too short, aim 120-160)' : ( $desc_len > 160 ? ' (too long)' : ' (good)' ) ) ];
+        if ( ! $keyword ) {
+            wp_send_json_success( [ [ 'pass' => false, 'text' => 'No focus keyword set. Add a keyword above to see SEO analysis.' ] ] );
         }
+
+        // ---------------------------------------------------------------
+        // Delegate to Pro's unified calculate() — single source of truth.
+        // Both panels now use identical logic and always show the same score.
+        // ---------------------------------------------------------------
+        $pro = class_exists( 'RankBixPro_ContentAI' ) ? RankBixPro_ContentAI::instance() : null;
+        if ( $pro && $post_id ) {
+            $result = $pro->calculate( $post_id, $keyword, $title, $desc );
+            $labels = $pro->get_check_labels();
+            $checks = [];
+            foreach ( $result['checks'] as $key => $pass ) {
+                if ( $key === 'no_keyword' ) continue;
+                $checks[] = [
+                    'pass' => (bool) $pass,
+                    'text' => $labels[ $key ] ?? $key,
+                ];
+            }
+            wp_send_json_success( $checks );
+        }
+
+        // ---------------------------------------------------------------
+        // Fallback: free-only install (Pro not active).
+        // ---------------------------------------------------------------
+        $post = get_post( $post_id );
+        if ( ! $post ) {
+            wp_send_json_success( [] );
+        }
+
+        $kw         = mb_strtolower( trim( $keyword ) );
+        $title_lc   = mb_strtolower( $title ?? (string) get_post_meta( $post_id, '_rankbix_seo_title', true ) );
+        $desc_lc    = mb_strtolower( $desc  ?? (string) get_post_meta( $post_id, '_rankbix_seo_description', true ) );
+        $content    = mb_strtolower( wp_strip_all_tags( $post->post_content ) );
+        $word_count = str_word_count( wp_strip_all_tags( $post->post_content ) );
+        $home       = home_url();
+        $checks     = [];
+
+        $checks[] = [ 'pass' => strpos( $title_lc, $kw ) !== false, 'text' => 'Focus keyword in SEO title' ];
+        $checks[] = [ 'pass' => strpos( $desc_lc, $kw ) !== false,  'text' => 'Focus keyword in meta description' ];
+        $checks[] = [ 'pass' => strpos( $post->post_name, str_replace( ' ', '-', $kw ) ) !== false, 'text' => 'Focus keyword in URL slug' ];
+        $checks[] = [ 'pass' => strpos( $content, $kw ) !== false, 'text' => 'Focus keyword in content body' ];
+
+        if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $post->post_content, $m ) ) {
+            $first_p = mb_strtolower( wp_strip_all_tags( $m[1] ) );
+        } else {
+            $first_p = substr( $content, 0, 300 );
+        }
+        $checks[] = [ 'pass' => strpos( $first_p, $kw ) !== false, 'text' => 'Focus keyword in first paragraph' ];
+
+        preg_match_all( '/<h[2-3][^>]*>(.*?)<\/h[2-3]>/si', $post->post_content, $h_m );
+        $h_text   = $h_m[1] ? mb_strtolower( implode( ' ', array_map( 'wp_strip_all_tags', $h_m[1] ) ) ) : '';
+        $checks[] = [ 'pass' => $h_text !== '' && strpos( $h_text, $kw ) !== false, 'text' => 'Focus keyword in subheadings (H2/H3)' ];
+
+        $kw_count   = $word_count > 0 ? substr_count( $content, $kw ) : 0;
+        $kw_density = $word_count > 0 ? round( ( $kw_count / $word_count ) * 100, 1 ) : 0.0;
+        $density_ok = $kw_density >= 0.5 && $kw_density <= 2.5;
+        $checks[]   = [ 'pass' => $density_ok, 'text' => "Keyphrase density: {$kw_density}%" . ( ! $density_ok ? ( $kw_density < 0.5 ? ' (too low, aim 0.5-2.5%)' : ' (too high, stuffing risk)' ) : ' (good)' ) ];
+
+        $checks[] = [ 'pass' => $word_count >= 300, 'text' => "Content: {$word_count} words" . ( $word_count < 300 ? ' (aim 300+)' : ' (good)' ) ];
+
+        $img_count = (int) preg_match_all( '/<img/i', $post->post_content );
+        $alt_count = (int) preg_match_all( '#alt=["\'][^"\']+["\']#i', $post->post_content );
+        $checks[]  = [ 'pass' => $img_count === 0 || $alt_count >= $img_count, 'text' => $img_count > 0 ? "Images with alt: {$alt_count}/{$img_count}" : 'No images in content' ];
+
+        $checks[] = [ 'pass' => has_post_thumbnail( $post ), 'text' => 'Featured image is set' ];
+
+        preg_match_all( '#href=["\']([^"\']+)["\']#i', $post->post_content, $href_m );
+        $int = 0; $ext = 0;
+        foreach ( $href_m[1] ?? [] as $h ) {
+            if ( strpos( $h, $home ) === 0 || ( isset( $h[0] ) && $h[0] === '/' ) ) { $int++; }
+            elseif ( strpos( $h, 'http' ) === 0 ) { $ext++; }
+        }
+        $checks[] = [ 'pass' => $int >= 1, 'text' => "Internal links: {$int}" . ( $int < 1 ? ' (add at least 1)' : '' ) ];
+        $checks[] = [ 'pass' => $ext >= 1, 'text' => "Outbound links: {$ext}" . ( $ext < 1 ? ' (add at least 1)' : '' ) ];
+
+        $tlen = mb_strlen( $title_lc );
+        $dlen = mb_strlen( $desc_lc );
+        $checks[] = [ 'pass' => $tlen >= 40 && $tlen <= 70,   'text' => "Title: {$tlen} chars" . ( $tlen < 40 ? ' (too short)' : ( $tlen > 70 ? ' (too long)' : ' (good)' ) ) ];
+        $checks[] = [ 'pass' => $dlen >= 120 && $dlen <= 160, 'text' => "Description: {$dlen} chars" . ( $dlen < 120 ? ' (too short, aim 120-160)' : ( $dlen > 160 ? ' (too long)' : ' (good)' ) ) ];
 
         wp_send_json_success( $checks );
     }
 
     public function ajax_get_provider_models(): void {
         check_ajax_referer( 'rankbix_seo_get_provider_models', 'nonce' );
-        if ( ! current_user_can( 'edit_posts' ) ) wp_send_json_error( 'Unauthorized' );
+        if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Unauthorized' );
         wp_send_json_success( $this->get_provider_models() );
     }
 
@@ -1057,7 +1132,11 @@ class RankBixSEO_Meta {
         }
         set_transient( $rate_key, $rate_count + 1, HOUR_IN_SECONDS );
 
-        $provider     = sanitize_text_field( wp_unslash( $_POST['provider']     ?? 'gemini' ) );
+        $provider     = sanitize_text_field( wp_unslash( $_POST['provider'] ?? 'gemini' ) );
+        if ( ! in_array( $provider, [ 'openai', 'claude', 'gemini', 'groq', 'cohere' ], true ) ) {
+            wp_send_json_error( 'Invalid provider.' );
+            return;
+        }
 		$model        = sanitize_text_field( wp_unslash( $_POST['model']        ?? '' ) );
 		$type         = sanitize_text_field( wp_unslash( $_POST['type']         ?? 'both' ) );
 		$tone         = sanitize_text_field( wp_unslash( $_POST['tone']         ?? 'professional' ) );
@@ -1091,13 +1170,13 @@ class RankBixSEO_Meta {
         $rules = '- Return ONLY valid JSON, no markdown, no explanation' . "\n"
             . '- Exact format required: ' . $format . "\n";
         if ( $type === 'both' ) {
-            $rules .= '- JSON MUST contain BOTH "title" and "description" keys — do not omit either' . "\n";
+            $rules .= '- JSON MUST contain BOTH "title" and "description" keys, do not omit either' . "\n";
         }
         if ( $type !== 'desc' ) {
-            $rules .= '- SEO title: MUST be under 70 characters — count every character before writing' . "\n";
+            $rules .= '- SEO title: MUST be under 70 characters, count every character before writing' . "\n";
         }
         if ( $type !== 'title' ) {
-            $rules .= '- Meta description: MUST be under 160 characters — count every character before writing' . "\n";
+            $rules .= '- Meta description: MUST be under 160 characters, count every character before writing' . "\n";
         }
 
         $prompt = 'You are an expert SEO copywriter. Generate ' . $what . ' for this WordPress post.' . "\n\n"
@@ -1179,7 +1258,7 @@ class RankBixSEO_Meta {
                     'required'   => array_keys( $gemini_schema_props ),
                 ],
             ];
-            $url  = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+            $url  = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode( $model ) . ':generateContent';
             $resp = wp_remote_post( $url, [
                 'timeout' => 30,
                 'headers' => [ 'Content-Type' => 'application/json', 'X-Goog-Api-Key' => $api_key ],
@@ -1190,7 +1269,7 @@ class RankBixSEO_Meta {
                 $suggest = $body->get_error_data()['available_models'] ?? [];
                 foreach ( $suggest as $try ) {
                     if ( $try === $model ) continue;
-                    $url = "https://generativelanguage.googleapis.com/v1beta/models/{$try}:generateContent";
+                    $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode( $try ) . ':generateContent';
                     $resp = wp_remote_post( $url, [
                         'timeout' => 30,
                         'headers' => [ 'Content-Type' => 'application/json', 'X-Goog-Api-Key' => $api_key ],
@@ -1261,7 +1340,7 @@ class RankBixSEO_Meta {
             }
             $text = $body['message']['content'][0]['text'] ?? '';
         } else {
-            wp_send_json_error( 'Unknown provider: ' . $provider );
+            wp_send_json_error( 'Unknown provider.' );
         }
 
         if ( empty( $text ) ) {
@@ -1289,7 +1368,19 @@ class RankBixSEO_Meta {
         }
 
         if ( ! is_array( $parsed ) || empty( $parsed ) ) {
-            wp_send_json_error( 'Could not parse AI response. Got: ' . $text );
+            wp_send_json_error( 'Could not parse AI response. Got: ' . esc_html( substr( wp_strip_all_tags( $text ), 0, 200 ) ) );
+        }
+
+        // Hard-enforce limits regardless of what the AI returned.
+        if ( ! empty( $parsed['title'] ) && mb_strlen( $parsed['title'] ) > 70 ) {
+            $t   = mb_substr( $parsed['title'], 0, 67 );
+            $pos = mb_strrpos( $t, ' ' );
+            $parsed['title'] = ( $pos > 40 ? mb_substr( $t, 0, $pos ) : $t ) . '...';
+        }
+        if ( ! empty( $parsed['description'] ) && mb_strlen( $parsed['description'] ) > 160 ) {
+            $d   = mb_substr( $parsed['description'], 0, 157 );
+            $pos = mb_strrpos( $d, ' ' );
+            $parsed['description'] = ( $pos > 100 ? mb_substr( $d, 0, $pos ) : $d ) . '...';
         }
 
         wp_send_json_success( $parsed );
@@ -1348,7 +1439,7 @@ class RankBixSEO_Meta {
         update_post_meta( $post_id, '_rankbix_seo_noindex', isset( $_POST['rankbix_seo_noindex'] ) ? '1' : '0' );
 
         if ( isset( $_POST['rankbix_seo_og_image_id'] ) ) {
-            update_post_meta( $post_id, '_rankbix_seo_og_image_id', (int) $_POST['rankbix_seo_og_image_id'] );
+            update_post_meta( $post_id, '_rankbix_seo_og_image_id', absint( wp_unslash( $_POST['rankbix_seo_og_image_id'] ) ) );
         }
 
         foreach ( [ 'nofollow', 'noarchive', 'nosnippet' ] as $rf ) {
@@ -1368,20 +1459,30 @@ class RankBixSEO_Meta {
 
 		update_post_meta( $post_id, '_rankbix_seo_schema_type', $schema_type );
 
-        foreach ( [ 'review_rating', 'review_author', 'review_item', 'product_price', 'product_currency', 'product_brand', 'howto_totaltime' ] as $sm ) {
-            // update_post_meta( $post_id, '_rankbix_seo_' . $sm, sanitize_text_field( $_POST[ 'rankbix_seo_' . $sm ] ?? '' ) );
+        foreach ( [ 'review_rating', 'review_author', 'review_item', 'howto_totaltime' ] as $sm ) {
 			update_post_meta(
 				$post_id,
 				'_rankbix_seo_' . $sm,
 				sanitize_text_field( wp_unslash( $_POST[ 'rankbix_seo_' . $sm ] ?? '' ) )
 			);
         }
-        // update_post_meta( $post_id, '_rankbix_seo_product_avail', sanitize_text_field( $_POST['rankbix_seo_product_avail'] ?? 'InStock' ) );
-		update_post_meta(
-			$post_id,
-			'_rankbix_seo_product_avail',
-			sanitize_text_field( wp_unslash( $_POST['rankbix_seo_product_avail'] ?? 'InStock' ) )
-		);
+
+        // Product-specific fields — only save for product posts to avoid overwriting
+        // unrelated post meta on every save_post call.
+        if ( 'product' === get_post_type( $post_id ) ) {
+            foreach ( [ 'product_price', 'product_currency', 'product_brand' ] as $sm ) {
+                update_post_meta(
+                    $post_id,
+                    '_rankbix_seo_' . $sm,
+                    sanitize_text_field( wp_unslash( $_POST[ 'rankbix_seo_' . $sm ] ?? '' ) )
+                );
+            }
+            update_post_meta(
+                $post_id,
+                '_rankbix_seo_product_avail',
+                sanitize_text_field( wp_unslash( $_POST['rankbix_seo_product_avail'] ?? 'InStock' ) )
+            );
+        }
 
         $steps_raw = isset( $_POST['rankbix_seo_howto_steps'] )
             ? wp_unslash( $_POST['rankbix_seo_howto_steps'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- array sanitized per-element in foreach below
@@ -1448,6 +1549,11 @@ class RankBixSEO_Meta {
     }
 
     public function add_score_column( array $cols ): array {
+        $screen = get_current_screen();
+        $saved  = get_option( 'rankbix_seo_enabled_post_types' );
+        if ( $screen && is_array( $saved ) && ! in_array( $screen->post_type, $saved, true ) ) {
+            return $cols;
+        }
         $cols['rankbix_seo_seo_score'] = '<span title="RankBix SEO Score">SEO Score</span>';
         return $cols;
     }
@@ -1460,21 +1566,31 @@ class RankBixSEO_Meta {
         $desc  = (string) get_post_meta( $post_id, '_rankbix_seo_description', true );
         $kw    = (string) get_post_meta( $post_id, '_rankbix_seo_focus_keyword', true );
         $corn  = get_post_meta( $post_id, '_rankbix_seo_cornerstone', true );
-        $score = (int) apply_filters( 'rankbix_seo_post_score', $this->calculate_score( $post, $title, $desc, $kw ), $post_id );
+
+        $pro = class_exists( 'RankBixPro_ContentAI' ) ? RankBixPro_ContentAI::instance() : null;
+        if ( $pro ) {
+            $result     = $pro->calculate( $post_id );
+            $pro_labels = $pro->get_check_labels();
+            $raw_score  = $result['score'];
+            $lines      = [];
+            foreach ( $result['checks'] as $key => $pass ) {
+                $lines[] = ( $pass ? '✓' : '✗' ) . ' ' . ( $pro_labels[ $key ] ?? $key );
+            }
+            $tooltip = implode( "\n", $lines );
+        } else {
+            $raw_score = $this->calculate_score( $post, $title, $desc, $kw );
+            $checks    = $this->get_score_checks( $post, $title, $desc, $kw );
+            $lines     = [];
+            foreach ( $checks as $check ) {
+                $lines[] = ( $check['pass'] ? '✓' : '✗' ) . ' ' . $check['text'];
+            }
+            $tooltip = implode( "\n", $lines );
+        }
+
+        $score = (int) apply_filters( 'rankbix_seo_post_score', $raw_score, $post_id );
         $color = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $kw ? '#c0392b' : '#bdc3c7' ) );
         $label = $score >= 70 ? 'Good' : ( $score >= 40 ? 'OK' : ( $kw ? 'Poor' : 'No KW' ) );
         $edit  = ( get_edit_post_link( $post_id ) ?? '' ) . '#rankbix-seo-meta-box';
-
-        // Tooltip shows all evaluated checks, regardless of whether a keyword is set.
-        $checks  = $this->get_score_checks( $post, $title, $desc, $kw );
-        $lines   = [];
-        foreach ( $checks as $check ) {
-            $lines[] = ( $check['pass'] ? '✓' : '✗' ) . ' ' . $check['text'];
-        }
-        if ( ! $kw ) {
-            $lines[] = '— No focus keyword set';
-        }
-        $tooltip = implode( "\n", $lines );
 
         echo '<a href="' . esc_url( $edit ) . '" class="rankbix-seo-inline-label" title="' . esc_attr( $tooltip ) . '">';
         ?>
@@ -1511,6 +1627,11 @@ class RankBixSEO_Meta {
 
         $checks = [];
 
+        // No-keyword warning check — shown when no focus keyword is set
+        if ( $kw_l === '' ) {
+            $checks[] = [ 'pass' => false, 'text' => __( 'No focus keyword set', 'rankbix-seo' ) ];
+        }
+
         // Keyword checks — only included when a keyword is set (mirrors pro calculate() logic)
         if ( $kw_l !== '' ) {
             $checks[] = [ 'pass' => strpos( $title_l, $kw_l ) !== false,                                    'text' => __( 'Keyword in SEO title', 'rankbix-seo' ) ];
@@ -1525,6 +1646,7 @@ class RankBixSEO_Meta {
         $checks[] = [ 'pass' => $img_count === 0 || $alt_count >= $img_count,                               'text' => __( 'Images have alt text', 'rankbix-seo' ) ];
         $checks[] = [ 'pass' => has_post_thumbnail( $post ),                                                 'text' => __( 'Featured image set', 'rankbix-seo' ) ];
         $checks[] = [ 'pass' => $this->count_internal_links( $raw ) >= 1,                                   'text' => __( 'Has internal links', 'rankbix-seo' ) ];
+        $checks[] = [ 'pass' => $this->count_outbound_links( $raw ) >= 1,                                   'text' => __( 'Has outbound (external) links', 'rankbix-seo' ) ];
         /* translators: %d: number of characters in the SEO title */
         $checks[] = [ 'pass' => $tlen >= 40 && $tlen <= 70,                                                 'text' => sprintf( __( 'Title length: %d chars (40–70)', 'rankbix-seo' ), $tlen ) ];
         /* translators: %d: number of characters in the meta description */
@@ -1551,6 +1673,18 @@ class RankBixSEO_Meta {
         return $count;
     }
 
+    private function count_outbound_links( string $content ): int {
+        $count = 0;
+        $home  = home_url();
+        preg_match_all( '#href=["\']([^"\']+)["\']#i', $content, $m );
+        foreach ( $m[1] ?? [] as $href ) {
+            if ( strpos( $href, 'http' ) === 0 && strpos( $href, $home ) !== 0 ) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
     public function cornerstone_filter_dropdown(): void {
 		global $typenow;
 
@@ -1568,7 +1702,7 @@ class RankBixSEO_Meta {
 		}
 
         echo '<select name="rankbix_seo_cornerstone" class="rankbix-seo-input-small">';
-		echo '<option value="">— All Posts —</option>';
+		echo '<option value="">All Posts</option>';
 		echo '<option value="1"' . selected( $current, '1', false ) . '>Cornerstone only</option>';
 		echo '<option value="0"' . selected( $current, '0', false ) . '>Non-cornerstone</option>';
 		echo '</select>';

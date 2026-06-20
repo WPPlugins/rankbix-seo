@@ -26,8 +26,7 @@ class RankBixSEO_ImageSEO {
     public function fill_alt_on_upload( int $attachment_id ): void {
         if ( ! wp_attachment_is_image( $attachment_id ) ) return;
         if ( get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) ) return;
-        $post = get_post( $attachment_id );
-        $alt  = $post ? $this->clean_filename( $post->post_title ) : '';
+        $alt = $this->generate_alt( $attachment_id );
         if ( $alt ) {
             update_post_meta( $attachment_id, '_wp_attachment_image_alt', $alt );
         }
@@ -45,39 +44,57 @@ class RankBixSEO_ImageSEO {
         $attrs = $matches[1];
         $tag   = $matches[0];
 
+        // Resolve attachment ID once so we don't call attachment_url_to_postid() twice.
+        $attachment_id = 0;
+        $src_match     = [];
+        if ( preg_match( '/src=["\']([^"\']+)["\']/', $tag, $src_match ) ) {
+            $attachment_id = (int) attachment_url_to_postid( $src_match[1] );
+        }
+
+        // --- alt ---
         if ( ! preg_match( '/alt=["\'].+["\']/', $attrs ) ) {
-            $alt = $this->extract_alt( $tag );
+            $alt = $this->resolve_alt( $attachment_id, $src_match[1] ?? '' );
             if ( $alt ) {
                 $tag = preg_replace( '/alt=["\']["\']/', '', $tag );
                 $tag = str_replace( '<img', '<img alt="' . esc_attr( $alt ) . '"', $tag );
             }
         }
 
+        // --- title ---
         if ( ! preg_match( '/\btitle=/i', $attrs ) ) {
-            $alt_match = [];
-            preg_match( '/alt=["\']([^"\']+)["\']/', $tag, $alt_match );
-            if ( ! empty( $alt_match[1] ) ) {
-                $tag = str_replace( '<img', '<img title="' . esc_attr( $alt_match[1] ) . '"', $tag );
+            $title_val = '';
+            $title_tpl = (string) get_option( 'rankbix_seo_img_title_template', '' );
+            if ( $title_tpl && $attachment_id ) {
+                $att = get_post( $attachment_id );
+                $title_val = $att ? $this->apply_template( $title_tpl, $att ) : '';
+            }
+            if ( ! $title_val ) {
+                // Fallback: copy from the alt attribute already in the tag.
+                preg_match( '/alt=["\']([^"\']+)["\']/', $tag, $alt_m );
+                $title_val = $alt_m[1] ?? '';
+            }
+            if ( $title_val ) {
+                $tag = str_replace( '<img', '<img title="' . esc_attr( $title_val ) . '"', $tag );
             }
         }
 
         return $tag;
     }
 
-    private function extract_alt( string $img_tag ): string {
-        $src_match = [];
-        if ( ! preg_match( '/src=["\']([^"\']+)["\']/', $img_tag, $src_match ) ) return '';
-
-        $attachment_id = attachment_url_to_postid( $src_match[1] );
+    /**
+     * Resolve alt text for an img tag already in content.
+     * Uses stored meta → template → post title → filename fallback.
+     */
+    private function resolve_alt( int $attachment_id, string $src_url ): string {
         if ( $attachment_id ) {
             $alt = get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
             if ( $alt ) return $alt;
-            $post = get_post( $attachment_id );
-            if ( $post && $post->post_title ) return $post->post_title;
+            return $this->generate_alt( $attachment_id );
         }
 
+        // No attachment ID — derive from the URL filename.
         $filename_match = [];
-        if ( preg_match( '/([^\/]+)\.[a-z]{2,5}(?:\?.*)?$/i', $src_match[1], $filename_match ) ) {
+        if ( preg_match( '/([^\/]+)\.[a-z]{2,5}(?:\?.*)?$/i', $src_url, $filename_match ) ) {
             return $this->clean_filename( $filename_match[1] );
         }
 
@@ -85,11 +102,43 @@ class RankBixSEO_ImageSEO {
         return $post ? get_the_title( $post ) : '';
     }
 
+    /**
+     * Generate alt text from the configured template (or fall back to cleaned title).
+     */
+    private function generate_alt( int $attachment_id ): string {
+        $post = get_post( $attachment_id );
+        if ( ! $post ) return '';
+        $template = (string) get_option( 'rankbix_seo_img_alt_template', '' );
+        if ( $template ) {
+            return $this->apply_template( $template, $post );
+        }
+        return $this->clean_filename( $post->post_title );
+    }
+
+    /**
+     * Apply a variable template against an attachment post.
+     * Supported variables: %post_title%, %filename%, %site_name%.
+     */
+    private function apply_template( string $template, \WP_Post $attachment ): string {
+        $title = $this->clean_filename( $attachment->post_title );
+        $file  = (string) get_attached_file( $attachment->ID );
+        $filename = $file
+            ? $this->clean_filename( pathinfo( $file, PATHINFO_FILENAME ) )
+            : $title;
+        return trim( str_replace(
+            [ '%post_title%', '%filename%', '%site_name%' ],
+            [ $title, $filename, get_bloginfo( 'name' ) ],
+            $template
+        ) );
+    }
+
+    /**
+     * Get the best alt text for an attachment — used when inserting into the editor.
+     */
     private function get_best_alt( int $attachment_id ): string {
-        $alt = get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
+        $alt = (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
         if ( ! $alt ) {
-            $post = get_post( $attachment_id );
-            $alt  = $post ? $this->clean_filename( $post->post_title ) : '';
+            $alt = $this->generate_alt( $attachment_id );
         }
 
         /**

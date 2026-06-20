@@ -14,7 +14,7 @@ class RankBixSEO_Importer {
 
     public function add_menu(): void {
         add_submenu_page(
-            'rankbix-seo',
+            null,
             __( 'Import SEO Data', 'rankbix-seo' ),
             __( 'Import SEO Data', 'rankbix-seo' ),
             'manage_options',
@@ -24,7 +24,7 @@ class RankBixSEO_Importer {
     }
 
     public function enqueue( string $hook ): void {
-        if ( 'rank-bix-seo_page_rankbix-seo-import' !== $hook ) {
+        if ( 'rank-bix-seo_page_rankbix-seo-import' !== $hook && 'rank-bix-seo_page_rankbix-seo-content' !== $hook ) {
             return;
         }
         wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION );
@@ -303,10 +303,15 @@ class RankBixSEO_Importer {
         ) );
     }
 
-    // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
     public function render_page(): void {
-        $available = $this->detect();
-        RankBixSEO_Admin::header( 'rankbix-seo-import', __( 'Import SEO Data', 'rankbix-seo' ), __( 'Migrate SEO titles, descriptions, focus keywords, canonical URLs, and robots settings from other plugins. Always back up your database first.', 'rankbix-seo' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=rankbix-seo-content&tab=import' ) );
+        exit;
+    }
+
+    // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
+    public static function render_tab(): void {
+        $instance  = new self();
+        $available = $instance->detect();
         ?>
 
         <?php if ( empty( $available ) ): ?>
@@ -321,7 +326,7 @@ class RankBixSEO_Importer {
             <div class="rankbix-seo-import-card">
                 <div class="rankbix-seo-mb-sm">
                     <div class="rankbix-seo-import-source"><?php echo esc_html( $info['label'] ); ?></div>
-                    <div class="rankbix-seo-import-count"><?php echo number_format( $info['count'] ); ?> <?php esc_html_e( 'posts with SEO data found', 'rankbix-seo' ); ?></div>
+                    <div class="rankbix-seo-import-count"><?php echo esc_html( number_format_i18n( $info['count'] ) ); ?> <?php esc_html_e( 'posts with SEO data found', 'rankbix-seo' ); ?></div>
                 </div>
                 <div class="rankbix-seo-import-note--muted">
                     <strong><?php esc_html_e( 'Imports:', 'rankbix-seo' ); ?></strong> <?php echo esc_html( implode( ', ', $info['fields'] ) ); ?>
@@ -346,6 +351,6 @@ class RankBixSEO_Importer {
         </div>
         <?php endif; ?>
         <?php
-        RankBixSEO_Admin::footer();
     }
+    // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 }

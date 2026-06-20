@@ -153,78 +153,92 @@
         }
     }
 
-    // Select-all checkbox
-    function attachSelectAll() {
-        var selectAll = document.getElementById('rms-select-all');
-        var bulkBtn   = document.getElementById('rms-bulk-delete');
-        if (!selectAll) return;
-
-        function updateBulkBtn() {
-            var checked = document.querySelectorAll('.rms-row-cb:checked');
-            if (bulkBtn) bulkBtn.style.display = checked.length ? '' : 'none';
-        }
-
-        selectAll.addEventListener('change', function () {
-            document.querySelectorAll('.rms-row-cb').forEach(function (cb) {
-                cb.checked = selectAll.checked;
-            });
-            updateBulkBtn();
-        });
-
-        document.querySelectorAll('.rms-row-cb').forEach(function (cb) {
-            cb.addEventListener('change', function () {
-                var all  = document.querySelectorAll('.rms-row-cb');
-                var done = document.querySelectorAll('.rms-row-cb:checked');
-                selectAll.indeterminate = done.length > 0 && done.length < all.length;
-                selectAll.checked = done.length === all.length;
-                updateBulkBtn();
-            });
-        });
-    }
-
-    // Bulk delete selected rows
-    window.rmsBulkDelete = function () {
-        var checked = document.querySelectorAll('.rms-row-cb:checked');
-        if (!checked.length) return;
-        if (!confirm('Delete ' + checked.length + ' redirect(s)?')) return;
-
-        var ids = Array.from(checked).map(function (cb) { return cb.value; }).join(',');
-        var nonce = (typeof rankbixSeoRedirData !== 'undefined') ? rankbixSeoRedirData.nonceBulkDel : '';
-        var ajaxUrl = (typeof rankbixSeoRedirData !== 'undefined') ? rankbixSeoRedirData.ajaxUrl : (typeof ajaxurl !== 'undefined' ? ajaxurl : '');
-
-        fetch(ajaxUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'action=rankbix_seo_bulk_delete_redirects&nonce=' + encodeURIComponent(nonce) + '&ids=' + encodeURIComponent(ids)
-        })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-            if (data.success) {
-                checked.forEach(function (cb) {
-                    var row = cb.closest('tr');
-                    if (row) row.remove();
-                });
-                var bulkBtn = document.getElementById('rms-bulk-delete');
-                if (bulkBtn) bulkBtn.style.display = 'none';
-                var selectAll = document.getElementById('rms-select-all');
-                if (selectAll) { selectAll.checked = false; selectAll.indeterminate = false; }
-            } else {
-                alert('Bulk delete failed.');
-            }
-        })
-        .catch(function () { alert('Request failed.'); });
-    };
-
     // Fallback data object in case localize_script didn't run
     if (typeof rankbixSeoRedirData === 'undefined') {
         window.rankbixSeoRedirData = { ajaxUrl: (typeof ajaxurl !== 'undefined' ? ajaxurl : ''), siteUrl: window.location.origin, nonceExport: '', nonceImport: '', nonceBulkDel: '' };
     }
 
+    // Select-all checkbox with indeterminate state + show/hide bulk delete button
+    function attachSelectAll() {
+        var selectAll = document.getElementById('rms-select-all');
+        var bulkBtn   = document.getElementById('rms-bulk-delete');
+        if (!selectAll) return;
+
+        function syncBulkBtn() {
+            var checked = document.querySelectorAll('.rms-row-cb:checked').length;
+            var total   = document.querySelectorAll('.rms-row-cb').length;
+            selectAll.checked       = checked > 0 && checked === total;
+            selectAll.indeterminate = checked > 0 && checked < total;
+            if (bulkBtn) bulkBtn.style.display = checked > 0 ? '' : 'none';
+        }
+
+        selectAll.addEventListener('change', function() {
+            document.querySelectorAll('.rms-row-cb').forEach(function(cb) {
+                cb.checked = selectAll.checked;
+            });
+            syncBulkBtn();
+        });
+
+        document.addEventListener('change', function(e) {
+            if (e.target && e.target.classList.contains('rms-row-cb')) syncBulkBtn();
+        });
+    }
+
+    // Bulk delete selected redirects
+    window.rmsBulkDelete = function() {
+        var ids = [];
+        document.querySelectorAll('.rms-row-cb:checked').forEach(function(cb) { ids.push(cb.value); });
+        if (!ids.length) return;
+        if (!confirm('Delete ' + ids.length + ' redirect(s)?')) return;
+
+        var ajaxUrl = (typeof rankbixSeoRedirData !== 'undefined' ? rankbixSeoRedirData.ajaxUrl : (typeof ajaxurl !== 'undefined' ? ajaxurl : ''));
+        var nonce   = (typeof rankbixSeoRedirData !== 'undefined' ? rankbixSeoRedirData.nonceBulkDel : '');
+
+        fetch(ajaxUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'action=rankbix_seo_bulk_delete_redirects&nonce=' + encodeURIComponent(nonce) + '&ids=' + encodeURIComponent(JSON.stringify(ids))
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success) {
+                ids.forEach(function(id) {
+                    var row = document.querySelector('tr[data-id="' + id + '"]');
+                    if (row) row.remove();
+                });
+                var bulkBtn = document.getElementById('rms-bulk-delete');
+                if (bulkBtn) bulkBtn.style.display = 'none';
+            } else {
+                alert('Bulk delete failed.');
+            }
+        })
+        .catch(function() { alert('Request failed.'); });
+    };
+
+    // Toggle "To URL" visibility when redirect type is 410 (no destination needed).
+    function attachGoneToggle() {
+        var typeSelect = document.getElementById('rbs-redir-type');
+        var toWrap     = document.getElementById('rbs-redir-to-wrap');
+        if (!typeSelect || !toWrap) return;
+
+        function toggle() {
+            var is410 = typeSelect.value === '410';
+            toWrap.style.opacity  = is410 ? '0.4' : '';
+            toWrap.style.pointerEvents = is410 ? 'none' : '';
+            var toInput = toWrap.querySelector('input[name="to_url"]');
+            if (toInput) toInput.required = !is410;
+        }
+
+        typeSelect.addEventListener('change', toggle);
+        toggle(); // run once on load in case editing a 410 entry
+    }
+
     // Init on DOM ready
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { attachUrlStrip(); attachSelectAll(); });
+        document.addEventListener('DOMContentLoaded', function() { attachUrlStrip(); attachGoneToggle(); attachSelectAll(); });
     } else {
         attachUrlStrip();
+        attachGoneToggle();
         attachSelectAll();
     }
 

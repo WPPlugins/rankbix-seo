@@ -21,7 +21,7 @@ class RankBixSEO_NewsSitemap {
     }
 
     public function append_to_robots( string $output ): string {
-        if ( '0' !== get_option( 'rankbix_seo_sitemap_enabled', '1' ) ) {
+        if ( rankbix_seo_module( 'sitemap' ) ) {
             $output .= "\nSitemap: " . home_url( '/news-sitemap.xml' ) . "\n";
         }
         return $output;
@@ -29,7 +29,7 @@ class RankBixSEO_NewsSitemap {
 
     public function serve(): void {
         if ( ! get_query_var( 'rankbix_seo_news_sitemap' ) ) return;
-        if ( '0' === get_option( 'rankbix_seo_sitemap_enabled', '1' ) ) {
+        if ( ! rankbix_seo_module( 'sitemap' ) ) {
             status_header( 404 );
             exit;
         }

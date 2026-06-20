@@ -22,8 +22,8 @@ class RankBixSEO_Duplicate {
     const OPTION_COPY_META     = 'rankbix_seo_duplicate_copy_meta';
     const OPTION_COPY_SEO_META = 'rankbix_seo_duplicate_copy_seo_meta';
     const OPTION_COPY_TAX      = 'rankbix_seo_duplicate_copy_taxonomies';
-    const OPTION_COPY_AUTHOR   = 'rankbix_seo_duplicate_keep_author';
-    const OPTION_COPY_SLUG     = 'rankbix_seo_duplicate_copy_slug';
+    const OPTION_COPY_AUTHOR = 'rankbix_seo_duplicate_keep_author';
+    const OPTION_COPY_SLUG   = 'rankbix_seo_duplicate_copy_slug';
 
     /**
      * Constructor.
@@ -233,7 +233,7 @@ class RankBixSEO_Duplicate {
 
         $skip = array( '_edit_lock', '_edit_last', '_wp_old_slug' );
 
-        // SEO fields that are unique per URL — copying them causes duplicate
+        // Clear SEO fields that are unique per URL. Copying them causes duplicate
         // titles/descriptions in SERPs, keyword cannibalization, and wrong canonicals.
         $seo_meta_keys = array(
             '_rankbix_seo_title',
@@ -337,8 +337,7 @@ class RankBixSEO_Duplicate {
             return false;
         }
 
-        $capability = $post_type_object->cap->edit_posts ?? 'edit_posts';
-        return current_user_can( $capability );
+        return current_user_can( 'edit_post', $post->ID );
     }
 
     /**

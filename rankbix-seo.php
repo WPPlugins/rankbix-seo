@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Lightweight SEO plugin for WordPress. Manage meta tags, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
- * Version:     1.1.8
+ * Version:     1.1.9
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -22,12 +22,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     add_action( 'admin_notices', function () {
-        echo '<div class="notice notice-error"><p><strong>RankBix SEO</strong> requires PHP 7.4 or higher.</p></div>';
+        echo wp_kses_post( '<div class="notice notice-error"><p><strong>RankBix SEO</strong> requires PHP 7.4 or higher.</p></div>' );
     } );
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.1.8' );
+define( 'RANKBIX_SEO_VERSION',  '1.1.9' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -55,18 +55,85 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-404-monitor.php',
     'includes/class-rankbix-seo-broken-links.php',
     'includes/class-rankbix-seo-dashboard-widget.php',
+    'includes/class-rankbix-seo-multilingual.php',
 ];
 
 foreach ( $rankbix_seo_modules as $rankbix_seo_module ) {
     require_once RANKBIX_SEO_DIR . $rankbix_seo_module;
 }
 
-// Auto-load pro features if the pro folder is present — no direct class references.
-$rankbix_seo_pro_entry = RANKBIX_SEO_DIR . 'pro/class-rankbix-pro-loader.php';
-if ( file_exists( $rankbix_seo_pro_entry ) ) {
-    require_once $rankbix_seo_pro_entry;
+// Allow our hardcoded SVG icons through wp_kses_post().
+add_filter( 'wp_kses_allowed_html', function ( array $tags, string $context ): array {
+    if ( 'post' !== $context ) {
+        return $tags;
+    }
+    $svg = [
+        'class'            => true,
+        'fill'             => true,
+        'fill-rule'        => true,
+        'stroke'           => true,
+        'stroke-width'     => true,
+        'stroke-linecap'   => true,
+        'stroke-linejoin'  => true,
+        'stroke-dasharray' => true,
+        'stroke-opacity'   => true,
+        'opacity'          => true,
+    ];
+    $tags['svg']      = array_merge( $svg, [ 'xmlns' => true, 'viewbox' => true, 'width' => true, 'height' => true ] );
+    $tags['path']     = array_merge( $svg, [ 'd' => true ] );
+    $tags['circle']   = array_merge( $svg, [ 'cx' => true, 'cy' => true, 'r' => true ] );
+    $tags['line']     = array_merge( $svg, [ 'x1' => true, 'y1' => true, 'x2' => true, 'y2' => true ] );
+    $tags['polyline'] = array_merge( $svg, [ 'points' => true ] );
+    $tags['polygon']  = array_merge( $svg, [ 'points' => true ] );
+    $tags['rect']     = array_merge( $svg, [ 'x' => true, 'y' => true, 'width' => true, 'height' => true, 'rx' => true, 'ry' => true ] );
+    $tags['g']        = $svg;
+    return $tags;
+}, 10, 2 );
+
+/**
+ * Returns true if a free module is enabled.
+ * Reads from the rankbix_seo_modules array option.
+ * Second param is the default when the key hasn't been saved yet.
+ */
+function rankbix_seo_module( string $slug, bool $default = true ): bool {
+    static $cache = null;
+    if ( null === $cache ) {
+        $cache = (array) get_option( 'rankbix_seo_modules', [] );
+    }
+    if ( array_key_exists( $slug, $cache ) ) {
+        return (bool) $cache[ $slug ];
+    }
+    // Migration: fall back to legacy per-feature options for existing installs.
+    $legacy = [
+        'sitemap'          => [ 'rankbix_seo_sitemap_enabled',      true  ],
+        'keyword_analysis' => [ 'rankbix_seo_keyword_analysis',     true  ],
+        'duplicate'        => [ 'rankbix_seo_duplicate_enabled',    true  ],
+        'indexnow'         => [ 'rankbix_seo_indexnow_enabled',     true  ],
+        'llmstxt'          => [ 'rankbix_seo_llmstxt_enabled',      true  ],
+        '404_monitor'      => [ 'rankbix_seo_404_monitor_enabled',  true  ],
+        'broken_links'     => [ 'rankbix_seo_broken_links_enabled', false ],
+    ];
+    if ( isset( $legacy[ $slug ] ) ) {
+        [ $opt, $def ] = $legacy[ $slug ];
+        return (bool) get_option( $opt, $def );
+    }
+    return $default;
 }
-unset( $rankbix_seo_pro_entry );
+
+function rankbix_pro_module( string $slug, bool $default = true ): bool {
+    static $cache = null;
+    if ( null === $cache ) {
+        $cache = (array) get_option( 'rankbix_pro_modules', [] );
+    }
+    return array_key_exists( $slug, $cache ) ? (bool) $cache[ $slug ] : $default;
+}
+
+// Auto-load pro features if the pro folder is present — no direct class references.
+$rankbix_pro_entry = RANKBIX_SEO_DIR . 'pro/class-rankbix-pro-loader.php';
+if ( file_exists( $rankbix_pro_entry ) ) {
+    require_once $rankbix_pro_entry;
+}
+unset( $rankbix_pro_entry );
 
 final class RankBixSEO {
 
@@ -87,27 +154,28 @@ final class RankBixSEO {
 
     public function init(): void {
 
+        new RankBixSEO_Multilingual();
         new RankBixSEO_Meta();
-        new RankBixSEO_Sitemap();
         new RankBixSEO_OpenGraph();
         new RankBixSEO_Schema();
         new RankBixSEO_ImageSEO();
-        new RankBixSEO_Keywords();
-        new RankBixSEO_Breadcrumbs();
         new RankBixSEO_Canonical();
-        new RankBixSEO_Robots();
         new RankBixSEO_Admin();
-        new RankBixSEO_TOC();
         new RankBixSEO_BulkEditor();
         new RankBixSEO_Importer();
-        new RankBixSEO_NewsSitemap();
-        new RankBixSEO_Duplicate();
-        // v1.1 features
-        new RankBixSEO_IndexNow();
-        new RankBixSEO_LLMsTxt();
-        new RankBixSEO_404Monitor();
-        new RankBixSEO_BrokenLinks();
         new RankBixSEO_DashboardWidget();
+
+        if ( rankbix_seo_module( 'sitemap' ) )            new RankBixSEO_Sitemap();
+        if ( rankbix_seo_module( 'news_sitemap' ) )        new RankBixSEO_NewsSitemap();
+        if ( rankbix_seo_module( 'breadcrumbs' ) )         new RankBixSEO_Breadcrumbs();
+        if ( rankbix_seo_module( 'robots' ) )              new RankBixSEO_Robots();
+        if ( rankbix_seo_module( 'toc' ) )                 new RankBixSEO_TOC();
+        if ( rankbix_seo_module( 'duplicate' ) )           new RankBixSEO_Duplicate();
+        if ( rankbix_seo_module( 'indexnow' ) )            new RankBixSEO_IndexNow();
+        if ( rankbix_seo_module( 'llmstxt' ) )             new RankBixSEO_LLMsTxt();
+        if ( rankbix_seo_module( '404_monitor' ) )         new RankBixSEO_404Monitor();
+        if ( rankbix_seo_module( 'broken_links', false ) ) new RankBixSEO_BrokenLinks();
+        if ( rankbix_seo_module( 'keyword_analysis' ) )    new RankBixSEO_Keywords();
 
         do_action( 'rankbix_seo_after_init' );
 
@@ -179,6 +247,25 @@ final class RankBixSEO {
             }
         }
 
+        // Module manager defaults — migrate from any existing individual options.
+        $module_defaults = [
+            'sitemap'          => (int) get_option( 'rankbix_seo_sitemap_enabled', 1 ),
+            'news_sitemap'     => (int) get_option( 'rankbix_seo_sitemap_enabled', 1 ),
+            'breadcrumbs'      => 1,
+            'redirections'     => 1,
+            'indexnow'         => (int) get_option( 'rankbix_seo_indexnow_enabled', 1 ),
+            'llmstxt'          => (int) get_option( 'rankbix_seo_llmstxt_enabled', 1 ),
+            '404_monitor'      => (int) get_option( 'rankbix_seo_404_monitor_enabled', 1 ),
+            'broken_links'     => (int) get_option( 'rankbix_seo_broken_links_enabled', 0 ),
+            'duplicate'        => (int) get_option( 'rankbix_seo_duplicate_enabled', 1 ),
+            'keyword_analysis' => (int) get_option( 'rankbix_seo_keyword_analysis', 1 ),
+            'toc'              => 1,
+            'robots'           => 1,
+        ];
+        if ( false === get_option( 'rankbix_seo_modules' ) ) {
+            add_option( 'rankbix_seo_modules', $module_defaults );
+        }
+
         RankBixSEO_LLMsTxt::write_file();
         flush_rewrite_rules();
     }
@@ -186,6 +273,9 @@ final class RankBixSEO {
     public function deactivate(): void {
         RankBixSEO_BrokenLinks::deactivate();
         RankBixSEO_LLMsTxt::delete_file();
+        if ( class_exists( 'RankBixPro_Licensing' ) ) {
+            RankBixPro_Licensing::unschedule();
+        }
         flush_rewrite_rules();
     }
 }
