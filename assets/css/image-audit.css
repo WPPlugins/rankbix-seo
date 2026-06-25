@@ -1,0 +1,255 @@
+/* =========================================================
+   Rank Bix SEO – Image Alt Audit page styles
+   ========================================================= */
+
+/* Stats cards */
+.rbx-ia-stats {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.rbx-ia-stat {
+    flex: 1;
+    min-width: 160px;
+    background: #fff;
+    border: 1px solid #e5e7ef;
+    border-radius: 8px;
+    padding: 16px 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+}
+
+.rbx-ia-stat-val {
+    font-size: 28px;
+    font-weight: 700;
+    color: #1e2432;
+    line-height: 1.1;
+}
+
+.rbx-ia-stat-lbl {
+    font-size: 12px;
+    color: #888;
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+}
+
+.rbx-ia-stat--missing .rbx-ia-stat-val { color: var(--rbx-ia-missing-color, #c0392b); }
+.rbx-ia-stat--done    .rbx-ia-stat-val { color: var(--rbx-ia-done-color, #c0392b); }
+
+.rbx-ia-progress-bar {
+    height: 4px;
+    background: #eee;
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+}
+
+.rbx-ia-progress-fill {
+    height: 100%;
+    background: var(--rbx-ia-done-color, #c0392b);
+    border-radius: 2px;
+    transition: width .3s;
+}
+
+/* Toolbar */
+.rbx-ia-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.rbx-ia-filters   { display: flex; gap: 6px; flex-wrap: wrap; }
+.rbx-ia-bulk-wrap { display: flex; align-items: center; gap: 10px; }
+.rbx-ia-bulk-status { font-size: 13px; color: #555; }
+
+/* Table */
+.rbx-ia-table {
+    width: 100%;
+}
+
+.rbx-ia-table td,
+.rbx-ia-table th { vertical-align: middle; }
+
+.rbx-ia-th-thumb   { width: 90px; }
+.rbx-ia-th-parent  { width: 180px; }
+.rbx-ia-th-actions { width: 100px; text-align: center; }
+
+/* Thumbnail cell */
+.rbx-ia-td-thumb {
+    width: 90px;
+    text-align: center;
+    padding: 12px 10px;
+}
+
+.rbx-ia-thumb-wrap {
+    display: inline-block;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,.12);
+    line-height: 0;
+}
+
+.rbx-ia-thumb {
+    width: 68px;
+    height: 68px;
+    object-fit: cover;
+    display: block;
+    transition: opacity .15s;
+}
+
+.rbx-ia-thumb-wrap:hover .rbx-ia-thumb { opacity: .85; }
+
+.rbx-ia-no-thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 68px;
+    height: 68px;
+    background: #f0f2f5;
+    border-radius: 6px;
+    color: #c0c5d0;
+}
+
+/* File cell */
+.rbx-ia-td-file { padding: 12px 14px; }
+
+.rbx-ia-file-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.rbx-ia-filename {
+    font-weight: 600;
+    font-size: 13px;
+    color: #1e2432;
+    word-break: break-all;
+    text-decoration: none;
+}
+
+.rbx-ia-filename:hover { text-decoration: underline; }
+
+/* Extension badge */
+.rbx-ia-ext-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    background: #eef0f5;
+    color: #666;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* Status badge */
+.rbx-ia-status-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.rbx-ia-status-badge--missing {
+    background: #fdecea;
+    color: #c0392b;
+}
+
+.rbx-ia-status-badge--ok {
+    background: #eafaf1;
+    color: #1e8449;
+}
+
+/* Parent cell */
+.rbx-ia-td-parent {
+    padding: 12px 14px;
+    font-size: 13px;
+    color: #555;
+}
+
+/* Alt text cell */
+.rbx-ia-td-alt { padding: 12px 14px; }
+
+.rbx-ia-input {
+    width: 100% !important;
+    box-sizing: border-box;
+    border-left: 3px solid #ddd !important;
+    transition: border-color .2s;
+}
+
+.rbx-ia-row--missing .rbx-ia-input { border-left-color: #e74c3c !important; }
+.rbx-ia-row--ok      .rbx-ia-input { border-left-color: #27ae60 !important; }
+
+.rbx-ia-char-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
+}
+
+.rbx-ia-char-count {
+    font-size: 11px;
+    color: #aaa;
+    font-variant-numeric: tabular-nums;
+}
+
+.rbx-ia-char-count.good  { color: #1e8449; }
+.rbx-ia-char-count.warn  { color: #d35400; }
+.rbx-ia-char-count.error { color: #c0392b; }
+
+.rbx-ia-char-hint {
+    font-size: 11px;
+    color: #bbb;
+}
+
+/* Actions cell */
+.rbx-ia-td-actions {
+    padding: 12px 14px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.rbx-ia-actions-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: stretch;
+}
+
+.rbx-ia-actions-wrap .button {
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+}
+
+/* Row states */
+.rbx-ia-row { transition: background .15s; }
+
+.rbx-ia-row:hover td { background: #f9fafc; }
+
+.rbx-ia-row--missing td { background: #fffaf9; }
+.rbx-ia-row--missing:hover td { background: #fff5f3; }
+
+.rbx-ia-save.saved {
+    background: #27ae60 !important;
+    border-color: #27ae60 !important;
+    color: #fff !important;
+}
+
+/* Empty state icon */
+.rbx-ia-empty-icon {
+    display: block;
+    margin: 0 auto 12px;
+    color: #27ae60;
+}

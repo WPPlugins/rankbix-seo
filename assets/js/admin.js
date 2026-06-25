@@ -15,6 +15,9 @@
         try { sessionStorage.setItem(TAB_KEY, id); } catch(e) {}
         if (history.pushState) { history.pushState(null, null, '#' + id); }
         else { window.location.hash = '#' + id; }
+        // Hide Save Settings for tabs that use AJAX (not the main settings form).
+        var saveWrap = document.querySelector('p.submit');
+        if (saveWrap) saveWrap.style.display = (id === '404-monitor') ? 'none' : '';
     };
 
     document.addEventListener('DOMContentLoaded', function() {

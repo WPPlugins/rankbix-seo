@@ -34,7 +34,6 @@ class RankBixSEO_Duplicate {
         add_filter( 'post_row_actions', array( $this, 'add_row_action' ), 10, 2 );
         add_filter( 'page_row_actions', array( $this, 'add_row_action' ), 10, 2 );
         add_action( 'post_submitbox_misc_actions', array( $this, 'add_editor_link' ) );
-        add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_link' ), 100 );
         add_action( 'admin_post_rankbix_seo_duplicate_post', array( $this, 'handle_duplicate_request' ) );
     }
 
@@ -313,7 +312,7 @@ class RankBixSEO_Duplicate {
      * Whether the duplicate module is enabled.
      */
     private function is_enabled(): bool {
-        return (bool) get_option( 'rankbix_seo_duplicate_enabled', 1 );
+        return rankbix_seo_module( 'duplicate' );
     }
 
     /**
@@ -337,7 +336,11 @@ class RankBixSEO_Duplicate {
             return false;
         }
 
-        return current_user_can( 'edit_post', $post->ID );
+        // Roles with edit_post (Editor, Admin) → always allowed.
+        // Roles without edit_post (e.g. Subscriber) → allowed only for published posts
+        // they can read. Private/draft posts require actual edit capability.
+        return current_user_can( 'edit_post', $post->ID )
+            || ( current_user_can( 'read' ) && 'publish' === $post->post_status );
     }
 
     /**

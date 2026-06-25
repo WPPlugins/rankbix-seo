@@ -20,6 +20,20 @@ class RankBixSEO_Meta {
         add_action( 'manage_pages_custom_column',  [ $this, 'render_score_column' ], 10, 2 );
         add_action( 'restrict_manage_posts',       [ $this, 'cornerstone_filter_dropdown' ] );
         add_filter( 'parse_query',                 [ $this, 'cornerstone_filter_query' ] );
+        add_filter( 'rankbix_seo_calculate_post_score', [ $this, 'filter_get_post_score' ], 10, 2 );
+    }
+
+    public function filter_get_post_score( int $default, int $post_id ): int {
+        $post  = get_post( $post_id );
+        if ( ! $post ) return $default;
+        $title = (string) get_post_meta( $post_id, '_rankbix_seo_title',          true );
+        $desc  = (string) get_post_meta( $post_id, '_rankbix_seo_description',    true );
+        $kw    = (string) get_post_meta( $post_id, '_rankbix_seo_focus_keyword',  true );
+        if ( class_exists( 'RankBixPro_ContentAI' ) ) {
+            $result = RankBixPro_ContentAI::instance()->calculate( $post_id );
+            return isset( $result['score'] ) ? (int) $result['score'] : $default;
+        }
+        return $this->calculate_score( $post, $title, $desc, $kw );
     }
 
     public function enqueue_assets( string $hook ): void {

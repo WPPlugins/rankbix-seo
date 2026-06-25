@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Lightweight SEO plugin for WordPress. Manage meta tags, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
- * Version:     1.1.9
+ * Version:     1.1.10
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,13 +27,14 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.1.9' );
+define( 'RANKBIX_SEO_VERSION',  '1.1.10' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
 
 $rankbix_seo_modules = [
     'includes/class-rankbix-seo-icons.php',
+    'includes/class-rankbix-seo-image-audit.php',
     'includes/class-rankbix-seo-meta.php',
     'includes/class-rankbix-seo-sitemap.php',
     'includes/class-rankbix-seo-opengraph.php',
@@ -162,6 +163,7 @@ final class RankBixSEO {
         new RankBixSEO_Canonical();
         new RankBixSEO_Admin();
         new RankBixSEO_BulkEditor();
+        if ( rankbix_seo_module( 'image_audit' ) ) new RankBixSEO_ImageAudit();
         new RankBixSEO_Importer();
         new RankBixSEO_DashboardWidget();
 
@@ -261,6 +263,7 @@ final class RankBixSEO {
             'keyword_analysis' => (int) get_option( 'rankbix_seo_keyword_analysis', 1 ),
             'toc'              => 1,
             'robots'           => 1,
+            'image_audit'      => 1,
         ];
         if ( false === get_option( 'rankbix_seo_modules' ) ) {
             add_option( 'rankbix_seo_modules', $module_defaults );

@@ -48,6 +48,14 @@ class RankBixSEO_404Monitor {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
         $referrer = isset( $_SERVER['HTTP_REFERER'] ) ? substr( esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ), 0, 255 ) : '';
 
+        // Allow Pro to normalize the URI (e.g. strip query params) before logging.
+        $uri = substr( (string) apply_filters( 'rankbix_seo_404_uri', $uri ), 0, 255 );
+
+        // Allow Pro to skip logging entirely (e.g. excluded paths).
+        if ( ! (bool) apply_filters( 'rankbix_seo_404_should_log', true, $uri ) ) {
+            return;
+        }
+
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $wpdb->query(
             $wpdb->prepare(
@@ -66,15 +74,18 @@ class RankBixSEO_404Monitor {
         // A short-TTL transient acts as an advisory lock to prevent concurrent prune races.
         if ( wp_rand( 1, 20 ) === 1 && ! get_transient( 'rankbix_404_prune_lock' ) ) {
             set_transient( 'rankbix_404_prune_lock', 1, 60 );
-            $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            if ( $total > self::MAX_ROWS ) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                $wpdb->query(
-                    $wpdb->prepare(
-                        "DELETE FROM `{$table}` ORDER BY last_seen ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                        $total - self::MAX_ROWS
-                    )
-                );
+            $max_rows = (int) apply_filters( 'rankbix_seo_404_max_rows', self::MAX_ROWS );
+            if ( $max_rows > 0 ) {
+                $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                if ( $total > $max_rows ) {
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                    $wpdb->query(
+                        $wpdb->prepare(
+                            "DELETE FROM `{$table}` ORDER BY last_seen ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                            $total - $max_rows
+                        )
+                    );
+                }
             }
         }
     }
