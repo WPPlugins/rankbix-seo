@@ -354,6 +354,8 @@
 
 /* Utility & helper classes (used by PHP templates to avoid inline styles) */
 .rankbix-seo-header-note { margin-left: auto; color: #aaa; font-size: 12px; }
+.rankbix-seo-header-docs-link { color: #aaa; text-decoration: underline; }
+.rankbix-seo-header-docs-link:hover { color: var(--wp-rankbix-seo-color); }
 .rankbix-seo-row3--mb { margin-bottom: 22px; }
 .rankbix-seo-colstack { display: flex; flex-direction: column; gap: 8px; }
 .rankbix-seo-site-info-table { font-size: 13px; width: 100%; border-collapse: collapse; }

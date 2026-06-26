@@ -99,16 +99,22 @@ class RankBixSEO_DashboardWidget {
         </div>
 
         <!-- Footer -->
+        <?php
+        $support_url = apply_filters( 'rankbix_seo_support_url', 'https://wordpress.org/support/plugin/rankbix-seo/' );
+        $show_go_pro = apply_filters( 'rankbix_seo_show_go_pro_link', true );
+        ?>
         <div class="rankbix-dw-footer">
-            <a href="https://wordpress.org/plugins/rankbix-seo/" target="_blank" rel="noopener noreferrer">
-                <?php esc_html_e( 'Documentation', 'rankbix-seo' ); ?> <span class="dashicons dashicons-external" style="font-size:13px;line-height:1.4;vertical-align:middle"></span>
+            <a href="https://rankbix.com/docs" target="_blank" rel="noopener noreferrer">
+                <?php esc_html_e( 'Docs', 'rankbix-seo' ); ?> <span class="dashicons dashicons-external" style="font-size:13px;line-height:1.4;vertical-align:middle"></span>
             </a>
-            <a href="https://wordpress.org/support/plugin/rankbix-seo/" target="_blank" rel="noopener noreferrer">
+            <a href="<?php echo esc_url( $support_url ); ?>" target="_blank" rel="noopener noreferrer">
                 <?php esc_html_e( 'Support', 'rankbix-seo' ); ?> <span class="dashicons dashicons-external" style="font-size:13px;line-height:1.4;vertical-align:middle"></span>
             </a>
-            <a href="https://wordpress.org/support/plugin/rankbix-seo/reviews/#new-post" target="_blank" rel="noopener noreferrer">
-                &#9733; <?php esc_html_e( 'Rate Plugin', 'rankbix-seo' ); ?> <span class="dashicons dashicons-external" style="font-size:13px;line-height:1.4;vertical-align:middle"></span>
+            <?php if ( $show_go_pro ) : ?>
+            <a href="https://rankbix.com/pricing/" target="_blank" rel="noopener noreferrer" style="color:#7c3aed;font-weight:600;">
+                <?php esc_html_e( 'Go Pro', 'rankbix-seo' ); ?> <span class="dashicons dashicons-external" style="font-size:13px;line-height:1.4;vertical-align:middle"></span>
             </a>
+            <?php endif; ?>
         </div>
         <?php
     }

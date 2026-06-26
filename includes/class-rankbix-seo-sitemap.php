@@ -13,9 +13,11 @@ class RankBixSEO_Sitemap {
         add_filter( 'redirect_canonical', [ $this, 'disable_canonical_redirect' ], 10, 2 );
         add_action( 'publish_post',       [ $this, 'ping_search_engines' ] );
         add_action( 'publish_page',       [ $this, 'ping_search_engines' ] );
-        add_action( 'save_post',          [ $this, 'bust_sitemap_cache' ] );
-        add_action( 'delete_post',        [ $this, 'bust_sitemap_cache' ] );
-        add_filter( 'robots_txt',         [ $this, 'add_to_robots' ], 10, 2 );
+        add_action( 'save_post',           [ $this, 'bust_sitemap_cache' ] );
+        add_action( 'delete_post',         [ $this, 'bust_sitemap_cache' ] );
+        add_action( 'edited_term',         [ $this, 'bust_sitemap_cache' ] );
+        add_action( 'transition_post_status', [ $this, 'bust_on_unpublish' ], 10, 2 );
+        add_filter( 'robots_txt',          [ $this, 'add_to_robots' ], 10, 2 );
         add_shortcode( 'rankbix_seo_sitemap', [ $this, 'shortcode' ] );
     }
 
@@ -38,6 +40,12 @@ class RankBixSEO_Sitemap {
     /* ---------------------------------------------------------------
      * Cache management
      * ------------------------------------------------------------- */
+
+    public function bust_on_unpublish( string $new_status, string $old_status ): void {
+        if ( 'publish' === $old_status && 'publish' !== $new_status ) {
+            $this->bust_sitemap_cache();
+        }
+    }
 
     public function bust_sitemap_cache(): void {
         delete_transient( 'rankbix_seo_sitemap_xml' );

@@ -54,10 +54,10 @@ class RankBixSEO_Breadcrumbs {
             } elseif ( $post->post_parent ) {
                 $ancestors = array_reverse( get_post_ancestors( $post ) );
                 foreach ( $ancestors as $ancestor_id ) {
-                    $parts[] = '<a href="' . esc_url( get_permalink( $ancestor_id ) ) . '">' . esc_html( get_the_title( $ancestor_id ) ) . '</a>';
+                    $parts[] = '<a href="' . esc_url( get_permalink( $ancestor_id ) ) . '">' . esc_html( get_the_title( $ancestor_id ) ?: __( 'Untitled', 'rankbix-seo' ) ) . '</a>';
                 }
             }
-            $parts[] = '<span class="current">' . esc_html( get_the_title( $post ) ) . '</span>';
+            $parts[] = '<span class="current">' . esc_html( get_the_title( $post ) ?: __( 'Untitled', 'rankbix-seo' ) ) . '</span>';
 
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $parts[] = '<span class="current">' . esc_html( single_term_title( '', false ) ) . '</span>';

@@ -20,6 +20,7 @@ class RankBixSEO_404Monitor {
         // Admin-only: AJAX clear action.
         if ( is_admin() ) {
             add_action( 'wp_ajax_rankbix_seo_clear_404s', [ $this, 'ajax_clear' ] );
+            add_action( 'admin_post_rankbix_seo_export_404s', [ $this, 'handle_export_csv' ] );
         }
     }
 
@@ -98,6 +99,35 @@ class RankBixSEO_404Monitor {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $wpdb->query( "TRUNCATE TABLE `{$table}`" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         wp_send_json_success();
+    }
+
+    public function handle_export_csv(): void {
+        check_admin_referer( 'rankbix_seo_export_404s' );
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'Permission denied.', 'rankbix-seo' ) );
+        }
+
+        $rows = self::get_all_for_export();
+
+        header( 'Content-Type: text/csv; charset=UTF-8' );
+        header( 'Content-Disposition: attachment; filename="404-errors-' . gmdate( 'Y-m-d' ) . '.csv"' );
+        header( 'Pragma: no-cache' );
+
+        $out = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- direct output stream for CSV download; no file written to disk.
+        fputcsv( $out, [ 'URL', 'Referrer', 'Hits', 'First Seen', 'Last Seen' ] );
+        foreach ( $rows as $row ) {
+            fputcsv( $out, [ $row->request_uri, $row->referrer, $row->hit_count, $row->first_seen, $row->last_seen ] );
+        }
+        fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+        exit;
+    }
+
+    public static function get_all_for_export(): array {
+        global $wpdb;
+        if ( ! get_option( self::OPTION_READY ) ) return [];
+        $table = esc_sql( $wpdb->prefix . self::TABLE );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        return $wpdb->get_results( "SELECT * FROM `{$table}` ORDER BY hit_count DESC" ) ?: [];
     }
 
     public static function get_paged( int $per_page = 20, int $offset = 0 ): array {

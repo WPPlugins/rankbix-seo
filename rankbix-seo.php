@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Lightweight SEO plugin for WordPress. Manage meta tags, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
- * Version:     1.1.10
+ * Version:     1.1.11
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.1.10' );
+define( 'RANKBIX_SEO_VERSION',  '1.1.11' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );

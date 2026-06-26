@@ -75,10 +75,14 @@ class RankBixSEO_Admin {
         $base = apply_filters( 'robots_txt', $base, '0' !== (string) get_option( 'blog_public' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WP core hook name.
         $custom = trim( (string) get_option( 'rankbix_seo_robots_extra', '' ) );
         $content = rtrim( $base ) . ( '' !== $custom ? "\n\n" . $custom : '' ) . "\n";
+        $existed = file_exists( ABSPATH . 'robots.txt' );
         if ( false === file_put_contents( ABSPATH . 'robots.txt', $content ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- robots.txt must live at the site root, not in the uploads dir.
             wp_send_json_error( [ 'message' => __( 'Could not write robots.txt. Check file-system permissions.', 'rankbix-seo' ) ] );
         }
-        wp_send_json_success( [ 'message' => __( 'robots.txt generated successfully.', 'rankbix-seo' ) ] );
+        $msg = $existed
+            ? __( 'robots.txt updated.', 'rankbix-seo' )
+            : __( 'robots.txt created.', 'rankbix-seo' );
+        wp_send_json_success( [ 'message' => $msg ] );
     }
 
     public function ajax_delete_robots(): void {
@@ -793,9 +797,18 @@ class RankBixSEO_Admin {
 
     public function plugin_row_meta( array $links, string $file ): array {
         if ( RANKBIX_SEO_BASENAME !== $file ) return $links;
-        $links[] = '<a href="https://wordpress.org/plugins/rankbix-seo/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Documentation', 'rankbix-seo' ) . '</a>';
-        $links[] = '<a href="https://wordpress.org/support/plugin/rankbix-seo/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Support', 'rankbix-seo' ) . '</a>';
-        $links[] = '<a href="https://wordpress.org/support/plugin/rankbix-seo/reviews/#new-post" target="_blank" rel="noopener noreferrer">&#9733; ' . esc_html__( 'Rate Plugin', 'rankbix-seo' ) . '</a>';
+        $support_url  = apply_filters( 'rankbix_seo_support_url', 'https://wordpress.org/support/plugin/rankbix-seo/' );
+        $show_rate    = apply_filters( 'rankbix_seo_show_rate_link', true );
+        $show_go_pro  = apply_filters( 'rankbix_seo_show_go_pro_link', true );
+        $links[] = '<a href="https://rankbix.com/docs" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Documentation', 'rankbix-seo' ) . '</a>';
+        $links[] = '<a href="https://rankbix.com/blog" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Blog', 'rankbix-seo' ) . '</a>';
+        $links[] = '<a href="' . esc_url( $support_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Support', 'rankbix-seo' ) . '</a>';
+        if ( $show_rate ) {
+            $links[] = '<a href="https://wordpress.org/support/plugin/rankbix-seo/reviews/#new-post" target="_blank" rel="noopener noreferrer">&#9733; ' . esc_html__( 'Rate Plugin', 'rankbix-seo' ) . '</a>';
+        }
+        if ( $show_go_pro ) {
+            $links[] = '<a href="https://rankbix.com/pricing/" target="_blank" rel="noopener noreferrer" style="color:#7c3aed;font-weight:600;">&#9733; ' . esc_html__( 'Go Pro', 'rankbix-seo' ) . '</a>';
+        }
         return $links;
     }
 
@@ -850,6 +863,9 @@ class RankBixSEO_Admin {
             $nav_icons['rankbix-seo-modules']  = RankBixSEO_Icons::get( 'modules', 'rankbix-seo-nav-icon' );
             $nav_labels['rankbix-seo-modules'] = __( 'Features', 'rankbix-seo' );
         }
+
+        [ $nav_icons, $nav_labels ] = apply_filters( 'rankbix_seo_nav_items', [ $nav_icons, $nav_labels ] );
+
         $nav_icons['rankbix-seo-settings']  = RankBixSEO_Icons::get( 'settings', 'rankbix-seo-nav-icon' );
         $nav_labels['rankbix-seo-settings'] = __( 'Settings', 'rankbix-seo' );
 
@@ -864,7 +880,7 @@ class RankBixSEO_Admin {
             echo '<span class="rankbix-seo-badge rankbix-seo-badge--free">' . esc_html__( 'FREE', 'rankbix-seo' ) . '</span>';
         }
         echo '</div>';
-        echo '<span class="rankbix-seo-header-note">' . esc_html__( 'Lightweight SEO', 'rankbix-seo' ) . ' &mdash; ' . esc_html__( 'No bloat', 'rankbix-seo' ) . '</span>';
+        echo '<span class="rankbix-seo-header-note">' . esc_html__( 'Lightweight SEO', 'rankbix-seo' ) . ' &mdash; ' . esc_html__( 'No bloat', 'rankbix-seo' ) . ' &middot; <a href="https://rankbix.com/docs" target="_blank" rel="noopener noreferrer" class="rankbix-seo-header-docs-link">' . esc_html__( 'Docs', 'rankbix-seo' ) . '</a></span>';
         echo '</div>';
 
         echo '<div class="rankbix-seo-nav">';
@@ -2194,6 +2210,12 @@ class RankBixSEO_Admin {
                     <label class="rankbix-seo-field-label-strong"><?php esc_html_e( 'LLMs.txt Content', 'rankbix-seo' ); ?></label>
                     <textarea name="rankbix_seo_llmstxt_content" rows="8" style="font-family:monospace;font-size:12px"><?php echo esc_textarea( get_option('rankbix_seo_llmstxt_content','') ); ?></textarea>
                     <div class="desc"><?php esc_html_e( 'Leave blank to use the auto-generated default. Use Markdown format.', 'rankbix-seo' ); ?></div>
+                    <?php if ( class_exists( 'RankBixSEO_LLMsTxt' ) ) : ?>
+                    <details style="margin-top:8px">
+                        <summary style="cursor:pointer;font-size:13px;color:var(--wp-admin-theme-color,#2271b1)"><?php esc_html_e( 'Preview auto-generated default', 'rankbix-seo' ); ?></summary>
+                        <pre style="margin-top:8px;padding:12px;background:#f6f7f7;border:1px solid #dcdcde;border-radius:4px;font-size:12px;white-space:pre-wrap;word-break:break-word"><?php echo esc_html( RankBixSEO_LLMsTxt::build_default_content() ); ?></pre>
+                    </details>
+                    <?php endif; ?>
                 </div>
                 <div class="rankbix-seo-field">
                     <input type="hidden" name="rankbix_seo_block_ai_crawlers" value="0">
@@ -2819,6 +2841,7 @@ class RankBixSEO_Admin {
                         </select>
                         <?php esc_html_e( 'rows', 'rankbix-seo' ); ?>
                     </label>
+                    <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=rankbix_seo_export_404s' ), 'rankbix_seo_export_404s' ) ); ?>" class="button"><?php esc_html_e( 'Export CSV', 'rankbix-seo' ); ?></a>
                     <button type="button" class="button" onclick="rankbixClear404s()"><?php esc_html_e( 'Clear All', 'rankbix-seo' ); ?></button>
                 </div>
             </div>

@@ -35,6 +35,7 @@ class RankBixSEO_Duplicate {
         add_filter( 'page_row_actions', array( $this, 'add_row_action' ), 10, 2 );
         add_action( 'post_submitbox_misc_actions', array( $this, 'add_editor_link' ) );
         add_action( 'admin_post_rankbix_seo_duplicate_post', array( $this, 'handle_duplicate_request' ) );
+        add_action( 'admin_notices', array( $this, 'show_duplicate_notice' ) );
     }
 
     /**
@@ -298,14 +299,33 @@ class RankBixSEO_Duplicate {
         $target = $this->get_redirect_target();
 
         if ( 'list' === $target ) {
-            return admin_url( 'edit.php?post_type=' . $original->post_type );
+            return add_query_arg( 'rbx_dup_id', $new_post_id, admin_url( 'edit.php?post_type=' . $original->post_type ) );
         }
 
         if ( 'original' === $target ) {
-            return get_edit_post_link( $original->ID, 'raw' ) ?? admin_url( 'edit.php' );
+            $url = get_edit_post_link( $original->ID, 'raw' ) ?? admin_url( 'edit.php' );
+            return add_query_arg( 'rbx_dup_id', $new_post_id, $url );
         }
 
         return get_edit_post_link( $new_post_id, 'raw' ) ?? admin_url( 'edit.php' );
+    }
+
+    public function show_duplicate_notice(): void {
+        if ( empty( $_GET['rbx_dup_id'] ) ) return; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice; no state change.
+        $new_id = absint( $_GET['rbx_dup_id'] );
+        if ( ! $new_id || ! current_user_can( 'edit_post', $new_id ) ) return;
+        $edit_link = get_edit_post_link( $new_id );
+        if ( ! $edit_link ) return;
+        echo '<div class="notice notice-success is-dismissible"><p>';
+        echo wp_kses(
+            sprintf(
+                /* translators: %s: edit URL of the new draft */
+                __( 'Post duplicated. <a href="%s">Edit the new draft &rarr;</a>', 'rankbix-seo' ),
+                esc_url( $edit_link )
+            ),
+            [ 'a' => [ 'href' => [] ] ]
+        );
+        echo '</p></div>';
     }
 
     /**

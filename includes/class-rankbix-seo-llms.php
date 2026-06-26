@@ -40,14 +40,14 @@ class RankBixSEO_LLMsTxt {
 
     /** Creates the physical file if it does not exist yet. */
     public function ensure_file(): void {
-        if ( get_option( self::OPTION_ENABLED, 1 ) && ! file_exists( ABSPATH . 'llms.txt' ) ) {
+        if ( rankbix_seo_module( 'llmstxt' ) && ! file_exists( ABSPATH . 'llms.txt' ) ) {
             self::write_file();
         }
     }
 
     /** Re-evaluates enabled state and writes or deletes the file accordingly. */
     public function refresh_file(): void {
-        if ( get_option( self::OPTION_ENABLED, 1 ) ) {
+        if ( rankbix_seo_module( 'llmstxt' ) ) {
             self::write_file();
         } else {
             self::delete_file();
@@ -66,7 +66,7 @@ class RankBixSEO_LLMsTxt {
         }
         WP_Filesystem();
         global $wp_filesystem;
-        $wp_filesystem->put_contents( ABSPATH . 'llms.txt', wp_strip_all_tags( $content ), FS_CHMOD_FILE );
+        $wp_filesystem->put_contents( ABSPATH . 'llms.txt', html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), FS_CHMOD_FILE );
     }
 
     public static function delete_file(): void {
@@ -86,7 +86,7 @@ class RankBixSEO_LLMsTxt {
         $via_uri = ( trim( wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ) === 'llms.txt' );
         if ( ! $via_query_var && ! $via_uri ) return;
 
-        if ( ! get_option( self::OPTION_ENABLED, 1 ) ) {
+        if ( ! rankbix_seo_module( 'llmstxt' ) ) {
             status_header( 404 );
             exit;
         }
@@ -94,7 +94,7 @@ class RankBixSEO_LLMsTxt {
         header( 'X-Robots-Tag: noindex' );
         header( 'Cache-Control: public, max-age=3600' );
         $content = get_option( self::OPTION_CONTENT, '' ) ?: $this->default_content();
-        echo wp_strip_all_tags( $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text response (Content-Type: text/plain); esc_html() would corrupt entities
+        echo html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text response; entities decoded intentionally
         exit;
     }
 
@@ -102,7 +102,7 @@ class RankBixSEO_LLMsTxt {
         return self::build_default_content();
     }
 
-    private static function build_default_content(): string {
+    public static function build_default_content(): string {
         $name    = get_bloginfo( 'name' );
         $desc    = get_bloginfo( 'description' );
         $url     = esc_url( home_url( '/' ) );
