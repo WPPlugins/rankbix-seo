@@ -1,10 +1,10 @@
 === Rank Bix SEO ===
 Contributors: sumitsingh
-Tags: seo, xml sitemap, redirection, schema, open-graph
+Tags: seo, sitemap, schema, redirect, meta-tags
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.11
+Stable tag: 1.1.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -174,6 +174,12 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.1.12 =
+
+**Bug Fixes**
+
+* **Duplicate Page - page builder CSS regeneration** - When duplicating a page built with Elementor, Beaver Builder, Bricks, Oxygen, or Divi, the builder's cached CSS (tied to the original post ID) was copied to the duplicate. The builder then skipped regeneration and served stale or mismatched styles on the new post. The CSS cache meta keys (`_elementor_css`, `_fl_builder_cache_ver`, `_bricks_page_styles`, `ct_css_style`, `_et_pb_css`) are now excluded from the duplicate copy, forcing each builder to generate clean, post-ID-correct CSS on first open.
+
 = 1.1.11 =
 
 **Improvements**
@@ -260,6 +266,9 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.1.12 =
+Bug fix: Duplicate Page now forces page builders (Elementor, Beaver Builder, Bricks, Oxygen, Divi) to regenerate CSS for the new post instead of copying stale cached styles from the original.
 
 = 1.1.11 =
 Recommended update. Fixes LLMs.txt HTML entity output, adds sitemap cache busting on term edits and unpublish, IndexNow pings on trash/delete/unpublish, 404 Monitor CSV export, Duplicate Page success notice, and Breadcrumbs untitled fallback.

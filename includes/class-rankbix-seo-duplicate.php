@@ -248,6 +248,17 @@ class RankBixSEO_Duplicate {
             $skip = array_merge( $skip, $seo_meta_keys );
         }
 
+        // Page-builder CSS caches are tied to the original post ID; skip them so
+        // the builder regenerates clean CSS for the new post on first open/save.
+        $skip = array_merge( $skip, array(
+            '_elementor_css',          // Elementor
+            '_elementor_page_assets',  // Elementor
+            '_fl_builder_cache_ver',   // Beaver Builder
+            '_bricks_page_styles',     // Bricks Builder
+            'ct_css_style',            // Oxygen Builder
+            '_et_pb_css',              // Divi Builder
+        ) );
+
         $skip = apply_filters( 'rankbix_seo_duplicate_skip_meta_keys', $skip, $from_id, $to_id );
 
         foreach ( $meta as $meta_key => $values ) {

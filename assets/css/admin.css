@@ -1066,6 +1066,13 @@
 }
 @media (prefers-reduced-motion: reduce) {
     .rbx-rtxt-dot { animation: none; }
+    /* Tab panel slide-in */
+    .rankbix-seo-panel.active { animation: none; }
+    /* LLMs.txt result card slide */
+    .rbx-rtxt-result,
+    .rbx-rtxt-result--show { transform: none; transition: opacity .2s; }
+    /* Toggle switch thumb */
+    .rbs-toggle-switch .rbs-toggle-slider::before { transition: none; }
 }
 
 .rbx-rtxt-badge {
@@ -1361,3 +1368,22 @@
 .rbx-tb-score--ok   { background: #e67e22; color: #fff; }
 .rbx-tb-score--poor { background: #c0392b; color: #fff; }
 #wpadminbar .rankbix-seo-toolbar-root .rbx-tb-score { margin-top: -1px; }
+
+/* ── High-contrast mode ────────────────────────────────────── */
+@media (prefers-contrast: more) {
+    /* Strengthen card borders */
+    .rankbix-seo-card { border-color: #767676; }
+    /* Stronger nav active underline */
+    .rankbix-seo-nav-tab.active { border-bottom-width: 3px; }
+    /* Lift muted/placeholder text to meet contrast ratio */
+    .rankbix-seo-header-note,
+    .rankbix-seo-header-docs-link,
+    .rankbix-seo-muted,
+    .rankbix-seo-muted-13,
+    .rankbix-seo-empty,
+    .rbs-serp-desc--empty,
+    .rbx-rtxt-sec-lbl,
+    .rbx-rtxt-sec-sub { color: #3c434a; }
+    /* Stronger input borders */
+    .rbx-rtxt-result { border-color: #767676; }
+}
