@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class RankBixSEO_Sitemap {
 
     public function __construct() {
+        add_filter( 'wp_sitemaps_enabled', '__return_false' );
         add_action( 'init',               [ $this, 'add_rewrite_rules' ] );
         add_filter( 'query_vars',         [ $this, 'add_query_vars' ] );
         add_action( 'template_redirect',  [ $this, 'serve_sitemap' ] );

@@ -57,6 +57,13 @@ class RankBixSEO_Meta {
             . 'document.querySelectorAll(".rankbix-seo-mb-tab").forEach(function(b){b.classList.remove("active");});'
             . 'var p=document.getElementById("rankbix-seopanel-"+id);if(p)p.classList.add("active");'
             . 'if(btn)btn.classList.add("active");};'
+            // Sync the duplicate noindex checkboxes on SEO tab and Advanced tab.
+            . 'document.addEventListener("DOMContentLoaded",function(){'
+            . 'var boxes=document.querySelectorAll("input[name=rankbix_seo_noindex]");'
+            . 'boxes.forEach(function(cb){'
+            . 'cb.addEventListener("change",function(){'
+            . 'boxes.forEach(function(b){b.checked=cb.checked;});'
+            . '});});});'
         );
 
         wp_enqueue_script( 'rankbix-seo-meta-box', RANKBIX_SEO_URL . 'assets/js/meta-box.js', [ 'jquery' ], RANKBIX_SEO_VERSION, true );
@@ -67,7 +74,7 @@ class RankBixSEO_Meta {
             'nonceSuggest' => wp_create_nonce( 'rankbix_seo_link_suggest' ),
             'postId'       => $post->ID,
             'postTitle'    => get_the_title( $post ),
-            'postContent'  => wp_trim_words( wp_strip_all_tags( $post->post_content ), 500, '' ),
+            'postContent'  => wp_trim_words( RankBixSEO_ContentExtract::get( $post->ID, $post ), 500, '' ),
             'siteName'     => get_bloginfo( 'name' ),
             'hasFocus'     => (bool) get_post_meta( $post->ID, '_rankbix_seo_focus_keyword', true ),
             'faqCount'     => count( $faq_items ),
@@ -600,6 +607,7 @@ class RankBixSEO_Meta {
                         <option value="review"  <?php selected( $schema_type, 'review' ); ?>>Review</option>
                         <option value="product" <?php selected( $schema_type, 'product' ); ?>>Product</option>
                         <option value="howto"   <?php selected( $schema_type, 'howto' ); ?>>HowTo Guide</option>
+                        <?php do_action( 'rankbix_seo_schema_type_options', $schema_type ); ?>
                     </select>
                 </div>
 
@@ -668,6 +676,7 @@ class RankBixSEO_Meta {
                     </div>
                     <button type="button" class="rankbix-seo-btn rankbix-seo-primary rankbix-seo-mt-6" onclick="rmsHowtoAdd()">Add Step</button>
                 </div>
+                <?php do_action( 'rankbix_seo_schema_panels', $post, $schema_type ); ?>
             </div>
 
             <!-- Advanced tab -->
@@ -1074,27 +1083,28 @@ class RankBixSEO_Meta {
             wp_send_json_success( [] );
         }
 
-        $kw         = mb_strtolower( trim( $keyword ) );
-        $title_lc   = mb_strtolower( $title ?? (string) get_post_meta( $post_id, '_rankbix_seo_title', true ) );
-        $desc_lc    = mb_strtolower( $desc  ?? (string) get_post_meta( $post_id, '_rankbix_seo_description', true ) );
-        $content    = mb_strtolower( wp_strip_all_tags( $post->post_content ) );
-        $word_count = str_word_count( wp_strip_all_tags( $post->post_content ) );
-        $home       = home_url();
-        $checks     = [];
+        $kw             = mb_strtolower( trim( $keyword ) );
+        $title_lc       = mb_strtolower( $title ?? (string) get_post_meta( $post_id, '_rankbix_seo_title', true ) );
+        $desc_lc        = mb_strtolower( $desc  ?? (string) get_post_meta( $post_id, '_rankbix_seo_description', true ) );
+        $content_html   = RankBixSEO_ContentExtract::get_html( $post_id, $post );
+        $content        = mb_strtolower( RankBixSEO_ContentExtract::get( $post_id, $post ) );
+        $word_count     = str_word_count( $content );
+        $home           = home_url();
+        $checks         = [];
 
         $checks[] = [ 'pass' => strpos( $title_lc, $kw ) !== false, 'text' => 'Focus keyword in SEO title' ];
         $checks[] = [ 'pass' => strpos( $desc_lc, $kw ) !== false,  'text' => 'Focus keyword in meta description' ];
         $checks[] = [ 'pass' => strpos( $post->post_name, str_replace( ' ', '-', $kw ) ) !== false, 'text' => 'Focus keyword in URL slug' ];
         $checks[] = [ 'pass' => strpos( $content, $kw ) !== false, 'text' => 'Focus keyword in content body' ];
 
-        if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $post->post_content, $m ) ) {
+        if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $content_html, $m ) ) {
             $first_p = mb_strtolower( wp_strip_all_tags( $m[1] ) );
         } else {
             $first_p = substr( $content, 0, 300 );
         }
         $checks[] = [ 'pass' => strpos( $first_p, $kw ) !== false, 'text' => 'Focus keyword in first paragraph' ];
 
-        preg_match_all( '/<h[2-3][^>]*>(.*?)<\/h[2-3]>/si', $post->post_content, $h_m );
+        preg_match_all( '/<h[2-3][^>]*>(.*?)<\/h[2-3]>/si', $content_html, $h_m );
         $h_text   = $h_m[1] ? mb_strtolower( implode( ' ', array_map( 'wp_strip_all_tags', $h_m[1] ) ) ) : '';
         $checks[] = [ 'pass' => $h_text !== '' && strpos( $h_text, $kw ) !== false, 'text' => 'Focus keyword in subheadings (H2/H3)' ];
 
@@ -1105,13 +1115,13 @@ class RankBixSEO_Meta {
 
         $checks[] = [ 'pass' => $word_count >= 300, 'text' => "Content: {$word_count} words" . ( $word_count < 300 ? ' (aim 300+)' : ' (good)' ) ];
 
-        $img_count = (int) preg_match_all( '/<img/i', $post->post_content );
-        $alt_count = (int) preg_match_all( '#alt=["\'][^"\']+["\']#i', $post->post_content );
+        $img_count = (int) preg_match_all( '/<img/i', $content_html );
+        $alt_count = (int) preg_match_all( '#alt=["\'][^"\']+["\']#i', $content_html );
         $checks[]  = [ 'pass' => $img_count === 0 || $alt_count >= $img_count, 'text' => $img_count > 0 ? "Images with alt: {$alt_count}/{$img_count}" : 'No images in content' ];
 
         $checks[] = [ 'pass' => has_post_thumbnail( $post ), 'text' => 'Featured image is set' ];
 
-        preg_match_all( '#href=["\']([^"\']+)["\']#i', $post->post_content, $href_m );
+        preg_match_all( '#href=["\']([^"\']+)["\']#i', $content_html, $href_m );
         $int = 0; $ext = 0;
         foreach ( $href_m[1] ?? [] as $h ) {
             if ( strpos( $h, $home ) === 0 || ( isset( $h[0] ) && $h[0] === '/' ) ) { $int++; }
@@ -1472,6 +1482,7 @@ class RankBixSEO_Meta {
 			: 'auto';
 
 		update_post_meta( $post_id, '_rankbix_seo_schema_type', $schema_type );
+        do_action( 'rankbix_seo_save_schema_meta', $post_id, $schema_type );
 
         foreach ( [ 'review_rating', 'review_author', 'review_item', 'howto_totaltime' ] as $sm ) {
 			update_post_meta(

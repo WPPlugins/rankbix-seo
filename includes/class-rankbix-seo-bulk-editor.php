@@ -45,12 +45,29 @@ class RankBixSEO_BulkEditor {
         wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION );
         wp_enqueue_style( 'rankbix-seo-bulk-editor', RANKBIX_SEO_URL . 'assets/css/bulk-editor.css', [ 'rankbix-seo-admin' ], RANKBIX_SEO_VERSION );
         wp_enqueue_script( 'rankbix-seo-bulk-editor', RANKBIX_SEO_URL . 'assets/js/bulk-editor.js', [], RANKBIX_SEO_VERSION, true );
+        $ai_provider = '';
+        $ai_model    = '';
+        if ( class_exists( 'RankBixPro_ContentAI' ) ) {
+            foreach ( [ 'openai' => 'rankbix_seo_openai_key', 'claude' => 'rankbix_seo_anthropic_key', 'gemini' => 'rankbix_seo_gemini_key', 'groq' => 'rankbix_seo_groq_key', 'cohere' => 'rankbix_seo_cohere_key' ] as $slug => $opt ) {
+                if ( (string) get_option( $opt, '' ) !== '' ) {
+                    $ai_provider = $slug;
+                    $ai_model    = (string) get_option( 'rankbix_seo_ai_model_' . $slug, '' );
+                    break;
+                }
+            }
+        }
+
         wp_localize_script( 'rankbix-seo-bulk-editor', 'rankbixSeoBulkData', [
-            'nonce'      => wp_create_nonce( 'rankbix_seo_bulk_save' ),
-            'nonceScore' => class_exists( 'RankBixPro_ContentAI' ) ? wp_create_nonce( 'rankbix_pro' ) : '',
-            'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
-            'saving'     => __( 'Saving…', 'rankbix-seo' ),
-            'saved'      => __( 'Save All Changes', 'rankbix-seo' ),
+            'nonce'        => wp_create_nonce( 'rankbix_seo_bulk_save' ),
+            'nonceScore'   => class_exists( 'RankBixPro_ContentAI' ) ? wp_create_nonce( 'rankbix_pro' ) : '',
+            'nonceAiBulk'  => class_exists( 'RankBixPro_ContentAI' ) ? wp_create_nonce( 'rankbix_bulk_ai_generate' ) : '',
+            'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+            'saving'       => __( 'Saving…', 'rankbix-seo' ),
+            'saved'        => __( 'Save All Changes', 'rankbix-seo' ),
+            'isPro'        => class_exists( 'RankBixPro_ContentAI' ),
+            'hasAi'        => $ai_provider !== '',
+            'aiProvider'   => $ai_provider,
+            'aiModel'      => $ai_model,
         ] );
     }
 
@@ -141,7 +158,7 @@ class RankBixSEO_BulkEditor {
         $type = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : 'post';
         $search    = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
         $paged     = isset( $_GET['paged'] ) ? max( 1, absint( wp_unslash( $_GET['paged'] ) ) ) : 1;
-        $per_page  = isset( $_GET['per_page'] ) ? max( 20, min( 200, absint( wp_unslash( $_GET['per_page'] ) ) ) ) : 50;
+        $per_page  = isset( $_GET['per_page'] ) ? max( 20, min( 200, absint( wp_unslash( $_GET['per_page'] ) ) ) ) : 20;
         $status    = isset( $_GET['post_status'] ) ? sanitize_key( wp_unslash( $_GET['post_status'] ) ) : 'any';
         $seo_state = isset( $_GET['seo_state'] ) ? sanitize_key( wp_unslash( $_GET['seo_state'] ) ) : '';
 
@@ -267,7 +284,7 @@ class RankBixSEO_BulkEditor {
                     <option value="missing_keyword" <?php selected( $seo_state, 'missing_keyword' ); ?>><?php esc_html_e( 'Missing focus keyword', 'rankbix-seo' ); ?></option>
                 </select>
                 <select name="per_page">
-					<?php foreach ( [ 20, 50, 100, 200 ] as $size ) : ?>
+					<?php foreach ( [ 20, 30, 50, 100, 200 ] as $size ) : ?>
 						<option value="<?php echo esc_attr( $size ); ?>" <?php selected( $per_page, $size ); ?>>
 							<?php
 							echo esc_html(
@@ -330,6 +347,11 @@ class RankBixSEO_BulkEditor {
             <div class="rankbix-seo-bulk-toolbar">
                 <button type="button" onclick="rmsBulkSave()" class="button button-primary" id="rankbix_seo_bulk_save_btn"><?php esc_html_e( 'Save All Changes', 'rankbix-seo' ); ?></button>
                 <button type="button" onclick="rmsBulkReset()" class="button" id="rankbix_seo_bulk_reset_btn"><?php esc_html_e( 'Undo Changes', 'rankbix-seo' ); ?></button>
+                <?php if ( class_exists( 'RankBixPro_ContentAI' ) ) : ?>
+                <button type="button" onclick="rmsBulkGenerate()" class="button rbs-generate-btn" id="rankbix_seo_bulk_generate_btn" style="display:none;">
+                    &#10024; <?php esc_html_e( 'Generate SEO for selected', 'rankbix-seo' ); ?>
+                </button>
+                <?php endif; ?>
                 <span class="rankbix-seo-small-muted"><?php echo esc_html( number_format_i18n( $total ) ); ?> <?php esc_html_e( 'items', 'rankbix-seo' ); ?> &middot; <?php esc_html_e( 'Page', 'rankbix-seo' ); ?> <?php echo esc_html( $paged ); ?> <?php esc_html_e( 'of', 'rankbix-seo' ); ?> <?php echo esc_html( $pages ); ?></span>
                 <span id="rankbix_seo_bulk_status" class="rankbix-seo-bulk-status"></span>
             </div>
@@ -432,8 +454,9 @@ class RankBixSEO_BulkEditor {
 						</span>
                     </div>
                 <?php endif; ?>
+                </div><!-- /.rankbix-seo-table-wrapper -->
             <?php endif; ?>
-        </div>
+        </div><!-- /.rankbix-seo-card -->
         <?php
     }
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -442,8 +465,8 @@ class RankBixSEO_BulkEditor {
         $kw_l      = mb_strtolower( trim( $kw ) );
         $title_l   = mb_strtolower( trim( $title ) );
         $desc_l    = mb_strtolower( trim( $desc ) );
-        $raw       = $post->post_content;
-        $content_l = mb_strtolower( wp_strip_all_tags( $raw ) );
+        $raw       = RankBixSEO_ContentExtract::get_html( $post->ID, $post );
+        $content_l = mb_strtolower( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
         $tlen      = mb_strlen( $title_l );
         $dlen      = mb_strlen( $desc_l );
         $words     = str_word_count( $content_l );

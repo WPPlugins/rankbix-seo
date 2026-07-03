@@ -511,7 +511,22 @@ class RankBixSEO_Admin {
                 break;
             }
         }
-        if ( ! get_option( 'rankbix_seo_home_title' ) ) {
+        $rbs_front_is_page = get_option( 'show_on_front' ) === 'page';
+        $rbs_front_page_id = (int) get_option( 'page_on_front' );
+        if ( $rbs_front_is_page && $rbs_front_page_id ) {
+            if ( ! trim( (string) get_post_meta( $rbs_front_page_id, '_rankbix_seo_title', true ) ) ) {
+                $alerts[] = [
+                    'id'    => 'rankbix-seo-alert-home-title',
+                    'label' => __( 'SEO: No Home Title', 'rankbix-seo' ),
+                    'tip'   => sprintf(
+                        /* translators: %s: static front page title */
+                        __( 'Your homepage is a static page ("%s") with no SEO title. Edit the page and set it in the SEO meta box.', 'rankbix-seo' ),
+                        get_the_title( $rbs_front_page_id )
+                    ),
+                    'href'  => get_edit_post_link( $rbs_front_page_id, 'raw' ) ?: admin_url( 'admin.php?page=rankbix-seo-settings#general' ),
+                ];
+            }
+        } elseif ( ! get_option( 'rankbix_seo_home_title' ) ) {
             $alerts[] = [
                 'id'    => 'rankbix-seo-alert-home-title',
                 'label' => __( 'SEO: No Home Title', 'rankbix-seo' ),
@@ -1034,7 +1049,10 @@ class RankBixSEO_Admin {
 
         <?php
         $dismissed       = get_option( 'rankbix_seo_onboarding_dismissed', 0 );
-        $home_title_set  = (bool) trim( (string) get_option( 'rankbix_seo_home_title', '' ) );
+        $rbs_ob_front_page = (int) get_option( 'page_on_front' );
+        $home_title_set    = get_option( 'show_on_front' ) === 'page' && $rbs_ob_front_page
+            ? (bool) trim( (string) get_post_meta( $rbs_ob_front_page, '_rankbix_seo_title', true ) )
+            : (bool) trim( (string) get_option( 'rankbix_seo_home_title', '' ) );
         $sitemap_enabled = rankbix_seo_module( 'sitemap' );
         $indexnow_on     = rankbix_seo_module( 'indexnow' );
         $steps_done      = $home_title_set && $sitemap_enabled && $indexnow_on;
@@ -1255,6 +1273,31 @@ class RankBixSEO_Admin {
         <div id="tab-general" class="rankbix-seo-panel active">
             <div class="rankbix-seo-card">
                 <h3>Homepage SEO</h3>
+                <?php
+                $front_is_page  = get_option( 'show_on_front' ) === 'page';
+                $front_page_id  = (int) get_option( 'page_on_front' );
+                if ( $front_is_page && $front_page_id ) :
+                    $front_edit_url = get_edit_post_link( $front_page_id );
+                    $front_title    = get_the_title( $front_page_id );
+                ?>
+                <div style="display:flex;align-items:flex-start;gap:14px;background:#eef5ff;border:1px solid #b8d4fd;border-left:4px solid var(--wp-rankbix-seo-color,#016AEA);border-radius:6px;padding:16px 18px;margin-bottom:16px;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--wp-rankbix-seo-color,#016AEA)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z"/><polyline points="9 21 9 12 15 12 15 21"/></svg>
+                    <div style="flex:1;min-width:0;">
+                        <p style="margin:0 0 4px;font-weight:600;color:var(--wp-rankbix-seo-color,#016AEA);font-size:13px;"><?php esc_html_e( 'Homepage is a static page', 'rankbix-seo' ); ?></p>
+                        <p style="margin:0 0 12px;color:#374151;font-size:13px;line-height:1.5;"><?php esc_html_e( 'SEO title and meta description for your homepage are set directly on the page - not here. Open the page editor and use the SEO meta box.', 'rankbix-seo' ); ?></p>
+                        <?php if ( $front_edit_url ) : ?>
+                        <a href="<?php echo esc_url( $front_edit_url ); ?>" style="display:inline-flex;align-items:center;gap:6px;background:var(--wp-rankbix-seo-color,#016AEA);color:#fff;text-decoration:none;padding:7px 14px;border-radius:4px;font-size:12px;font-weight:600;line-height:1;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                            <?php echo esc_html( sprintf( __( 'Edit "%s"', 'rankbix-seo' ), $front_title ) ); ?>
+                        </a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <div class="rankbix-seo-field"><label>Title Separator</label>
+                    <input type="text" name="rankbix_seo_separator" value="<?php echo esc_attr( get_option( 'rankbix_seo_separator', '–' ) ); ?>" class="rankbix-seo-input-small">
+                    <div class="desc">Separates the page title from the site name across all pages, e.g. Post Title <strong>–</strong> Site Name. Common choices: <code>–</code> <code>|</code> <code>•</code></div>
+                </div>
+                <?php else : ?>
                 <p class="rankbix-seo-note">Control how your homepage appears in Google search results. These settings apply to your homepage only — individual posts and pages have their own SEO fields in the post editor.</p>
                 <div class="rankbix-seo-row2">
                     <div class="rankbix-seo-field"><label>Homepage Title</label>
@@ -1303,6 +1346,7 @@ class RankBixSEO_Admin {
                     } );
                 }());
                 </script>
+                <?php endif; ?>
             </div>
             <div class="rankbix-seo-card">
                 <h3>Content Analysis</h3>
@@ -2510,6 +2554,7 @@ class RankBixSEO_Admin {
                     <div class="rankbix-seo-field"><label><input type="hidden" name="rankbix_seo_duplicate_keep_author" value="0"><input type="checkbox" name="rankbix_seo_duplicate_keep_author" value="1" <?php checked( get_option( 'rankbix_seo_duplicate_keep_author', 1 ), 1 ); ?>> <?php esc_html_e( 'Keep original author', 'rankbix-seo' ); ?></label></div>
                 </div>
             </div>
+            </div><!-- /.rankbix-seo-panel -->
             <?php submit_button( __( 'Save Duplicate Page Settings', 'rankbix-seo' ), 'primary large' ); ?>
         </form>
         <?php

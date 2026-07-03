@@ -18,7 +18,7 @@ class RankBixSEO_Keywords {
      */
     public static function analyse( WP_Post $post, string $keyword ): array {
         $kw      = mb_strtolower( trim( $keyword ) );
-        $content = wp_strip_all_tags( $post->post_content );
+        $content = RankBixSEO_ContentExtract::get( $post->ID, $post );
         $title   = get_post_meta( $post->ID, '_rankbix_seo_title', true ) ?: get_the_title( $post );
         $desc    = get_post_meta( $post->ID, '_rankbix_seo_description', true );
         $results = [];

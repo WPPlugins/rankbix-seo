@@ -1,0 +1,406 @@
+<?php
+/**
+ * Page-builder-aware content extractor.
+ *
+ * Returns the visible text (or HTML) of a post regardless of which page
+ * builder was used. Supported builders:
+ *
+ *  - Gutenberg / Classic editor  (native post_content)
+ *  - Divi                        (shortcodes inside post_content)
+ *  - WPBakery / Visual Composer  (shortcodes inside post_content)
+ *  - Elementor                   (_elementor_data JSON meta)
+ *  - Beaver Builder              (_fl_builder_data serialised meta)
+ *  - Bricks Builder              (_bricks_data / _bricks_page_elements meta)
+ *  - Oxygen Builder              (ct_builder_shortcodes meta)
+ *
+ * All results are cached per post ID for the lifetime of the request so
+ * multiple callers (keyword analysis, audit, score, schema, …) pay the
+ * extraction cost only once.
+ *
+ * @package RankBixSEO
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class RankBixSEO_ContentExtract {
+
+    /** In-request HTML cache: post_id → HTML string. */
+    private static array $html_cache = [];
+
+    /**
+     * Minimum characters of visible text before we consider a source
+     * "sufficient" and stop trying other builders.
+     */
+    private const MIN_CHARS = 50;
+
+    /* ------------------------------------------------------------------
+     * Public API
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Plain text suitable for word-count, keyword-density, and
+     * keyword-in-content checks.
+     *
+     * @param int          $post_id Post ID.
+     * @param WP_Post|null $post    Optional WP_Post to avoid a re-fetch.
+     * @return string
+     */
+    public static function get( int $post_id, \WP_Post $post = null ): string {
+        return wp_strip_all_tags( self::get_html( $post_id, $post ) );
+    }
+
+    /**
+     * HTML content suitable for structural checks:
+     * headings (<h2>/<h3>), images (<img>), and links (<a href>).
+     *
+     * For post_content builders the real HTML is returned.
+     * For Elementor / BB / Bricks the method re-assembles HTML from
+     * widget settings (e.g. wraps heading-widget text in <h2> tags).
+     *
+     * @param int          $post_id Post ID.
+     * @param WP_Post|null $post    Optional WP_Post to avoid a re-fetch.
+     * @return string
+     */
+    public static function get_html( int $post_id, \WP_Post $post = null ): string {
+        if ( isset( self::$html_cache[ $post_id ] ) ) {
+            return self::$html_cache[ $post_id ];
+        }
+
+        if ( null === $post ) {
+            $post = get_post( $post_id );
+        }
+        if ( ! $post ) {
+            return self::$html_cache[ $post_id ] = '';
+        }
+
+        $html = self::from_post_content( $post )
+             ?: self::from_elementor( $post_id )
+             ?: self::from_beaver_builder( $post_id )
+             ?: self::from_bricks( $post_id )
+             ?: self::from_oxygen( $post_id );
+
+        return self::$html_cache[ $post_id ] = (string) $html;
+    }
+
+    /**
+     * Invalidate the cache for one post (or all posts when $post_id = 0).
+     * Call after saving a post if you need fresh results in the same request.
+     */
+    public static function flush( int $post_id = 0 ): void {
+        if ( $post_id ) {
+            unset( self::$html_cache[ $post_id ] );
+        } else {
+            self::$html_cache = [];
+        }
+    }
+
+    /* ------------------------------------------------------------------
+     * Extractors — each returns HTML or empty string
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Gutenberg, Classic editor, Divi, WPBakery, Kadence, and any builder
+     * that stores content in post_content.
+     *
+     * Shortcode tags are stripped (keeping inner content / inner HTML) so
+     * Divi [et_pb_text]<p>…</p>[/et_pb_text] and WPBakery
+     * [vc_column_text]<p>…</p>[/vc_column_text] yield their HTML without
+     * executing the shortcode handlers (which may have side-effects).
+     */
+    private static function from_post_content( \WP_Post $post ): string {
+        // Remove [tag attr="…"] and [/tag] markers but keep inner HTML.
+        $html = (string) preg_replace( '/\[\/?\w[\w-]*[^\]]*\]/', '', $post->post_content );
+        return self::is_sufficient( wp_strip_all_tags( $html ) ) ? $html : '';
+    }
+
+    /* ------------------------------------------------------------------
+     * Elementor
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Elementor stores a deeply nested JSON tree in _elementor_data.
+     * We recursively walk the tree and reconstruct HTML from widget settings:
+     *  – heading widget   → <h{N}>title</h{N}>
+     *  – text-editor widget → settings.editor (already HTML)
+     *  – text widget        → settings.text   (already HTML)
+     *  – image widget       → <img …/>
+     *  – button widget      → <a href="…">label</a>
+     *  – any other widget   → plain-text values of common text fields
+     */
+    private static function from_elementor( int $post_id ): string {
+        $json = (string) get_post_meta( $post_id, '_elementor_data', true );
+        if ( ! $json ) {
+            return '';
+        }
+
+        $tree = json_decode( $json, true );
+        if ( ! is_array( $tree ) ) {
+            return '';
+        }
+
+        $parts = [];
+        self::walk_elementor( $tree, $parts );
+        $html = implode( "\n", array_filter( $parts ) );
+        return self::is_sufficient( wp_strip_all_tags( $html ) ) ? $html : '';
+    }
+
+    /** @param array<int,string> $parts */
+    private static function walk_elementor( array $elements, array &$parts ): void {
+        static $plain_keys = [ 'title', 'description', 'caption', 'text', 'content' ];
+
+        foreach ( $elements as $el ) {
+            if ( ! is_array( $el ) ) {
+                continue;
+            }
+
+            $type     = (string) ( $el['elType']     ?? '' );
+            $widget   = (string) ( $el['widgetType'] ?? '' );
+            $settings = (array)  ( $el['settings']   ?? [] );
+
+            if ( 'widget' === $type ) {
+                switch ( $widget ) {
+                    case 'heading':
+                        // Elementor heading widget has a header_size (h1-h6, default h2).
+                        $tag = (string) ( $settings['header_size'] ?? 'h2' );
+                        if ( ! in_array( $tag, [ 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ], true ) ) {
+                            $tag = 'h2';
+                        }
+                        $parts[] = '<' . $tag . '>' . esc_html( $settings['title'] ?? '' ) . '</' . $tag . '>';
+                        break;
+
+                    case 'text-editor':
+                        // editor field contains HTML (the Elementor rich-text editor output).
+                        if ( ! empty( $settings['editor'] ) ) {
+                            $parts[] = (string) $settings['editor'];
+                        }
+                        break;
+
+                    case 'text':
+                        if ( ! empty( $settings['text'] ) ) {
+                            $parts[] = (string) $settings['text'];
+                        }
+                        break;
+
+                    case 'image':
+                        $img_url = (string) ( $settings['image']['url'] ?? '' );
+                        if ( $img_url ) {
+                            $img_id  = (int) ( $settings['image']['id'] ?? 0 );
+                            $alt     = $img_id
+                                ? (string) get_post_meta( $img_id, '_wp_attachment_image_alt', true )
+                                : (string) ( $settings['caption'] ?? '' );
+                            $parts[] = '<img src="' . esc_url( $img_url ) . '" alt="' . esc_attr( $alt ) . '" />';
+                        }
+                        break;
+
+                    case 'button':
+                        $url = (string) ( $settings['link']['url'] ?? '' );
+                        if ( $url ) {
+                            $parts[] = '<a href="' . esc_url( $url ) . '">' . esc_html( $settings['text'] ?? 'Button' ) . '</a>';
+                        }
+                        break;
+
+                    default:
+                        // Generic fallback: extract any plain-text settings fields.
+                        foreach ( $plain_keys as $k ) {
+                            if ( ! empty( $settings[ $k ] ) && is_string( $settings[ $k ] ) ) {
+                                $val = trim( wp_strip_all_tags( html_entity_decode( $settings[ $k ], ENT_QUOTES, 'UTF-8' ) ) );
+                                if ( mb_strlen( $val ) > 2 ) {
+                                    $parts[] = '<p>' . esc_html( $val ) . '</p>';
+                                }
+                            }
+                        }
+                        // Also check for editor / html keys (some third-party widgets).
+                        foreach ( [ 'editor', 'html', 'content_html' ] as $k ) {
+                            if ( ! empty( $settings[ $k ] ) && is_string( $settings[ $k ] ) ) {
+                                $parts[] = (string) $settings[ $k ];
+                            }
+                        }
+                }
+            }
+
+            // Recurse into child elements (sections, columns, containers).
+            if ( ! empty( $el['elements'] ) && is_array( $el['elements'] ) ) {
+                self::walk_elementor( $el['elements'], $parts );
+            }
+        }
+    }
+
+    /* ------------------------------------------------------------------
+     * Beaver Builder
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Beaver Builder stores all layout nodes as a flat PHP array (serialised)
+     * in _fl_builder_data. Each node is a stdClass with a $type and $settings.
+     */
+    private static function from_beaver_builder( int $post_id ): string {
+        $nodes = get_post_meta( $post_id, '_fl_builder_data', true );
+        if ( ! $nodes || ! is_array( $nodes ) ) {
+            return '';
+        }
+
+        $parts = [];
+        foreach ( $nodes as $node ) {
+            if ( ! isset( $node->settings ) ) {
+                continue;
+            }
+            $s    = $node->settings;
+            $type = (string) ( $node->type ?? '' );
+
+            // Rich-text / basic-text module
+            if ( ! empty( $s->text ) ) {
+                $parts[] = (string) $s->text;
+            }
+            // Heading module
+            if ( ! empty( $s->heading ) ) {
+                $tag = (string) ( $s->tag ?? 'h2' );
+                if ( ! in_array( $tag, [ 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ], true ) ) {
+                    $tag = 'h2';
+                }
+                $parts[] = '<' . $tag . '>' . esc_html( $s->heading ) . '</' . $tag . '>';
+            }
+            // HTML module
+            if ( ! empty( $s->html ) ) {
+                $parts[] = (string) $s->html;
+            }
+            // Photo module
+            if ( ! empty( $s->src ) ) {
+                $parts[] = '<img src="' . esc_url( $s->src ) . '" alt="' . esc_attr( $s->alt ?? '' ) . '" />';
+            }
+            // Button / call-to-action link
+            if ( ! empty( $s->link ) && ! empty( $s->text ) ) {
+                $parts[] = '<a href="' . esc_url( $s->link ) . '">' . esc_html( $s->text ) . '</a>';
+            }
+        }
+
+        $html = implode( "\n", array_filter( $parts ) );
+        return self::is_sufficient( wp_strip_all_tags( $html ) ) ? $html : '';
+    }
+
+    /* ------------------------------------------------------------------
+     * Bricks Builder
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Bricks stores its element tree in _bricks_data (or _bricks_page_elements
+     * in some versions) as a JSON-encoded or serialised array.
+     */
+    private static function from_bricks( int $post_id ): string {
+        $raw = get_post_meta( $post_id, '_bricks_page_elements', true )
+            ?: get_post_meta( $post_id, '_bricks_data', true );
+
+        if ( ! $raw ) {
+            return '';
+        }
+
+        $elements = is_string( $raw ) ? json_decode( $raw, true ) : (array) $raw;
+        if ( ! is_array( $elements ) ) {
+            return '';
+        }
+
+        $parts = [];
+        self::walk_bricks( $elements, $parts );
+        $html = implode( "\n", array_filter( $parts ) );
+        return self::is_sufficient( wp_strip_all_tags( $html ) ) ? $html : '';
+    }
+
+    /** @param array<int,string> $parts */
+    private static function walk_bricks( array $elements, array &$parts ): void {
+        foreach ( $elements as $el ) {
+            if ( ! is_array( $el ) ) {
+                continue;
+            }
+            $name     = (string) ( $el['name']     ?? '' );
+            $settings = (array)  ( $el['settings'] ?? [] );
+
+            switch ( $name ) {
+                case 'heading':
+                    $tag = (string) ( $settings['tag'] ?? 'h2' );
+                    if ( ! in_array( $tag, [ 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ], true ) ) {
+                        $tag = 'h2';
+                    }
+                    $text = wp_strip_all_tags( (string) ( $settings['text'] ?? '' ) );
+                    if ( $text ) {
+                        $parts[] = '<' . $tag . '>' . esc_html( $text ) . '</' . $tag . '>';
+                    }
+                    break;
+
+                case 'text':
+                case 'text-basic':
+                    if ( ! empty( $settings['text'] ) ) {
+                        $parts[] = (string) $settings['text'];
+                    }
+                    break;
+
+                case 'rich-text':
+                    if ( ! empty( $settings['content'] ) ) {
+                        $parts[] = (string) $settings['content'];
+                    }
+                    break;
+
+                case 'image':
+                    $url = (string) ( $settings['image']['url'] ?? '' );
+                    if ( $url ) {
+                        $alt     = (string) ( $settings['image_alt'] ?? '' );
+                        $parts[] = '<img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '" />';
+                    }
+                    break;
+
+                case 'button':
+                    $url  = (string) ( $settings['link']['url'] ?? '' );
+                    $text = (string) ( $settings['text']        ?? '' );
+                    if ( $url ) {
+                        $parts[] = '<a href="' . esc_url( $url ) . '">' . esc_html( $text ) . '</a>';
+                    }
+                    break;
+
+                default:
+                    // Generic: grab any text/content/html setting.
+                    foreach ( [ 'text', 'content', 'html', 'description' ] as $k ) {
+                        if ( ! empty( $settings[ $k ] ) && is_string( $settings[ $k ] ) ) {
+                            $val = trim( $settings[ $k ] );
+                            if ( mb_strlen( wp_strip_all_tags( $val ) ) > 2 ) {
+                                $parts[] = $val;
+                            }
+                        }
+                    }
+            }
+
+            // Recurse into child elements.
+            if ( ! empty( $el['children'] ) && is_array( $el['children'] ) ) {
+                self::walk_bricks( $el['children'], $parts );
+            }
+        }
+    }
+
+    /* ------------------------------------------------------------------
+     * Oxygen Builder
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Oxygen stores its layout as shortcode-like syntax in ct_builder_shortcodes.
+     * We strip all tags and shortcode markers to get plain text, then wrap it
+     * in a <div> so structural regex still finds at least paragraph-level text.
+     */
+    private static function from_oxygen( int $post_id ): string {
+        $raw = (string) get_post_meta( $post_id, 'ct_builder_shortcodes', true );
+        if ( ! $raw ) {
+            return '';
+        }
+
+        // Strip shortcode brackets, keeping inner content.
+        $clean = preg_replace( '/\[\/?\w[\w-]*[^\]]*\]/', '', $raw );
+        $clean = wp_strip_all_tags( (string) $clean );
+        $clean = trim( (string) preg_replace( '/\s{2,}/', ' ', $clean ) );
+
+        return self::is_sufficient( $clean ) ? '<p>' . esc_html( $clean ) . '</p>' : '';
+    }
+
+    /* ------------------------------------------------------------------
+     * Helper
+     * ------------------------------------------------------------------ */
+
+    private static function is_sufficient( string $text ): bool {
+        return mb_strlen( trim( $text ) ) >= self::MIN_CHARS;
+    }
+}

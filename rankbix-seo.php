@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Lightweight SEO plugin for WordPress. Manage meta tags, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
- * Version:     1.1.12
+ * Version:     1.1.13
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,17 +27,19 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.1.12' );
+define( 'RANKBIX_SEO_VERSION',  '1.1.13' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
 
 $rankbix_seo_modules = [
     'includes/class-rankbix-seo-icons.php',
+    'includes/class-rankbix-seo-content-extract.php',
     'includes/class-rankbix-seo-image-audit.php',
     'includes/class-rankbix-seo-meta.php',
     'includes/class-rankbix-seo-sitemap.php',
     'includes/class-rankbix-seo-opengraph.php',
+    'includes/class-rankbix-seo-blocks.php',
     'includes/class-rankbix-seo-schema.php',
     'includes/class-rankbix-seo-image-seo.php',
     'includes/class-rankbix-seo-keywords.php',
@@ -57,6 +59,7 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-broken-links.php',
     'includes/class-rankbix-seo-dashboard-widget.php',
     'includes/class-rankbix-seo-multilingual.php',
+    'includes/class-rankbix-seo-elementor.php',
 ];
 
 foreach ( $rankbix_seo_modules as $rankbix_seo_module ) {

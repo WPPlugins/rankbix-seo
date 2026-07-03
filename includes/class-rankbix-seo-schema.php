@@ -74,25 +74,33 @@ class RankBixSEO_Schema {
                      */
                     $schemas[] = apply_filters( 'rankbix_seo_howto_schema', $s, $post );
                 }
-            } elseif ( $schema_type !== 'none' ) {
-                if ( is_singular( 'post' ) ) {
-                    /**
-                     * Filter the Article schema array for the current post.
-                     *
-                     * @since 1.3.0
-                     * @param array   $schema The Article schema data.
-                     * @param WP_Post $post   Current post object.
-                     */
-                    $schemas[] = apply_filters( 'rankbix_seo_article_schema', $this->article_schema(), $post );
-                } elseif ( is_singular( 'page' ) ) {
-                    /**
-                     * Filter the WebPage schema array for the current page.
-                     *
-                     * @since 1.3.0
-                     * @param array   $schema The WebPage schema data.
-                     * @param WP_Post $post   Current post object.
-                     */
-                    $schemas[] = apply_filters( 'rankbix_seo_webpage_schema', $this->webpage_schema(), $post );
+            } else {
+                // Allow Pro to output schemas for its own schema types (Recipe, Event, etc.).
+                $schemas_before = count( $schemas );
+                $schemas = (array) apply_filters( 'rankbix_seo_schemas_pro_types', $schemas, $schema_type, $post );
+                $pro_handled = count( $schemas ) > $schemas_before;
+
+                // Fall back to Article / WebPage for 'auto' and any unrecognised type.
+                if ( ! $pro_handled && $schema_type !== 'none' ) {
+                    if ( is_singular( 'post' ) ) {
+                        /**
+                         * Filter the Article schema array for the current post.
+                         *
+                         * @since 1.3.0
+                         * @param array   $schema The Article schema data.
+                         * @param WP_Post $post   Current post object.
+                         */
+                        $schemas[] = apply_filters( 'rankbix_seo_article_schema', $this->article_schema(), $post );
+                    } elseif ( is_singular( 'page' ) ) {
+                        /**
+                         * Filter the WebPage schema array for the current page.
+                         *
+                         * @since 1.3.0
+                         * @param array   $schema The WebPage schema data.
+                         * @param WP_Post $post   Current post object.
+                         */
+                        $schemas[] = apply_filters( 'rankbix_seo_webpage_schema', $this->webpage_schema(), $post );
+                    }
                 }
             }
 
@@ -106,6 +114,16 @@ class RankBixSEO_Schema {
                  * @param WP_Post $post   Current post object.
                  */
                 $schemas[] = apply_filters( 'rankbix_seo_faq_schema', $faq, $post );
+            }
+
+            // HowTo block schema — fires when the block is used even if the
+            // post-level schema type is not set to 'howto'. Skip when the
+            // type-based howto already ran to avoid duplicate JSON-LD.
+            if ( $schema_type !== 'howto' ) {
+                $howto_block = $this->howto_from_block_schema();
+                if ( $howto_block ) {
+                    $schemas[] = apply_filters( 'rankbix_seo_howto_schema', $howto_block, $post );
+                }
             }
         }
 
@@ -295,8 +313,16 @@ class RankBixSEO_Schema {
     private function faq_schema(): ?array {
         global $post;
         if ( ! $post ) return null;
-        $items = get_post_meta( $post->ID, '_rankbix_seo_faq', true );
-        if ( empty( $items ) || ! is_array( $items ) ) return null;
+
+        // Gutenberg FAQ blocks take priority over meta-box data.
+        $items = $this->faq_items_from_blocks( $post );
+
+        // Fall back to meta-box data.
+        if ( empty( $items ) ) {
+            $items = get_post_meta( $post->ID, '_rankbix_seo_faq', true );
+            if ( empty( $items ) || ! is_array( $items ) ) return null;
+            // Meta-box stores ['q','a']; blocks use the same shape after normalisation.
+        }
 
         $entities = [];
         foreach ( $items as $item ) {
@@ -317,6 +343,93 @@ class RankBixSEO_Schema {
             '@type'      => 'FAQPage',
             'mainEntity' => $entities,
         ];
+    }
+
+    /**
+     * Parse rankbix-seo/faq blocks from post_content and return items
+     * normalised to ['q' => ..., 'a' => ...] format, or empty array.
+     *
+     * @param WP_Post $post
+     * @return array<int,array{q:string,a:string}>
+     */
+    private function faq_items_from_blocks( \WP_Post $post ): array {
+        if ( ! function_exists( 'has_block' ) || ! has_block( 'rankbix-seo/faq', $post ) ) {
+            return [];
+        }
+
+        $items = [];
+        foreach ( parse_blocks( $post->post_content ) as $block ) {
+            if ( ( $block['blockName'] ?? '' ) !== 'rankbix-seo/faq' ) {
+                continue;
+            }
+            foreach ( (array) ( $block['attrs']['items'] ?? [] ) as $it ) {
+                $q = trim( wp_strip_all_tags( $it['question'] ?? '' ) );
+                $a = trim( wp_strip_all_tags( $it['answer']   ?? '' ) );
+                if ( $q && $a ) {
+                    $items[] = [ 'q' => $q, 'a' => $a ];
+                }
+            }
+        }
+        return $items;
+    }
+
+    /**
+     * HowTo schema from a rankbix-seo/howto block (runs regardless of the
+     * post-level schema-type selector so editors don't need to change anything).
+     */
+    private function howto_from_block_schema(): ?array {
+        global $post;
+        if ( ! $post || ! function_exists( 'has_block' ) ) return null;
+        if ( ! has_block( 'rankbix-seo/howto', $post ) )   return null;
+
+        $step_objs = [];
+        $title     = get_the_title( $post );
+        $totaltime = '';
+
+        foreach ( parse_blocks( $post->post_content ) as $block ) {
+            if ( ( $block['blockName'] ?? '' ) !== 'rankbix-seo/howto' ) {
+                continue;
+            }
+            $attrs = $block['attrs'] ?? [];
+            if ( ! empty( $attrs['title'] ) ) {
+                $title = trim( $attrs['title'] );
+            }
+            if ( ! empty( $attrs['totaltime'] ) ) {
+                $totaltime = trim( $attrs['totaltime'] );
+            }
+            foreach ( (array) ( $attrs['steps'] ?? [] ) as $i => $step ) {
+                $name = trim( $step['name']        ?? '' );
+                $text = trim( wp_strip_all_tags( $step['description'] ?? '' ) );
+                if ( ! $name && ! $text ) continue;
+                $step_objs[] = [
+                    '@type' => 'HowToStep',
+                    'name'  => $name ?: 'Step ' . ( $i + 1 ),
+                    'text'  => $text,
+                ];
+            }
+        }
+
+        if ( empty( $step_objs ) ) return null;
+
+        $schema = [
+            '@context'    => 'https://schema.org',
+            '@type'       => 'HowTo',
+            'name'        => $title,
+            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true )
+                          ?: wp_trim_words( RankBixSEO_ContentExtract::get( $post->ID, $post ), 40, '' ),
+            'step'        => $step_objs,
+        ];
+
+        if ( $totaltime && preg_match( '/^P[0-9YMWDTHS]+$/', $totaltime ) ) {
+            $schema['totalTime'] = $totaltime;
+        }
+
+        $thumb = get_the_post_thumbnail_url( $post, 'large' );
+        if ( $thumb ) {
+            $schema['image'] = $thumb;
+        }
+
+        return $schema;
     }
 
     private function review_schema(): ?array {

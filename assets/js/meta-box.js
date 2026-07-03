@@ -438,13 +438,13 @@
         obs.observe(inside, { childList: true, subtree: true, attributes: true });
     })();
 
-    // Schema type switching
+    // Schema type switching — works with any panel registered via do_action('rankbix_seo_schema_panels')
     window.rmsSchemaType = function(val) {
-        var panels = { review: 'rankbix_seo_schema_review', product: 'rankbix_seo_schema_product', howto: 'rankbix_seo_schema_howto' };
-        Object.keys(panels).forEach(function(k) {
-            var el = document.getElementById(panels[k]);
-            if (el) el.classList.toggle('visible', k === val);
+        document.querySelectorAll('.rankbix-seo-schema-panel').forEach(function(el) {
+            el.classList.remove('visible');
         });
+        var active = document.getElementById('rankbix_seo_schema_' + val);
+        if (active) active.classList.add('visible');
     };
 
     // HowTo steps

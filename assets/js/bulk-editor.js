@@ -86,9 +86,123 @@
         else if (len > 0) el.classList.add('warn');
     };
 
+    // Show/hide generate button based on checkbox selection
+    function updateGenerateBtn() {
+        var btn = document.getElementById('rankbix_seo_bulk_generate_btn');
+        if (!btn) return;
+        var count = document.querySelectorAll('.rankbix-seo-row-check:checked').length;
+        btn.style.display = count > 0 ? '' : 'none';
+        if (count > 0) btn.textContent = '✨ Generate SEO for ' + count + ' selected';
+    }
+
+    document.querySelectorAll('.rankbix-seo-row-check').forEach(function(el) {
+        el.addEventListener('change', updateGenerateBtn);
+    });
+
     // Check all checkbox
     window.rmsCheckAll = function(cb) {
         document.querySelectorAll('.rankbix-seo-row-check').forEach(function(el) { el.checked = cb.checked; });
+        updateGenerateBtn();
+    };
+
+    // Generate SEO meta for selected rows (pro only)
+    window.rmsBulkGenerate = function() {
+        if (!d.isPro) return;
+        var rows = Array.from(document.querySelectorAll('.rankbix-seo-row-check:checked')).map(function(cb) {
+            return cb.closest('tr');
+        }).filter(Boolean);
+        if (!rows.length) return;
+
+        var useAi   = d.hasAi;
+        var method  = useAi ? 'AI (' + d.aiProvider + ')' : 'page content (no AI key configured)';
+        var confirm = window.confirm('Generate SEO title, description and keyword for ' + rows.length + ' post' + (rows.length !== 1 ? 's' : '') + ' using ' + method + '?\n\nOnly empty fields will be filled. Existing values are kept.');
+        if (!confirm) return;
+
+        var btn = document.getElementById('rankbix_seo_bulk_generate_btn');
+        if (btn) btn.disabled = true;
+
+        var total     = rows.length;
+        var processed = 0;
+        var filled    = 0;
+
+        function processNext() {
+            if (!rows.length) {
+                if (btn) btn.disabled = false;
+                updateGenerateBtn();
+                setStatus('Generated for ' + filled + ' of ' + total + ' posts - review and Save All Changes');
+                return;
+            }
+            var row = rows.shift();
+            var id  = row.getAttribute('data-id');
+            processed++;
+            setStatus('Processing ' + processed + ' of ' + total + '…');
+
+            var titleEl = row.querySelector('.rankbix-seo-title-input');
+            var descEl  = row.querySelector('.rankbix-seo-desc-input');
+            var kwEl    = row.querySelector('.rankbix-seo-kw-input');
+
+            // Skip rows where all three fields already have data
+            var needsTitle = titleEl && titleEl.value.trim() === '';
+            var needsDesc  = descEl  && descEl.value.trim()  === '';
+            var needsKw    = kwEl    && kwEl.value.trim()    === '';
+            if (!needsTitle && !needsDesc && !needsKw) {
+                processNext();
+                return;
+            }
+
+            row.classList.add('rbs-generating');
+            row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+            var body = [
+                'action=rankbix_bulk_ai_generate',
+                'nonce='    + encodeURIComponent(d.nonceAiBulk),
+                'post_id='  + encodeURIComponent(id),
+                'use_ai='   + (useAi ? '1' : ''),
+                'provider=' + encodeURIComponent(d.aiProvider || ''),
+                'model='    + encodeURIComponent(d.aiModel    || ''),
+            ].join('&');
+
+            fetch(d.ajaxUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(resp) {
+                row.classList.remove('rbs-generating');
+                if (resp && resp.success && resp.data) {
+                    var data    = resp.data;
+                    var isAi    = data.source === 'ai';
+                    var changed = false;
+                    if (needsTitle && data.title) {
+                        titleEl.value = data.title;
+                        window.rmsBulkCount(titleEl, 'title', 40, 70);
+                        changed = true;
+                    }
+                    if (needsDesc && data.description) {
+                        descEl.value = data.description;
+                        window.rmsBulkCount(descEl, 'desc', 120, 160);
+                        changed = true;
+                    }
+                    if (needsKw && data.keyword) {
+                        kwEl.value = data.keyword;
+                        changed = true;
+                    }
+                    if (changed) {
+                        row.classList.add('changed', isAi ? 'rbs-ai-filled' : 'rbs-fallback-filled');
+                        scheduleRowScore(row);
+                        filled++;
+                    }
+                }
+                processNext();
+            })
+            .catch(function() {
+                row.classList.remove('rbs-generating');
+                processNext();
+            });
+        }
+
+        processNext();
     };
 
     // Save changed rows
