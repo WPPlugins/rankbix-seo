@@ -143,7 +143,6 @@ class RankBixSEO_Admin {
             'rankbix-seo-gsc',
             'rankbix-seo-content',
             'rankbix-seo-schema',
-            'rankbix-pro-image-seo',
             'rankbix-seo-image-audit',
             'rankbix-seo-duplicate',
             'rankbix-seo-redirections',
@@ -602,6 +601,7 @@ class RankBixSEO_Admin {
             'rankbix_seo_separator', 'rankbix_seo_site_description', 'rankbix_seo_home_title',
             'rankbix_seo_twitter_card',
             'rankbix_seo_noindex_archives', 'rankbix_seo_noindex_search', 'rankbix_seo_breadcrumb_sep',
+            'rankbix_seo_breadcrumb_home_label', 'rankbix_seo_breadcrumb_prefix',
             'rankbix_seo_schema_type', 'rankbix_seo_local_name', 'rankbix_seo_local_type',
             'rankbix_seo_local_phone', 'rankbix_seo_local_address', 'rankbix_seo_local_city',
             'rankbix_seo_local_country', 'rankbix_seo_local_lat', 'rankbix_seo_local_lng',
@@ -632,6 +632,9 @@ class RankBixSEO_Admin {
 
         // Delete all data on uninstall — default 0 (No) so accidental uninstalls never lose data
         register_setting( 'rankbix_seo_group', 'rankbix_seo_delete_on_uninstall', [ 'sanitize_callback' => 'absint' ] );
+
+        // Breadcrumb: show post/CPT archive page in trail
+        register_setting( 'rankbix_seo_group', 'rankbix_seo_breadcrumb_show_archive', [ 'sanitize_callback' => 'absint' ] );
         // Multi-line / textarea options — must use sanitize_textarea_field to preserve content.
         foreach ( [ 'rankbix_seo_home_description', 'rankbix_seo_robots_extra', 'rankbix_seo_local_hours' ] as $opt ) {
             register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => 'sanitize_textarea_field' ] );
@@ -774,10 +777,11 @@ class RankBixSEO_Admin {
         wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION );
         wp_enqueue_script( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/js/admin.js', [], RANKBIX_SEO_VERSION, true );
         
-        if ( $hook === 'rank-bix-seo_page_rankbix-seo-modules' && ! class_exists( 'RankBixPro_Loader' ) ) {
+        if ( in_array( $hook, [ 'rank-bix-seo_page_rankbix-seo-modules', 'rank-bix-seo_page_rankbix-seo-settings' ], true ) && ! class_exists( 'RankBixPro_Loader' ) ) {
             wp_localize_script( 'rankbix-seo-admin', 'rankbixFreeModules', [
-                'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-                'nonce'   => wp_create_nonce( 'rankbix_seo_modules' ),
+                'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+                'nonce'       => wp_create_nonce( 'rankbix_seo_modules' ),
+                'settingsUrl' => admin_url( 'admin.php?page=rankbix-seo-settings' ),
             ] );
         }
         if ( $hook === 'rank-bix-seo_page_rankbix-seo-redirections' ) {
@@ -860,7 +864,7 @@ class RankBixSEO_Admin {
         $nav_labels['rankbix-seo-content'] = __( 'Content Manager', 'rankbix-seo' );
         if ( rankbix_seo_module( 'image_audit' ) ) {
             $nav_icons['rankbix-seo-image-audit']  = RankBixSEO_Icons::get( 'image', 'rankbix-seo-nav-icon' );
-            $nav_labels['rankbix-seo-image-audit'] = __( 'Image Alt Audit', 'rankbix-seo' );
+            $nav_labels['rankbix-seo-image-audit'] = __( 'Image SEO', 'rankbix-seo' );
         }
         if ( rankbix_seo_module( 'duplicate' ) ) {
             $nav_icons['rankbix-seo-duplicate']  = RankBixSEO_Icons::get( 'copy', 'rankbix-seo-nav-icon' );
@@ -1020,8 +1024,8 @@ class RankBixSEO_Admin {
                 <div class="rbs-dash-stat-lbl"><?php esc_html_e( 'Broken Links', 'rankbix-seo' ); ?></div>
             </div>
             <?php endif; ?>
-            <?php do_action( 'rankbix_seo_dashboard_extra_stats' ); ?>
         </div>
+        <?php do_action( 'rankbix_seo_dashboard_extra_stats' ); ?>
 
         <?php do_action( 'rankbix_seo_dashboard_top_widgets' ); ?>
 
@@ -1137,7 +1141,8 @@ class RankBixSEO_Admin {
                 ?>
                 <div class="rbs-modules-grid">
                     <?php foreach ( $modules as [ $name, $on, $icon ] ) : ?>
-                    <div class="rbs-module-item">
+                    <div class="rbs-module-item <?php echo $on ? 'rbs-module-item--on' : 'rbs-module-item--off'; ?>">
+                        <span class="rbs-module-dot"></span>
                         <span class="rbs-module-name">
                             <?php echo wp_kses_post( RankBixSEO_Icons::get( $icon, 'rankbix-seo-module-icon' ) ); ?>
                             <?php echo esc_html( $name ); ?>
@@ -1153,7 +1158,7 @@ class RankBixSEO_Admin {
             <div class="rbs-dash-right">
                 <div class="rankbix-seo-card">
                     <h3><?php esc_html_e( 'Quick Actions', 'rankbix-seo' ); ?></h3>
-                    <div class="rankbix-seo-colstack">
+                    <div class="rbs-qa-grid">
                         <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-modules' ) ); ?>" class="rankbix-seo-action-btn rbp-qa-pro">
                             <?php echo wp_kses_post( RankBixSEO_Icons::get( 'modules' ) ); ?>
                             <?php esc_html_e( 'Modules', 'rankbix-seo' ); ?>
@@ -1228,6 +1233,7 @@ class RankBixSEO_Admin {
             <?php $this->render_tab_social(); ?>
             <?php $this->render_tab_local(); ?>
             <?php $this->render_tab_sitemap(); ?>
+            <?php $this->render_tab_breadcrumbs(); ?>
             <?php $this->render_tab_advanced(); ?>
             <?php $this->render_tab_robots(); ?>
             <?php $this->render_tab_tools(); ?>
@@ -1241,14 +1247,15 @@ class RankBixSEO_Admin {
 
     private function render_settings_tab_buttons(): void {
         $tabs = [
-            'general'     => [ 'label' => 'General',           'icon' => 'general'           ],
-            'social'      => [ 'label' => 'Social',            'icon' => 'social-settings'   ],
-            'local'       => [ 'label' => 'Local Business',    'icon' => 'local'             ],
-            'sitemap'     => [ 'label' => 'Sitemap',           'icon' => 'sitemap',    'module' => 'sitemap' ],
-            'advanced'    => [ 'label' => 'Advanced',          'icon' => 'advanced-settings'  ],
-            'robots'      => [ 'label' => 'Robots & Indexing', 'icon' => 'robots'            ],
-            '404-monitor' => [ 'label' => '404 Monitor',       'icon' => '404',  'module' => '404_monitor' ],
-            'tools'       => [ 'label' => 'Tools',             'icon' => 'settings'          ],
+            'general'      => [ 'label' => 'General',           'icon' => 'general'                                      ],
+            'social'       => [ 'label' => 'Social',            'icon' => 'social-settings'                              ],
+            'local'        => [ 'label' => 'Local Business',    'icon' => 'local'                                        ],
+            'sitemap'      => [ 'label' => 'Sitemap',           'icon' => 'sitemap',       'module' => 'sitemap'         ],
+            'breadcrumbs'  => [ 'label' => 'Breadcrumbs',       'icon' => 'breadcrumbs',   'module' => 'breadcrumbs'     ],
+            'advanced'     => [ 'label' => 'Advanced',          'icon' => 'advanced-settings'                            ],
+            'robots'       => [ 'label' => 'Robots & Indexing', 'icon' => 'robots'                                       ],
+            '404-monitor'  => [ 'label' => '404 Monitor',       'icon' => '404',           'module' => '404_monitor'    ],
+            'tools'        => [ 'label' => 'Tools',             'icon' => 'settings'                                     ],
         ];
         $active = true;
         foreach ( $tabs as $id => $tab ) {
@@ -1351,10 +1358,6 @@ class RankBixSEO_Admin {
             <div class="rankbix-seo-card">
                 <h3>Content Analysis</h3>
                 <div class="rankbix-seo-field"><label><input type="hidden" name="rankbix_seo_keyword_analysis" value="0"><input type="checkbox" name="rankbix_seo_keyword_analysis" value="1" <?php checked(get_option('rankbix_seo_keyword_analysis',1),'1'); ?>> Enable focus keyword analysis in post editor</label></div>
-                <div class="rankbix-seo-field"><label>Breadcrumb Separator</label>
-                    <input type="text" name="rankbix_seo_breadcrumb_sep" value="<?php echo esc_attr(get_option('rankbix_seo_breadcrumb_sep',' › ')); ?>" class="rankbix-seo-input-small">
-                    <div class="desc">Theme: <code>&lt;?php rankbix_seo_breadcrumbs(); ?&gt;</code> &nbsp;|&nbsp; Shortcode: <code>[rankbix_seo_breadcrumbs]</code></div>
-                </div>
             </div>
             <div class="rankbix-seo-card">
                 <h3>Title &amp; Description Templates</h3>
@@ -1802,40 +1805,6 @@ class RankBixSEO_Admin {
         ?>
         <!-- ROBOTS & INDEXING TAB -->
         <div id="tab-robots" class="rankbix-seo-panel">
-            <div class="rankbix-seo-card">
-                <h3>Robots &amp; Indexing</h3>
-                <div class="rankbix-seo-field">
-                    <label><input type="hidden" name="rankbix_seo_noindex_search" value="0"><input type="checkbox" name="rankbix_seo_noindex_search" value="1" <?php checked(get_option('rankbix_seo_noindex_search',1),'1'); ?>> <?php esc_html_e( 'Noindex search result pages', 'rankbix-seo' ); ?></label>
-                    <div class="desc"><?php esc_html_e( 'Adds a "noindex" meta tag to /?s= search result pages so Google does not index them. Recommended: search pages have no unique SEO value and waste crawl budget.', 'rankbix-seo' ); ?></div>
-                </div>
-                <div class="rankbix-seo-field">
-                    <label><input type="hidden" name="rankbix_seo_noindex_archives" value="0"><input type="checkbox" name="rankbix_seo_noindex_archives" value="1" <?php checked(get_option('rankbix_seo_noindex_archives',1),'1'); ?>> <?php esc_html_e( 'Noindex date & author archives', 'rankbix-seo' ); ?></label>
-                    <div class="desc"><?php esc_html_e( 'Adds a "noindex" meta tag to /2024/01/ date archives and /author/name/ pages. Recommended for most sites. These pages duplicate content found on your posts and categories.', 'rankbix-seo' ); ?></div>
-                </div>
-                <div class="rankbix-seo-field">
-                    <label><strong><?php esc_html_e( 'Noindex by Post Type', 'rankbix-seo' ); ?></strong></label>
-                    <div class="desc"><?php esc_html_e( 'Add a noindex tag to all singular pages of the selected post types.', 'rankbix-seo' ); ?></div>
-                    <?php foreach ( get_post_types( [ 'public' => true ], 'objects' ) as $pt ) : ?>
-                    <label class="rankbix-seo-check-row">
-                        <input type="hidden" name="rankbix_seo_noindex_pt_<?php echo esc_attr( $pt->name ); ?>" value="0">
-                        <input type="checkbox" name="rankbix_seo_noindex_pt_<?php echo esc_attr( $pt->name ); ?>" value="1" <?php checked( get_option( 'rankbix_seo_noindex_pt_' . $pt->name ), '1' ); ?>>
-                        <?php echo esc_html( $pt->label ); ?> <code class="rankbix-seo-slug"><?php echo esc_html( $pt->name ); ?></code>
-                    </label>
-                    <?php endforeach; ?>
-                </div>
-                <div class="rankbix-seo-field">
-                    <label><strong><?php esc_html_e( 'Noindex by Taxonomy', 'rankbix-seo' ); ?></strong></label>
-                    <div class="desc"><?php esc_html_e( 'Add a noindex tag to all term archive pages of the selected taxonomies.', 'rankbix-seo' ); ?></div>
-                    <?php foreach ( get_taxonomies( [ 'public' => true ], 'objects' ) as $tax ) : ?>
-                    <label class="rankbix-seo-check-row">
-                        <input type="hidden" name="rankbix_seo_noindex_tax_<?php echo esc_attr( $tax->name ); ?>" value="0">
-                        <input type="checkbox" name="rankbix_seo_noindex_tax_<?php echo esc_attr( $tax->name ); ?>" value="1" <?php checked( get_option( 'rankbix_seo_noindex_tax_' . $tax->name ), '1' ); ?>>
-                        <?php echo esc_html( $tax->label ); ?> <code class="rankbix-seo-slug"><?php echo esc_html( $tax->name ); ?></code>
-                    </label>
-                    <?php endforeach; ?>
-                </div>
-            </div><!-- /rankbix-seo-card robots-noindex -->
-
             <?php if ( rankbix_seo_module( 'robots' ) ) :
                 $rbx_robots_extra = (string) get_option( 'rankbix_seo_robots_extra', '' );
                 $rbx_phys_exists  = file_exists( ABSPATH . 'robots.txt' );
@@ -2269,6 +2238,40 @@ class RankBixSEO_Admin {
             </div>
             <?php endif; ?>
 
+            <div class="rankbix-seo-card">
+                <h3>Robots &amp; Indexing</h3>
+                <div class="rankbix-seo-field">
+                    <label><input type="hidden" name="rankbix_seo_noindex_search" value="0"><input type="checkbox" name="rankbix_seo_noindex_search" value="1" <?php checked(get_option('rankbix_seo_noindex_search',1),'1'); ?>> <?php esc_html_e( 'Noindex search result pages', 'rankbix-seo' ); ?></label>
+                    <div class="desc"><?php esc_html_e( 'Adds a "noindex" meta tag to /?s= search result pages so Google does not index them. Recommended: search pages have no unique SEO value and waste crawl budget.', 'rankbix-seo' ); ?></div>
+                </div>
+                <div class="rankbix-seo-field">
+                    <label><input type="hidden" name="rankbix_seo_noindex_archives" value="0"><input type="checkbox" name="rankbix_seo_noindex_archives" value="1" <?php checked(get_option('rankbix_seo_noindex_archives',1),'1'); ?>> <?php esc_html_e( 'Noindex date & author archives', 'rankbix-seo' ); ?></label>
+                    <div class="desc"><?php esc_html_e( 'Adds a "noindex" meta tag to /2024/01/ date archives and /author/name/ pages. Recommended for most sites. These pages duplicate content found on your posts and categories.', 'rankbix-seo' ); ?></div>
+                </div>
+                <div class="rankbix-seo-field">
+                    <label><strong><?php esc_html_e( 'Noindex by Post Type', 'rankbix-seo' ); ?></strong></label>
+                    <div class="desc"><?php esc_html_e( 'Add a noindex tag to all singular pages of the selected post types.', 'rankbix-seo' ); ?></div>
+                    <?php foreach ( get_post_types( [ 'public' => true ], 'objects' ) as $pt ) : ?>
+                    <label class="rankbix-seo-check-row">
+                        <input type="hidden" name="rankbix_seo_noindex_pt_<?php echo esc_attr( $pt->name ); ?>" value="0">
+                        <input type="checkbox" name="rankbix_seo_noindex_pt_<?php echo esc_attr( $pt->name ); ?>" value="1" <?php checked( get_option( 'rankbix_seo_noindex_pt_' . $pt->name ), '1' ); ?>>
+                        <?php echo esc_html( $pt->label ); ?> <code class="rankbix-seo-slug"><?php echo esc_html( $pt->name ); ?></code>
+                    </label>
+                    <?php endforeach; ?>
+                </div>
+                <div class="rankbix-seo-field">
+                    <label><strong><?php esc_html_e( 'Noindex by Taxonomy', 'rankbix-seo' ); ?></strong></label>
+                    <div class="desc"><?php esc_html_e( 'Add a noindex tag to all term archive pages of the selected taxonomies.', 'rankbix-seo' ); ?></div>
+                    <?php foreach ( get_taxonomies( [ 'public' => true ], 'objects' ) as $tax ) : ?>
+                    <label class="rankbix-seo-check-row">
+                        <input type="hidden" name="rankbix_seo_noindex_tax_<?php echo esc_attr( $tax->name ); ?>" value="0">
+                        <input type="checkbox" name="rankbix_seo_noindex_tax_<?php echo esc_attr( $tax->name ); ?>" value="1" <?php checked( get_option( 'rankbix_seo_noindex_tax_' . $tax->name ), '1' ); ?>>
+                        <?php echo esc_html( $tax->label ); ?> <code class="rankbix-seo-slug"><?php echo esc_html( $tax->name ); ?></code>
+                    </label>
+                    <?php endforeach; ?>
+                </div>
+            </div><!-- /rankbix-seo-card robots-noindex -->
+
             <?php do_action( 'rankbix_seo_robots_tab_extra' ); ?>
         </div>
         <?php
@@ -2293,7 +2296,7 @@ class RankBixSEO_Admin {
                 <div class="rankbix-seo-field">
                     <label class="rankbix-seo-field-label-strong"><?php esc_html_e( 'Your IndexNow Key', 'rankbix-seo' ); ?></label>
                     <code style="user-select:all"><?php echo esc_html( $in_key ); ?></code>
-                    <div class="desc"><?php esc_html_e( 'Key file served at:', 'rankbix-seo' ); ?> <a href="<?php echo esc_url( home_url( "/{$in_key}.txt" ) ); ?>" target="_blank">/<?php echo esc_html( $in_key ); ?>.txt</a></div>
+                    <div class="desc"><?php esc_html_e( 'Key file:', 'rankbix-seo' ); ?> <a href="<?php echo esc_url( home_url( "/{$in_key}.txt" ) ); ?>" target="_blank"><?php esc_html_e( 'View key file', 'rankbix-seo' ); ?></a></div>
                 </div>
             </div>
             <?php endif; ?>
@@ -2413,6 +2416,80 @@ class RankBixSEO_Admin {
             <?php endif; ?>
             <?php do_action( 'rankbix_seo_advanced_tab_extra' ); ?>
         </div>
+        <?php
+    }
+
+    private function render_tab_breadcrumbs(): void {
+        ?>
+        <div id="tab-breadcrumbs" class="rankbix-seo-panel">
+            <div>
+
+                <div class="rankbix-seo-card">
+                    <h3><?php esc_html_e( 'Display Settings', 'rankbix-seo' ); ?></h3>
+
+                    <div class="rankbix-seo-field">
+                        <label class="rankbix-seo-field-label-strong"><?php esc_html_e( 'Separator', 'rankbix-seo' ); ?></label>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                            <input type="text" id="rbs-bc-sep" name="rankbix_seo_breadcrumb_sep" value="<?php echo esc_attr( get_option( 'rankbix_seo_breadcrumb_sep', ' › ' ) ); ?>" class="rankbix-seo-input-small" style="width:80px">
+                            <span class="desc" style="margin:0"><?php esc_html_e( 'Quick pick:', 'rankbix-seo' ); ?></span>
+                            <?php foreach ( [ ' › ' => '›', ' » ' => '»', ' / ' => '/', ' · ' => '·', ' | ' => '|', ' - ' => '-' ] as $val => $sep_label ) : ?>
+                            <button type="button" class="button button-small rbs-bc-sep-pick" data-sep="<?php echo esc_attr( $val ); ?>" style="min-width:32px;font-size:15px;line-height:1"><?php echo esc_html( $sep_label ); ?></button>
+                            <?php endforeach; ?>
+                        </div>
+                        <p class="desc"><?php esc_html_e( 'Character shown between breadcrumb items.', 'rankbix-seo' ); ?></p>
+                    </div>
+
+                    <div class="rankbix-seo-field">
+                        <label class="rankbix-seo-field-label-strong" for="rbs-bc-home"><?php esc_html_e( 'Home Label', 'rankbix-seo' ); ?></label>
+                        <input type="text" id="rbs-bc-home" name="rankbix_seo_breadcrumb_home_label" value="<?php echo esc_attr( get_option( 'rankbix_seo_breadcrumb_home_label', '' ) ); ?>" class="rankbix-seo-input-medium" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
+                        <p class="desc"><?php esc_html_e( 'Label for the first (home) crumb. Leave empty to use the site name.', 'rankbix-seo' ); ?></p>
+                    </div>
+
+                    <div class="rankbix-seo-field">
+                        <label class="rankbix-seo-field-label-strong" for="rbs-bc-prefix"><?php esc_html_e( 'Prefix Text', 'rankbix-seo' ); ?></label>
+                        <input type="text" id="rbs-bc-prefix" name="rankbix_seo_breadcrumb_prefix" value="<?php echo esc_attr( get_option( 'rankbix_seo_breadcrumb_prefix', '' ) ); ?>" class="rankbix-seo-input-medium" placeholder="<?php esc_attr_e( 'e.g. You are here:', 'rankbix-seo' ); ?>">
+                        <p class="desc"><?php esc_html_e( 'Text displayed before the trail. Leave empty for no prefix.', 'rankbix-seo' ); ?></p>
+                    </div>
+
+                    <div class="rankbix-seo-field">
+                        <label><input type="hidden" name="rankbix_seo_breadcrumb_show_archive" value="0"><input type="checkbox" name="rankbix_seo_breadcrumb_show_archive" value="1" <?php checked( get_option( 'rankbix_seo_breadcrumb_show_archive', 0 ), 1 ); ?>> <?php esc_html_e( 'Include archive page in trail', 'rankbix-seo' ); ?></label>
+                        <p class="desc"><?php esc_html_e( 'Adds the post type archive link before individual posts. Example: Home &rsaquo; Blog &rsaquo; Category &rsaquo; Post. Works for posts (blog page), WooCommerce products (shop page), and custom post types with archives.', 'rankbix-seo' ); ?></p>
+                    </div>
+                </div>
+
+                <div class="rankbix-seo-card">
+                    <h3><?php esc_html_e( 'Usage', 'rankbix-seo' ); ?></h3>
+                    <p class="desc" style="margin-top:0"><?php esc_html_e( 'Add the breadcrumb trail to your theme in one of two ways:', 'rankbix-seo' ); ?></p>
+                    <table class="widefat striped" style="max-width:600px;border-radius:6px;overflow:hidden">
+                        <tr>
+                            <td style="font-weight:600;width:130px"><?php esc_html_e( 'PHP function', 'rankbix-seo' ); ?></td>
+                            <td><code>&lt;?php rankbix_seo_breadcrumbs(); ?&gt;</code></td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:600"><?php esc_html_e( 'Shortcode', 'rankbix-seo' ); ?></td>
+                            <td><code>[rankbix_seo_breadcrumbs]</code></td>
+                        </tr>
+                    </table>
+                    <p class="desc" style="margin-top:12px"><?php esc_html_e( 'JSON-LD BreadcrumbList schema is output automatically in the page head on all singular posts, pages, archives, and custom post types. No extra configuration needed.', 'rankbix-seo' ); ?></p>
+                </div>
+
+            </div><!-- /#rbs-bc-settings-body -->
+
+            <?php do_action( 'rankbix_seo_breadcrumbs_tab_extra' ); ?>
+        </div>
+
+        <script>
+        (function(){
+            document.addEventListener('DOMContentLoaded', function(){
+                var sepIn = document.getElementById('rbs-bc-sep');
+                if ( sepIn ) {
+                    document.querySelectorAll('.rbs-bc-sep-pick').forEach(function(btn){
+                        btn.addEventListener('click', function(){ sepIn.value = btn.dataset.sep; });
+                    });
+                }
+            });
+        }());
+        </script>
         <?php
     }
 
@@ -3432,17 +3509,18 @@ class RankBixSEO_Admin {
         self::header( 'rankbix-seo-modules', __( 'Features', 'rankbix-seo' ), __( 'Enable or disable modules to customise your setup.', 'rankbix-seo' ) );
 
         $modules = [
-            [ 'sitemap',      true,  __( 'XML Sitemap', 'rankbix-seo' ),          __( 'Generate an XML sitemap index with sub-sitemaps per post type.', 'rankbix-seo' ) ],
-            [ 'redirections', true,  __( 'Redirections', 'rankbix-seo' ),         __( 'Manage 301/302 URL redirects with import/export and hit counts.', 'rankbix-seo' ) ],
-            [ '404_monitor',  true,  __( '404 Monitor', 'rankbix-seo' ),          __( 'Log 404 errors to spot broken links and missing pages.', 'rankbix-seo' ) ],
-            [ 'duplicate',    true,  __( 'Duplicate Page', 'rankbix-seo' ),       __( 'Add a Duplicate button to the post list and quick-edit row.', 'rankbix-seo' ) ],
-            [ 'breadcrumbs',  true,  __( 'Breadcrumbs', 'rankbix-seo' ),          __( 'Output schema-ready breadcrumb trail via [rankbix_breadcrumb] shortcode.', 'rankbix-seo' ) ],
-            [ 'indexnow',     true,  __( 'IndexNow', 'rankbix-seo' ),             __( 'Instantly ping Bing and Yandex on publish/update.', 'rankbix-seo' ) ],
-            [ 'llmstxt',      true,  __( 'LLMs.txt', 'rankbix-seo' ),            __( 'Serve /llms.txt to describe your site to AI systems.', 'rankbix-seo' ) ],
-            [ 'broken_links', false, __( 'Broken Link Checker', 'rankbix-seo' ), __( 'Background scan for broken external links in post content.', 'rankbix-seo' ) ],
-            [ 'toc',          true,  __( 'Table of Contents', 'rankbix-seo' ),   __( 'Auto-generate TOC via [rankbix_toc] shortcode or per-post toggle.', 'rankbix-seo' ) ],
-            [ 'robots',       true,  __( 'Robots.txt', 'rankbix-seo' ),          __( 'Append custom rules to the virtual robots.txt file.', 'rankbix-seo' ) ],
-            [ 'image_audit',  true,  __( 'Image Alt Audit', 'rankbix-seo' ),     __( 'Find and fix missing alt attributes across your entire media library.', 'rankbix-seo' ) ],
+            // [ slug, default-on, label, description, configure-url ('' = no link) ]
+            [ 'sitemap',      true,  __( 'XML Sitemap', 'rankbix-seo' ),          __( 'Generate an XML sitemap index with sub-sitemaps per post type.', 'rankbix-seo' ),                                            admin_url( 'admin.php?page=rankbix-seo-settings#sitemap' )      ],
+            [ 'redirections', true,  __( 'Redirections', 'rankbix-seo' ),         __( 'Manage 301/302 URL redirects with import/export and hit counts.', 'rankbix-seo' ),                                          admin_url( 'admin.php?page=rankbix-seo-redirections' )           ],
+            [ '404_monitor',  true,  __( '404 Monitor', 'rankbix-seo' ),          __( 'Log 404 errors to spot broken links and missing pages.', 'rankbix-seo' ),                                                    admin_url( 'admin.php?page=rankbix-seo-settings#404-monitor' )  ],
+            [ 'duplicate',    true,  __( 'Duplicate Page', 'rankbix-seo' ),       __( 'Add a Duplicate button to the post list and quick-edit row.', 'rankbix-seo' ),                                              ''                                                              ],
+            [ 'breadcrumbs',  true,  __( 'Breadcrumbs', 'rankbix-seo' ),          __( 'Output schema-ready breadcrumb trail via shortcode or PHP function.', 'rankbix-seo' ),                                      admin_url( 'admin.php?page=rankbix-seo-settings#breadcrumbs' )  ],
+            [ 'indexnow',     true,  __( 'IndexNow', 'rankbix-seo' ),             __( 'Instantly ping Bing and Yandex on publish/update.', 'rankbix-seo' ),                                                        admin_url( 'admin.php?page=rankbix-seo-settings#tools' )        ],
+            [ 'llmstxt',      true,  __( 'LLMs.txt', 'rankbix-seo' ),            __( 'Serve /llms.txt to describe your site to AI systems.', 'rankbix-seo' ),                                                     admin_url( 'admin.php?page=rankbix-seo-settings#robots' )       ],
+            [ 'broken_links', false, __( 'Broken Link Checker', 'rankbix-seo' ), __( 'Background scan for broken external links in post content.', 'rankbix-seo' ),                                               ''                                                              ],
+            [ 'toc',          true,  __( 'Table of Contents', 'rankbix-seo' ),   __( 'Auto-generate TOC via [rankbix_toc] shortcode or per-post toggle.', 'rankbix-seo' ),                                        ''                                                              ],
+            [ 'robots',       true,  __( 'Robots.txt', 'rankbix-seo' ),          __( 'Append custom rules to the virtual robots.txt file.', 'rankbix-seo' ),                                                      admin_url( 'admin.php?page=rankbix-seo-settings#robots' )       ],
+            [ 'image_audit',  true,  __( 'Image SEO', 'rankbix-seo' ),           __( 'Audit and fix missing alt attributes, and manage image SEO templates across your media library.', 'rankbix-seo' ),          admin_url( 'admin.php?page=rankbix-seo-settings#advanced' )     ],
         ];
         ?>
         <p class="rbs-features-always-on"><?php esc_html_e( 'Always active (core): Meta Title &amp; Description, Open Graph, Schema / JSON-LD, Image SEO, Bulk SEO Editor.', 'rankbix-seo' ); ?></p>
@@ -3452,13 +3530,16 @@ class RankBixSEO_Admin {
                 <h3><?php esc_html_e( 'Modules', 'rankbix-seo' ); ?></h3>
                 <p class="rankbix-seo-note"><?php esc_html_e( 'Your data is preserved when a module is disabled.', 'rankbix-seo' ); ?></p>
                 <div class="rbs-modules-manager-grid">
-                <?php foreach ( $modules as [ $slug, $default, $label, $desc ] ) :
+                <?php foreach ( $modules as [ $slug, $default, $label, $desc, $configure_url ] ) :
                     $enabled = rankbix_seo_module( $slug, $default );
                 ?>
                     <div class="rbs-module-card">
                         <div class="rbs-module-card-body">
                             <strong><?php echo esc_html( $label ); ?></strong>
                             <span class="rbs-module-card-desc"><?php echo esc_html( $desc ); ?></span>
+                            <?php if ( $configure_url ) : ?>
+                            <a href="<?php echo esc_url( $configure_url ); ?>" class="rbs-module-card-configure"><?php esc_html_e( 'Configure', 'rankbix-seo' ); ?> &rsaquo;</a>
+                            <?php endif; ?>
                         </div>
                         <label class="rbs-toggle-switch">
                             <input type="hidden"   name="rankbix_seo_modules[<?php echo esc_attr( $slug ); ?>]" value="0">

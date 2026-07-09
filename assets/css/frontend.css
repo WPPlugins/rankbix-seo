@@ -1,14 +1,14 @@
 /* RankBix SEO - Frontend Breadcrumbs */
-.rankbix-seo-breadcrumbs{display:block;font-size:14px;color:#666;margin:8px 0}
-.rankbix-seo-breadcrumbs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rankbix-seo-breadcrumbs{--rbs-bc-link:#1e73be;--rbs-bc-current:#333;--rbs-bc-sep-color:#999;--rbs-bc-size:16px;display:block;font-size:var(--rbs-bc-size);color:#666;margin:8px 0}
+.rankbix-seo-breadcrumbs ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .rankbix-seo-breadcrumbs li{font-size:0;display:inline-flex;align-items:center}
-.rankbix-seo-breadcrumbs a,.rankbix-seo-breadcrumbs .current{font-size:14px;line-height:1;display:inline-block}
-.rankbix-seo-breadcrumbs a{color:#1e73be;text-decoration:none}
-.rankbix-seo-breadcrumbs ol li a {font-size: 16px;}
-.rankbix-seo-breadcrumbs a:hover{text-decoration:underline}
-.rankbix-seo-breadcrumbs .current{color:#333;font-weight:700}
-.rankbix-seo-breadcrumbs li+li::before{padding-right: 8px;content:attr(data-sep);color:#bdbdbd;margin:0 8px;font-size:14px}
-@media(max-width:600px){.rankbix-seo-breadcrumbs{font-size:13px}.rankbix-seo-breadcrumbs a,.rankbix-seo-breadcrumbs .current{font-size:13px}.rankbix-seo-breadcrumbs li+li::before{font-size:13px}}
+.rankbix-seo-breadcrumbs a,.rankbix-seo-breadcrumbs .current{font-size:var(--rbs-bc-size)!important;line-height:1.4;display:inline-block}
+.rankbix-seo-breadcrumbs a{color:var(--rbs-bc-link)!important;text-decoration:none!important;font-weight:500}
+.rankbix-seo-breadcrumbs a:hover{text-decoration:underline!important}
+.rankbix-seo-breadcrumbs .current{color:var(--rbs-bc-current)!important;font-weight:700}
+.rankbix-seo-breadcrumbs li+li::before{content:attr(data-sep);color:var(--rbs-bc-sep-color)!important;margin:0 2px;font-size:var(--rbs-bc-size)!important;text-shadow:none}
+.rankbix-seo-bc-prefix{font-size:var(--rbs-bc-size);color:#888;margin-right:6px}
+@media(max-width:600px){.rankbix-seo-breadcrumbs{--rbs-bc-size:14px}.rankbix-seo-breadcrumbs ol{padding:5px 10px}}
 /* HTML sitemap styling (moved from inline styles in the sitemap class) */
 .rankbix-seo-html-sitemap { max-width:100%; font-family: inherit; }
 .rankbix-seo-html-sitemap .rankbix-seo-sm-section { margin-bottom:32px; }

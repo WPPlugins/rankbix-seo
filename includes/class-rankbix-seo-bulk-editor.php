@@ -123,7 +123,7 @@ class RankBixSEO_BulkEditor {
         $cov_status = isset( $_POST['post_status'] ) ? sanitize_key( wp_unslash( $_POST['post_status'] ) ) : 'any';
         if ( $cov_type ) {
             $cov_status_q = ( 'any' === $cov_status )
-                ? array( 'publish', 'draft', 'pending', 'private', 'future' )
+                ? array( 'publish', 'draft', 'pending', 'future' )
                 : $cov_status;
             delete_transient( 'rankbix_bulk_cov_' . md5( $cov_type . serialize( $cov_status_q ) ) );
         }
@@ -162,7 +162,7 @@ class RankBixSEO_BulkEditor {
         $status    = isset( $_GET['post_status'] ) ? sanitize_key( wp_unslash( $_GET['post_status'] ) ) : 'any';
         $seo_state = isset( $_GET['seo_state'] ) ? sanitize_key( wp_unslash( $_GET['seo_state'] ) ) : '';
 
-        $cpts = get_post_types( array( 'public' => true, 'show_ui' => true ), 'objects' );
+        $cpts = get_post_types( array( 'public' => true, 'show_ui' => true, 'show_in_nav_menus' => true ), 'objects' );
         $exclude = array( 'attachment', 'product_variation', 'elementor_library', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_block', 'bricks_template', 'ct_template', 'fl-builder-template', 'breakdance_template', 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page', 'jet-popup' );
         foreach ( $exclude as $excluded_type ) {
             unset( $cpts[ $excluded_type ] );
@@ -200,7 +200,7 @@ class RankBixSEO_BulkEditor {
             ];
         }
 
-        $post_status_query = ( 'any' === $status ) ? array( 'publish', 'draft', 'pending', 'private', 'future' ) : $status;
+        $post_status_query = ( 'any' === $status ) ? array( 'publish', 'draft', 'pending', 'future' ) : $status;
 
         $args = [
             'post_type'              => $type,
@@ -273,7 +273,7 @@ class RankBixSEO_BulkEditor {
                 <input type="hidden" name="type" value="<?php echo esc_attr( $type ); ?>">
                 <input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search title or content…', 'rankbix-seo' ); ?>" class="rankbix-seo-input-medium">
                 <select name="post_status">
-                    <?php foreach ( [ 'any' => __( 'Any status', 'rankbix-seo' ), 'publish' => __( 'Published', 'rankbix-seo' ), 'draft' => __( 'Drafts', 'rankbix-seo' ), 'pending' => __( 'Pending', 'rankbix-seo' ), 'private' => __( 'Private', 'rankbix-seo' ) ] as $value => $label ) : ?>
+                    <?php foreach ( [ 'any' => __( 'Any status', 'rankbix-seo' ), 'publish' => __( 'Published', 'rankbix-seo' ), 'draft' => __( 'Drafts', 'rankbix-seo' ), 'pending' => __( 'Pending', 'rankbix-seo' ) ] as $value => $label ) : ?>
                         <option value="<?php echo esc_attr( $value ); ?>" <?php selected( $status, $value ); ?>><?php echo esc_html( $label ); ?></option>
                     <?php endforeach; ?>
                 </select>

@@ -226,43 +226,35 @@ class RankBixSEO_Schema {
     }
 
     private function breadcrumb_schema(): ?array {
-        $items    = [];
-        $position = 1;
-
-        $items[] = [
-            '@type'    => 'ListItem',
-            'position' => $position++,
-            'name'     => get_bloginfo( 'name' ),
-            'item'     => home_url( '/' ),
-        ];
-
-        if ( is_singular() ) {
-            global $post;
-            $cats = get_the_category( $post->ID );
-            if ( $cats ) {
-                $items[] = [
-                    '@type'    => 'ListItem',
-                    'position' => $position++,
-                    'name'     => $cats[0]->name,
-                    'item'     => get_category_link( $cats[0]->term_id ),
-                ];
-            }
-            $items[] = [
-                '@type'    => 'ListItem',
-                'position' => $position++,
-                'name'     => get_the_title( $post ),
-                'item'     => get_permalink( $post ),
-            ];
-        } elseif ( is_category() || is_tag() ) {
-            $items[] = [
-                '@type'    => 'ListItem',
-                'position' => $position++,
-                'name'     => single_term_title( '', false ),
-                'item'     => get_term_link( get_queried_object() ),
-            ];
+        // No meaningful breadcrumb trail for 404/search pages.
+        if ( is_404() || is_search() ) {
+            return null;
         }
 
-        if ( count( $items ) < 2 ) return null;
+        $trail = RankBixSEO_Breadcrumbs::build_trail();
+
+        if ( count( $trail ) < 2 ) {
+            return null;
+        }
+
+        $items    = [];
+        $position = 1;
+        foreach ( $trail as $item ) {
+            $url = $item['url'];
+            if ( null === $url ) {
+                // For the current page, resolve its canonical URL.
+                $url = is_singular() ? (string) get_permalink() : '';
+            }
+            $schema_item = [
+                '@type'    => 'ListItem',
+                'position' => $position++,
+                'name'     => $item['name'],
+            ];
+            if ( '' !== $url ) {
+                $schema_item['item'] = $url;
+            }
+            $items[] = $schema_item;
+        }
 
         return [
             '@context'        => 'https://schema.org',

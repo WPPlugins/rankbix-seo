@@ -3,6 +3,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class RankBixSEO_Meta {
 
+    private array $pre_update_data = [];
+
     public function __construct() {
         add_theme_support( 'title-tag' );
         add_filter( 'pre_get_document_title', [ $this, 'get_title' ], 99 );
@@ -21,6 +23,9 @@ class RankBixSEO_Meta {
         add_action( 'restrict_manage_posts',       [ $this, 'cornerstone_filter_dropdown' ] );
         add_filter( 'parse_query',                 [ $this, 'cornerstone_filter_query' ] );
         add_filter( 'rankbix_seo_calculate_post_score', [ $this, 'filter_get_post_score' ], 10, 2 );
+        add_action( 'pre_post_update', [ $this, 'capture_pre_update_permalink' ], 1, 2 );
+        add_action( 'save_post',       [ $this, 'maybe_create_slug_redirect' ], 9999, 3 );
+        add_action( 'admin_notices',   [ $this, 'slug_redirect_notice' ] );
     }
 
     public function filter_get_post_score( int $default, int $post_id ): int {
@@ -796,7 +801,7 @@ class RankBixSEO_Meta {
             } elseif ( is_front_page() && get_option( 'rankbix_seo_home_title', '' ) !== '' ) {
                 $title = $this->resolve_template( get_option( 'rankbix_seo_home_title' ), null, $sep, $sitename );
             } else {
-                $tpl = get_option( 'rankbix_seo_tpl_' . $post->post_type, '' );
+                $tpl   = get_option( 'rankbix_seo_tpl_' . $post->post_type, '' );
                 $title = $tpl
                     ? $this->resolve_template( $tpl, $post, $sep, $sitename )
                     : get_the_title() . " $sep $sitename";
@@ -804,6 +809,11 @@ class RankBixSEO_Meta {
         } elseif ( is_home() || is_front_page() ) {
             $saved = get_option( 'rankbix_seo_home_title', '' );
             $title = $saved !== '' ? $this->resolve_template( $saved, null, $sep, $sitename ) : "$sitename $sep " . get_bloginfo( 'description' );
+        } elseif ( is_post_type_archive() ) {
+            $tpl   = get_option( 'rankbix_seo_tpl_archive', '' );
+            $title = $tpl
+                ? $this->resolve_template( $tpl, null, $sep, $sitename )
+                : post_type_archive_title( '', false ) . " $sep $sitename";
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $tpl   = get_option( 'rankbix_seo_tpl_taxonomy', '' );
             $title = $tpl
@@ -815,9 +825,16 @@ class RankBixSEO_Meta {
         } elseif ( is_404() ) {
             $title = __( 'Page Not Found', 'rankbix-seo' ) . " $sep $sitename";
         } elseif ( is_author() ) {
-            $title = get_the_author() . " $sep $sitename";
+            $author = get_queried_object();
+            $title  = ( $author->display_name ?? get_the_author() ) . " $sep $sitename";
+        } elseif ( is_day() ) {
+            $title = get_the_date() . " $sep $sitename";
+        } elseif ( is_month() ) {
+            $title = get_the_date( 'F Y' ) . " $sep $sitename";
+        } elseif ( is_year() ) {
+            $title = get_the_date( 'Y' ) . " $sep $sitename";
         } else {
-            $title = get_bloginfo( 'name' );
+            $title = $sitename;
         }
 
         /**
@@ -839,6 +856,7 @@ class RankBixSEO_Meta {
             '%year%'      => gmdate( 'Y' ),
             '%month%'     => gmdate( 'F' ),
         ];
+
         if ( $post ) {
             $cats   = get_the_category( $post->ID );
             $tags   = get_the_tags( $post->ID );
@@ -850,10 +868,47 @@ class RankBixSEO_Meta {
             $vars['%tag%']        = $tags ? $tags[0]->name : '';
             $vars['%excerpt%']    = has_excerpt( $post ) ? get_the_excerpt( $post ) : wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '' );
         }
+
         if ( is_tax() || is_category() || is_tag() ) {
-            $vars['%term_title%'] = single_term_title( '', false );
+            $term_title           = (string) single_term_title( '', false );
+            $vars['%term_title%'] = $term_title;
+            // %post_title% on taxonomy pages falls back to the term title.
+            if ( ! isset( $vars['%post_title%'] ) ) {
+                $vars['%post_title%'] = $term_title;
+                $vars['%title%']      = $term_title;
+            }
         }
-        return trim( str_replace( array_keys( $vars ), array_values( $vars ), $tpl ) );
+
+        if ( is_post_type_archive() ) {
+            $archive_title           = (string) post_type_archive_title( '', false );
+            $vars['%post_title%']    = $archive_title;
+            $vars['%title%']         = $archive_title;
+            $vars['%archive_title%'] = $archive_title;
+            $vars['%term_title%']    = $archive_title;
+        }
+
+        if ( is_author() ) {
+            $obj                  = get_queried_object();
+            $author_name          = $obj->display_name ?? (string) get_the_author();
+            $vars['%post_title%'] = $author_name;
+            $vars['%title%']      = $author_name;
+            $vars['%author%']     = $vars['%author%'] ?? $author_name;
+        }
+
+        if ( is_date() ) {
+            $date_title           = is_day() ? get_the_date() : ( is_month() ? get_the_date( 'F Y' ) : get_the_date( 'Y' ) );
+            $vars['%post_title%'] = $date_title;
+            $vars['%title%']      = $date_title;
+        }
+
+        $result = str_replace( array_keys( $vars ), array_values( $vars ), $tpl );
+
+        // Strip any leftover unresolved %variable% placeholders.
+        $result = preg_replace( '/%[a-z_]+%/', '', $result );
+        // Collapse extra whitespace from removed placeholders.
+        $result = preg_replace( '/\s{2,}/', ' ', $result );
+
+        return trim( $result );
     }
 
     public function output_meta_tags(): void {
@@ -955,9 +1010,20 @@ class RankBixSEO_Meta {
         } elseif ( is_home() || is_front_page() ) {
             $saved = get_option( 'rankbix_seo_home_description', '' );
             $desc  = $saved !== '' ? $saved : get_bloginfo( 'description' );
+        } elseif ( is_post_type_archive() ) {
+            $pt_obj = get_queried_object();
+            $desc   = $pt_obj->description ?? '';
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $d    = term_description();
             $desc = $d ? wp_strip_all_tags( $d ) : '';
+        } elseif ( is_author() ) {
+            $author = get_queried_object();
+            $desc   = $author->description ?? '';
+        } elseif ( is_search() ) {
+            /* translators: %s: search query. */
+            $desc = sprintf( __( 'Search results for: %s', 'rankbix-seo' ), get_search_query() );
+        } elseif ( is_day() || is_month() || is_year() ) {
+            $desc = '';
         } else {
             $desc = '';
         }
@@ -1866,5 +1932,116 @@ class RankBixSEO_Meta {
         }
         arsort( $freq );
         return array_slice( array_keys( $freq ), 0, $limit );
+    }
+
+    /**
+     * Capture the current permalink before any plugin (e.g. Permalink Manager Pro) updates its URI table.
+     * Fires at priority 1 on pre_post_update — before the DB write and before save_post hooks.
+     */
+    public function capture_pre_update_permalink( int $post_id, array $data ): void {
+        if ( ! rankbix_seo_module( 'redirections' ) ) {
+            return;
+        }
+        $post = get_post( $post_id );
+        if ( ! $post ) {
+            return;
+        }
+        $pto = get_post_type_object( $post->post_type );
+        if ( ! $pto || ! $pto->public ) {
+            return;
+        }
+        // Only track posts that are currently published and will stay published.
+        $new_status = $data['post_status'] ?? $post->post_status;
+        if ( $post->post_status !== 'publish' || $new_status !== 'publish' ) {
+            return;
+        }
+        $this->pre_update_data[ $post_id ] = get_permalink( $post_id );
+    }
+
+    /**
+     * Auto-create a 301 redirect when a published post's permalink changes.
+     * Runs at priority 9999 on save_post — after third-party permalink plugins update their URI tables,
+     * so get_permalink() returns the real new URL even when Permalink Manager Pro is active.
+     */
+    public function maybe_create_slug_redirect( int $post_id, WP_Post $post, bool $update ): void {
+        $old_url = $this->pre_update_data[ $post_id ] ?? null;
+        unset( $this->pre_update_data[ $post_id ] );
+
+        if ( ! $old_url || ! $update ) {
+            return;
+        }
+
+        $new_url = get_permalink( $post_id );
+
+        if ( ! $new_url ) {
+            return;
+        }
+
+        $old_path = trailingslashit( (string) wp_parse_url( $old_url, PHP_URL_PATH ) );
+        $new_path = trailingslashit( (string) wp_parse_url( $new_url, PHP_URL_PATH ) );
+
+        if ( $old_path === $new_path || $old_path === '/' ) {
+            return;
+        }
+
+        global $wpdb;
+        $table = $wpdb->prefix . 'rankbix_seo_redirects';
+
+        // Skip if a redirect from the old path already exists.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        if ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE from_url = %s LIMIT 1", $old_path ) ) ) {
+            return;
+        }
+
+        // Remove any stale reverse redirect (new->old) to prevent a redirect loop.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        $wpdb->delete( $table, [ 'from_url' => $new_path, 'to_url' => $old_path ] );
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+        $wpdb->insert(
+            $table,
+            [
+                'from_url'      => $old_path,
+                'to_url'        => $new_path,
+                'redirect_type' => 301,
+                'enabled'       => 1,
+                'notes'         => __( 'Auto-created: slug change', 'rankbix-seo' ),
+            ],
+            [ '%s', '%s', '%d', '%d', '%s' ]
+        );
+
+        if ( $wpdb->insert_id ) {
+            set_transient(
+                'rankbix_slug_redirect_' . get_current_user_id(),
+                [ 'old' => $old_path, 'new' => $new_path ],
+                60
+            );
+        }
+    }
+
+    /**
+     * Show a one-time admin notice after an auto-redirect is created on slug change.
+     */
+    public function slug_redirect_notice(): void {
+        $uid  = get_current_user_id();
+        $data = get_transient( 'rankbix_slug_redirect_' . $uid );
+        if ( ! $data ) {
+            return;
+        }
+        delete_transient( 'rankbix_slug_redirect_' . $uid );
+
+        $redir_url = admin_url( 'admin.php?page=rankbix-seo-redirections' );
+        echo '<div class="notice notice-success is-dismissible"><p>';
+        echo wp_kses(
+            sprintf(
+                /* translators: 1: old URL path, 2: new URL path */
+                __( 'Rank Bix SEO: Permalink changed — a 301 redirect from %1$s to %2$s was created automatically.', 'rankbix-seo' ),
+                '<code>' . esc_html( $data['old'] ) . '</code>',
+                '<code>' . esc_html( $data['new'] ) . '</code>'
+            ),
+            [ 'code' => [] ]
+        );
+        echo ' <a href="' . esc_url( $redir_url ) . '">' . esc_html__( 'View Redirections', 'rankbix-seo' ) . '</a>';
+        echo '</p></div>';
     }
 }

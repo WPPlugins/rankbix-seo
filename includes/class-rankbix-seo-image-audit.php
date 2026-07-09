@@ -33,8 +33,8 @@ class RankBixSEO_ImageAudit {
     public function add_menu(): void {
         add_submenu_page(
             'rankbix-seo',
-            __( 'Image Alt Audit', 'rankbix-seo' ),
-            __( 'Image Alt Audit', 'rankbix-seo' ),
+            __( 'Image SEO', 'rankbix-seo' ),
+            __( 'Image SEO', 'rankbix-seo' ),
             'manage_options',
             'rankbix-seo-image-audit',
             [ $this, 'render_page' ]
@@ -115,9 +115,10 @@ class RankBixSEO_ImageAudit {
     public function render_page(): void {
         if ( ! current_user_can( 'manage_options' ) ) return;
 
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only filter/pagination; no state change.
-        $filter = isset( $_GET['alt_filter'] ) ? sanitize_key( wp_unslash( $_GET['alt_filter'] ) ) : 'missing';
-        $paged  = max( 1, absint( $_GET['paged'] ?? 1 ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Integer; no backslashes possible.
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only navigation; no state change.
+        $active_tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'audit';
+        $filter     = isset( $_GET['alt_filter'] ) ? sanitize_key( wp_unslash( $_GET['alt_filter'] ) ) : 'missing';
+        $paged      = max( 1, absint( $_GET['paged'] ?? 1 ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Integer; no backslashes possible.
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
         $per_page = self::PER_PAGE;
 
@@ -181,7 +182,35 @@ class RankBixSEO_ImageAudit {
         $missing_color = $missing_count > 0 ? '#c0392b' : '#27ae60';
         $done_color    = $pct >= 80 ? '#27ae60' : ( $pct >= 50 ? '#e67e22' : '#c0392b' );
 
-        RankBixSEO_Admin::header( 'rankbix-seo-image-audit', __( 'Image Alt Audit', 'rankbix-seo' ), __( 'Find and fix missing alt attributes across your entire media library.', 'rankbix-seo' ) );
+        RankBixSEO_Admin::header( 'rankbix-seo-image-audit', __( 'Image SEO', 'rankbix-seo' ), __( 'Audit and fix missing alt attributes across your media library.', 'rankbix-seo' ) );
+
+        // Tab bar — only rendered when pro registers extra tabs via filter.
+        $extra_tabs = (array) apply_filters( 'rankbix_image_seo_tabs', [] );
+        if ( ! empty( $extra_tabs ) ) {
+            echo '<div class="rankbix-seo-tabs">';
+            printf(
+                '<a href="%s" class="rankbix-seo-tab%s">%s</a>',
+                esc_url( admin_url( 'admin.php?page=rankbix-seo-image-audit' ) ),
+                $active_tab === 'audit' ? ' active' : '',
+                esc_html__( 'Alt Audit', 'rankbix-seo' )
+            );
+            foreach ( $extra_tabs as $key => $label ) {
+                printf(
+                    '<a href="%s" class="rankbix-seo-tab%s">%s</a>',
+                    esc_url( admin_url( 'admin.php?page=rankbix-seo-image-audit&tab=' . $key ) ),
+                    $active_tab === $key ? ' active' : '',
+                    esc_html( $label )
+                );
+            }
+            echo '</div>';
+        }
+
+        // Non-audit tab: delegate to pro and exit.
+        if ( $active_tab !== 'audit' ) {
+            do_action( 'rankbix_image_seo_tab_panel', $active_tab );
+            RankBixSEO_Admin::footer();
+            return;
+        }
         ?>
 
         <!-- Stats -->

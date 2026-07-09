@@ -1,113 +1,276 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) {
-    exit;
+	exit;
 }
 
 class RankBixSEO_Breadcrumbs {
 
-    public function __construct() {
-        add_shortcode( 'rankbix_seo_breadcrumbs', [ $this, 'shortcode' ] );
-        add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
-    }
+	public function __construct() {
+		add_shortcode( 'rankbix_seo_breadcrumbs', [ $this, 'shortcode' ] );
+		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
+	}
 
-    public function enqueue_assets(): void {
-        wp_enqueue_style( 'rankbix-seo-frontend', RANKBIX_SEO_URL . 'assets/css/frontend.css', [], RANKBIX_SEO_VERSION );
-    }
+	public function enqueue_assets(): void {
+		wp_enqueue_style( 'rankbix-seo-frontend', RANKBIX_SEO_URL . 'assets/css/frontend.css', [], RANKBIX_SEO_VERSION );
+		$css = (string) apply_filters( 'rankbix_seo_breadcrumb_inline_css', '' );
+		if ( '' !== $css ) {
+			wp_add_inline_style( 'rankbix-seo-frontend', $css );
+		}
+	}
 
-    public function shortcode(): string {
-        return $this->render();
-    }
+	public function shortcode(): string {
+		return $this->render();
+	}
 
-    public function render(): string {
-        /**
-         * Filter the breadcrumb separator string.
-         *
-         * @since 1.3.0
-         * @param string $sep The separator between breadcrumb items.
-         */
-        $sep_raw   = (string) apply_filters( 'rankbix_seo_breadcrumb_separator', get_option( 'rankbix_seo_breadcrumb_sep', ' &rsaquo; ' ) );
-        $sep       = html_entity_decode( $sep_raw, ENT_QUOTES, 'UTF-8' );
-        $parts = [];
+	/**
+	 * Build the structured breadcrumb trail.
+	 *
+	 * Returns an array of items: [ 'name' => string, 'url' => string|null ].
+	 * The last item always has url = null (current page - rendered without a link).
+	 * Public and static so the schema class can reuse it without re-registering hooks.
+	 *
+	 * @return array<int, array{name: string, url: string|null}>
+	 */
+	public static function build_trail(): array {
+		$home_label   = trim( (string) get_option( 'rankbix_seo_breadcrumb_home_label', '' ) );
+		$show_archive = (bool) get_option( 'rankbix_seo_breadcrumb_show_archive', 0 );
 
-        $parts[] = '<a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html( get_bloginfo( 'name' ) ) . '</a>';
+		if ( '' === $home_label ) {
+			$home_label = get_bloginfo( 'name' );
+		}
 
-        if ( is_singular() ) {
-            global $post;
-            if ( is_singular( 'post' ) ) {
-                $cats = get_the_category( $post->ID );
-                if ( $cats ) {
-                    $cat       = $cats[0];
-                    $ancestors = [];
-                    while ( $cat->parent ) {
-                        $parent = get_category( $cat->parent );
-                        if ( ! $parent || is_wp_error( $parent ) ) {
-                            break;
-                        }
-                        $ancestors[] = $parent;
-                        $cat         = $parent;
-                    }
-                    foreach ( array_reverse( $ancestors ) as $anc ) {
-                        $parts[] = '<a href="' . esc_url( get_category_link( $anc ) ) . '">' . esc_html( $anc->name ) . '</a>';
-                    }
-                    $parts[] = '<a href="' . esc_url( get_category_link( $cats[0] ) ) . '">' . esc_html( $cats[0]->name ) . '</a>';
-                }
-            } elseif ( $post->post_parent ) {
-                $ancestors = array_reverse( get_post_ancestors( $post ) );
-                foreach ( $ancestors as $ancestor_id ) {
-                    $parts[] = '<a href="' . esc_url( get_permalink( $ancestor_id ) ) . '">' . esc_html( get_the_title( $ancestor_id ) ?: __( 'Untitled', 'rankbix-seo' ) ) . '</a>';
-                }
-            }
-            $parts[] = '<span class="current">' . esc_html( get_the_title( $post ) ?: __( 'Untitled', 'rankbix-seo' ) ) . '</span>';
+		if ( is_front_page() ) {
+			return [];
+		}
 
-        } elseif ( is_category() || is_tag() || is_tax() ) {
-            $parts[] = '<span class="current">' . esc_html( single_term_title( '', false ) ) . '</span>';
+		$trail   = [];
+		$trail[] = [ 'name' => $home_label, 'url' => home_url( '/' ) ];
 
-        } elseif ( is_search() ) {
-            /* translators: %s: search query. */
-            $parts[] = '<span class="current">' . esc_html( sprintf( __( 'Search: %s', 'rankbix-seo' ), get_search_query() ) ) . '</span>';
+		if ( is_singular() ) {
+			global $post;
+			$pt     = get_post_type( $post );
+			$pt_obj = get_post_type_object( $pt );
 
-        } elseif ( is_404() ) {
-            $parts[] = '<span class="current">' . esc_html__( 'Page Not Found', 'rankbix-seo' ) . '</span>';
+			// ---- WooCommerce product ----
+			if ( 'product' === $pt && class_exists( 'WooCommerce' ) ) {
+				if ( $show_archive ) {
+					$shop_id = (int) get_option( 'woocommerce_shop_page_id', 0 );
+					if ( $shop_id > 0 ) {
+						$trail[] = [
+							'name' => get_the_title( $shop_id ),
+							'url'  => (string) get_permalink( $shop_id ),
+						];
+					}
+				}
+				$terms = get_the_terms( $post->ID, 'product_cat' );
+				if ( $terms && ! is_wp_error( $terms ) ) {
+					$cat = self::deepest_term( $terms, 'product_cat' );
+					foreach ( array_reverse( get_ancestors( $cat->term_id, 'product_cat', 'taxonomy' ) ) as $anc_id ) {
+						$anc = get_term( $anc_id, 'product_cat' );
+						if ( $anc && ! is_wp_error( $anc ) ) {
+							$trail[] = [ 'name' => $anc->name, 'url' => (string) get_term_link( $anc ) ];
+						}
+					}
+					$trail[] = [ 'name' => $cat->name, 'url' => (string) get_term_link( $cat ) ];
+				}
 
-        } elseif ( is_author() ) {
-            $parts[] = '<span class="current">' . esc_html( get_the_author() ) . '</span>';
-        }
+			// ---- Standard blog post ----
+			} elseif ( 'post' === $pt ) {
+				if ( $show_archive ) {
+					$blog_id = (int) get_option( 'page_for_posts', 0 );
+					if ( $blog_id > 0 ) {
+						$trail[] = [
+							'name' => get_the_title( $blog_id ),
+							'url'  => (string) get_permalink( $blog_id ),
+						];
+					}
+				}
+				$cats = get_the_category( $post->ID );
+				if ( $cats ) {
+					$cat = self::deepest_term( $cats, 'category' );
+					foreach ( array_reverse( get_ancestors( $cat->term_id, 'category', 'taxonomy' ) ) as $anc_id ) {
+						$anc = get_term( $anc_id, 'category' );
+						if ( $anc && ! is_wp_error( $anc ) ) {
+							$trail[] = [ 'name' => $anc->name, 'url' => get_category_link( $anc ) ];
+						}
+					}
+					$trail[] = [ 'name' => $cat->name, 'url' => get_category_link( $cat ) ];
+				}
 
-        /**
-         * Filter the breadcrumb items array before it is rendered to HTML.
-         * Each item is an HTML string (an <a> tag or <span class="current">).
-         * You can prepend, append, or remove items here.
-         *
-         * @since 1.3.0
-         * @param string[] $parts Array of HTML breadcrumb item strings.
-         * @param string   $sep   The separator string.
-         */
-        $parts = (array) apply_filters( 'rankbix_seo_breadcrumb_items', $parts, $sep );
+			// ---- Hierarchical page ----
+			} elseif ( $post->post_parent ) {
+				foreach ( array_reverse( get_post_ancestors( $post ) ) as $anc_id ) {
+					$trail[] = [
+						'name' => get_the_title( $anc_id ) ?: __( 'Untitled', 'rankbix-seo' ),
+						'url'  => (string) get_permalink( $anc_id ),
+					];
+				}
 
-        if ( count( $parts ) < 2 ) return '';
+			// ---- Custom post type ----
+			} else {
+				if ( $show_archive && $pt_obj && $pt_obj->has_archive ) {
+					$archive_url = get_post_type_archive_link( $pt );
+					if ( $archive_url ) {
+						$trail[] = [
+							'name' => $pt_obj->labels->name,
+							'url'  => $archive_url,
+						];
+					}
+				}
+				// First hierarchical public taxonomy path.
+				foreach ( get_object_taxonomies( $pt, 'objects' ) as $tax ) {
+					if ( ! $tax->hierarchical || ! $tax->public ) {
+						continue;
+					}
+					$terms = get_the_terms( $post->ID, $tax->name );
+					if ( ! $terms || is_wp_error( $terms ) ) {
+						continue;
+					}
+					$term = self::deepest_term( $terms, $tax->name );
+					foreach ( array_reverse( get_ancestors( $term->term_id, $tax->name, 'taxonomy' ) ) as $anc_id ) {
+						$anc = get_term( $anc_id, $tax->name );
+						if ( $anc && ! is_wp_error( $anc ) ) {
+							$trail[] = [ 'name' => $anc->name, 'url' => (string) get_term_link( $anc ) ];
+						}
+					}
+					$trail[] = [ 'name' => $term->name, 'url' => (string) get_term_link( $term ) ];
+					break;
+				}
+			}
 
-        // Render items without inline separators; add a data-sep attribute to each <li>
-        $list_items = array_map( function( $item ) use ( $sep ) {
-            return '<li data-sep="' . esc_attr( $sep ) . '">' . $item . '</li>';
-        }, $parts );
+			$trail[] = [
+				'name' => get_the_title( $post ) ?: __( 'Untitled', 'rankbix-seo' ),
+				'url'  => null,
+			];
 
-        $html = '<nav class="rankbix-seo-breadcrumbs" aria-label="Breadcrumb" data-sep="' . esc_attr( $sep ) . '"><ol>'
-            . implode( '', $list_items )
-            . '</ol></nav>';
+		} elseif ( is_post_type_archive() ) {
+			$pt_obj  = get_queried_object();
+			$trail[] = [
+				'name' => $pt_obj->labels->name ?? post_type_archive_title( '', false ),
+				'url'  => null,
+			];
 
-        /**
-         * Filter the final breadcrumb HTML string.
-         *
-         * @since 1.3.0
-         * @param string   $html  The rendered breadcrumb HTML.
-         * @param string[] $parts The breadcrumb item strings.
-         * @param string   $sep   The separator string.
-         */
-        return (string) apply_filters( 'rankbix_seo_breadcrumb_html', $html, $parts, $sep );
-    }
+		} elseif ( is_category() || is_tag() || is_tax() ) {
+			$term = get_queried_object();
+			if ( $term && ! empty( $term->parent ) ) {
+				foreach ( array_reverse( get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' ) ) as $anc_id ) {
+					$anc = get_term( $anc_id, $term->taxonomy );
+					if ( $anc && ! is_wp_error( $anc ) ) {
+						$trail[] = [ 'name' => $anc->name, 'url' => (string) get_term_link( $anc ) ];
+					}
+				}
+			}
+			$trail[] = [ 'name' => single_term_title( '', false ), 'url' => null ];
+
+		} elseif ( is_date() ) {
+			if ( is_day() ) {
+				$trail[] = [ 'name' => get_the_date( 'Y' ), 'url' => get_year_link( (int) get_the_date( 'Y' ) ) ];
+				$trail[] = [ 'name' => get_the_date( 'F' ), 'url' => get_month_link( (int) get_the_date( 'Y' ), (int) get_the_date( 'm' ) ) ];
+				$trail[] = [ 'name' => get_the_date( 'j' ), 'url' => null ];
+			} elseif ( is_month() ) {
+				$trail[] = [ 'name' => get_the_date( 'Y' ), 'url' => get_year_link( (int) get_the_date( 'Y' ) ) ];
+				$trail[] = [ 'name' => get_the_date( 'F' ), 'url' => null ];
+			} else {
+				$trail[] = [ 'name' => get_the_date( 'Y' ), 'url' => null ];
+			}
+
+		} elseif ( is_search() ) {
+			/* translators: %s: search query. */
+			$trail[] = [ 'name' => sprintf( __( 'Search: %s', 'rankbix-seo' ), get_search_query() ), 'url' => null ];
+
+		} elseif ( is_404() ) {
+			$trail[] = [ 'name' => __( 'Page Not Found', 'rankbix-seo' ), 'url' => null ];
+
+		} elseif ( is_author() ) {
+			$author  = get_queried_object();
+			$trail[] = [ 'name' => $author->display_name ?? get_the_author(), 'url' => null ];
+		}
+
+		/**
+		 * Filter the structured breadcrumb trail before rendering.
+		 *
+		 * @param array<int, array{name: string, url: string|null}> $trail Array of breadcrumb items.
+		 */
+		return (array) apply_filters( 'rankbix_seo_breadcrumb_trail', $trail );
+	}
+
+	public function render(): string {
+		$sep_raw = (string) apply_filters(
+			'rankbix_seo_breadcrumb_separator',
+			get_option( 'rankbix_seo_breadcrumb_sep', ' › ' )
+		);
+		$sep    = html_entity_decode( $sep_raw, ENT_QUOTES, 'UTF-8' );
+		$prefix = trim( (string) get_option( 'rankbix_seo_breadcrumb_prefix', '' ) );
+
+		$trail = self::build_trail();
+
+		if ( count( $trail ) < 2 ) {
+			return '';
+		}
+
+		// Convert structured trail to HTML parts (preserves backward-compat filter).
+		$html_parts = [];
+		$last_idx   = count( $trail ) - 1;
+		foreach ( $trail as $idx => $item ) {
+			if ( null === $item['url'] || $idx === $last_idx ) {
+				$html_parts[] = '<span class="current">' . esc_html( $item['name'] ) . '</span>';
+			} else {
+				$html_parts[] = '<a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['name'] ) . '</a>';
+			}
+		}
+
+		/**
+		 * Filter the breadcrumb items array (HTML strings) before rendering.
+		 *
+		 * @param string[] $html_parts Array of HTML strings per item.
+		 * @param string   $sep        Separator string.
+		 */
+		$html_parts = (array) apply_filters( 'rankbix_seo_breadcrumb_items', $html_parts, $sep );
+
+		$list_items = '';
+		$part_count = count( $html_parts );
+		foreach ( $html_parts as $i => $part ) {
+			$aria        = ( $i === $part_count - 1 ) ? ' aria-current="page"' : '';
+			$list_items .= '<li' . $aria . ' data-sep="' . esc_attr( $sep ) . '">' . $part . '</li>';
+		}
+
+		$prefix_html = ( '' !== $prefix )
+			? '<span class="rankbix-seo-bc-prefix">' . esc_html( $prefix ) . '</span>'
+			: '';
+
+		$html = '<nav class="rankbix-seo-breadcrumbs" aria-label="' . esc_attr__( 'Breadcrumb', 'rankbix-seo' ) . '" data-sep="' . esc_attr( $sep ) . '">'
+			. $prefix_html
+			. '<ol>' . $list_items . '</ol>'
+			. '</nav>';
+
+		/**
+		 * Filter the final breadcrumb HTML string.
+		 *
+		 * @param string   $html       The rendered breadcrumb HTML.
+		 * @param string[] $html_parts The breadcrumb item HTML strings.
+		 * @param string   $sep        The separator string.
+		 */
+		return (string) apply_filters( 'rankbix_seo_breadcrumb_html', $html, $html_parts, $sep );
+	}
+
+	/**
+	 * Return the term with the most ancestors (deepest in the hierarchy).
+	 */
+	private static function deepest_term( array $terms, string $taxonomy ): object {
+		$deepest   = $terms[0];
+		$max_depth = 0;
+		foreach ( $terms as $term ) {
+			$depth = count( get_ancestors( $term->term_id, $taxonomy, 'taxonomy' ) );
+			if ( $depth > $max_depth ) {
+				$max_depth = $depth;
+				$deepest   = $term;
+			}
+		}
+		return $deepest;
+	}
 }
 
 function rankbix_seo_breadcrumbs(): void {
-    $bc = new RankBixSEO_Breadcrumbs();
-    echo wp_kses_post( $bc->render() );
+	$bc = new RankBixSEO_Breadcrumbs();
+	echo wp_kses_post( $bc->render() );
 }

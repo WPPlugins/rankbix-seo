@@ -23,7 +23,8 @@ class RankBixSEO_TOC {
         }
     }
 
-    public function add_heading_ids( string $content ): string {
+    public function add_heading_ids( ?string $content ): string {
+        if ( ! $content ) return (string) $content;
         if ( ! is_singular() ) return $content;
         $used_ids = [];
         return preg_replace_callback(
@@ -51,7 +52,8 @@ class RankBixSEO_TOC {
         return $this->build_toc( $post->post_content, (int) $atts['depth'], (int) $atts['min'], $atts['title'] );
     }
 
-    public function maybe_auto_insert( string $content ): string {
+    public function maybe_auto_insert( ?string $content ): string {
+        if ( ! $content ) return (string) $content;
         if ( ! is_singular() ) return $content;
         global $post;
         if ( ! $post ) return $content;
