@@ -607,6 +607,10 @@ class RankBixSEO_Admin {
             'rankbix_seo_local_country', 'rankbix_seo_local_lat', 'rankbix_seo_local_lng',
             'rankbix_seo_sitemap_enabled', 'rankbix_seo_sitemap_format', 'rankbix_seo_keyword_analysis',
             'rankbix_seo_img_alt_template', 'rankbix_seo_img_title_template',
+            'rankbix_seo_twitter_site', 'rankbix_seo_fb_app_id',
+            'rankbix_seo_noindex_author', 'rankbix_seo_noindex_date', 'rankbix_seo_noindex_attachment',
+            'rankbix_seo_max_snippet', 'rankbix_seo_max_image_preview', 'rankbix_seo_max_video_preview',
+            'rankbix_seo_org_type', 'rankbix_seo_org_name', 'rankbix_seo_org_url',
         ];
         foreach ( $text_options as $opt ) {
             register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => 'sanitize_text_field' ] );
@@ -632,6 +636,19 @@ class RankBixSEO_Admin {
 
         // Delete all data on uninstall — default 0 (No) so accidental uninstalls never lose data
         register_setting( 'rankbix_seo_group', 'rankbix_seo_delete_on_uninstall', [ 'sanitize_callback' => 'absint' ] );
+
+        // Organization logo attachment ID
+        register_setting( 'rankbix_seo_group', 'rankbix_seo_org_logo', [ 'sanitize_callback' => 'absint' ] );
+
+        // Sitemap post-type exclusions (serialized array)
+        register_setting( 'rankbix_seo_group', 'rankbix_seo_sitemap_exclude_types', [
+            'sanitize_callback' => function( $val ) {
+                return is_array( $val ) ? array_map( 'sanitize_key', $val ) : [];
+            },
+        ] );
+
+        // Organization social profiles (one URL per line)
+        register_setting( 'rankbix_seo_group', 'rankbix_seo_org_social', [ 'sanitize_callback' => 'sanitize_textarea_field' ] );
 
         // Breadcrumb: show post/CPT archive page in trail
         register_setting( 'rankbix_seo_group', 'rankbix_seo_breadcrumb_show_archive', [ 'sanitize_callback' => 'absint' ] );
@@ -1458,6 +1475,68 @@ class RankBixSEO_Admin {
                 </div>
                 <div class="rankbix-seo-tip"><strong>Image priority:</strong> Custom OG per post → Featured image → 1st content image → Default image above</div>
             </div>
+            <div class="rankbix-seo-card">
+                <h3><?php esc_html_e( 'Social Accounts', 'rankbix-seo' ); ?></h3>
+                <div class="rankbix-seo-field">
+                    <label><?php esc_html_e( 'Twitter / X Site Handle', 'rankbix-seo' ); ?></label>
+                    <input type="text" name="rankbix_seo_twitter_site" value="<?php echo esc_attr( get_option( 'rankbix_seo_twitter_site' ) ); ?>" placeholder="@yourbrand">
+                    <div class="desc"><?php esc_html_e( 'Output as twitter:site. Include the @ sign. Identifies your brand on Twitter/X Cards.', 'rankbix-seo' ); ?></div>
+                </div>
+                <div class="rankbix-seo-field">
+                    <label><?php esc_html_e( 'Facebook App ID', 'rankbix-seo' ); ?></label>
+                    <input type="text" name="rankbix_seo_fb_app_id" value="<?php echo esc_attr( get_option( 'rankbix_seo_fb_app_id' ) ); ?>" placeholder="123456789012345">
+                    <div class="desc"><?php esc_html_e( 'Output as fb:app_id. Required for Facebook Insights and proper Open Graph attribution. Get it from developers.facebook.com.', 'rankbix-seo' ); ?></div>
+                </div>
+            </div>
+            <div class="rankbix-seo-card">
+                <h3><?php esc_html_e( 'Organization / Person', 'rankbix-seo' ); ?> <small style="font-weight:400;color:#777"><?php esc_html_e( 'Knowledge Graph', 'rankbix-seo' ); ?></small></h3>
+                <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'Output an Organization or Person JSON-LD block on your homepage to power Google\'s Knowledge Panel for your brand.', 'rankbix-seo' ); ?></div>
+                <div class="rankbix-seo-field">
+                    <label><?php esc_html_e( 'This site represents a', 'rankbix-seo' ); ?></label>
+                    <select name="rankbix_seo_org_type">
+                        <option value="" <?php selected( get_option( 'rankbix_seo_org_type' ), '' ); ?>><?php esc_html_e( '-- Disabled --', 'rankbix-seo' ); ?></option>
+                        <option value="Organization" <?php selected( get_option( 'rankbix_seo_org_type' ), 'Organization' ); ?>><?php esc_html_e( 'Organization / Brand / Business', 'rankbix-seo' ); ?></option>
+                        <option value="Person" <?php selected( get_option( 'rankbix_seo_org_type' ), 'Person' ); ?>><?php esc_html_e( 'Person / Individual / Blogger', 'rankbix-seo' ); ?></option>
+                    </select>
+                </div>
+                <div class="rankbix-seo-field">
+                    <label><?php esc_html_e( 'Name', 'rankbix-seo' ); ?></label>
+                    <input type="text" name="rankbix_seo_org_name" value="<?php echo esc_attr( get_option( 'rankbix_seo_org_name' ) ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
+                    <div class="desc"><?php esc_html_e( 'Your brand or personal name. Defaults to site name if empty.', 'rankbix-seo' ); ?></div>
+                </div>
+                <div class="rankbix-seo-field">
+                    <label><?php esc_html_e( 'Logo', 'rankbix-seo' ); ?></label>
+                    <?php
+                    $org_logo_id  = (int) get_option( 'rankbix_seo_org_logo' );
+                    $org_logo_url = $org_logo_id ? wp_get_attachment_image_url( $org_logo_id, 'medium' ) : '';
+                    ?>
+                    <div class="rankbix-seo-flex-wrap">
+                        <input type="hidden" id="rankbix_seo_org_logo" name="rankbix_seo_org_logo" value="<?php echo esc_attr( $org_logo_id ); ?>">
+                        <div id="rankbix_seo_org_logo_preview" class="rankbix-seo-flex">
+                            <?php if ( $org_logo_url ): ?>
+                                <img id="rankbix_seo_org_logo_img" src="<?php echo esc_url( $org_logo_url ); ?>" class="rankbix-seo-img-preview">
+                            <?php else: ?>
+                                <span id="rankbix_seo_org_logo_placeholder" class="desc"><?php esc_html_e( 'No logo set', 'rankbix-seo' ); ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="rankbix-seo-flex">
+                            <button type="button" class="button" onclick="rmsOrgLogo()"><?php esc_html_e( 'Choose Logo', 'rankbix-seo' ); ?></button>
+                            <button type="button" class="button" onclick="rmsRemoveOrgLogo()"><?php esc_html_e( 'Remove', 'rankbix-seo' ); ?></button>
+                        </div>
+                    </div>
+                    <div class="desc"><?php esc_html_e( 'Recommended: at least 112×112px, any format. Used in Google Knowledge Panel.', 'rankbix-seo' ); ?></div>
+                </div>
+                <div class="rankbix-seo-field">
+                    <label><?php esc_html_e( 'Website URL', 'rankbix-seo' ); ?></label>
+                    <input type="text" name="rankbix_seo_org_url" value="<?php echo esc_attr( get_option( 'rankbix_seo_org_url' ) ); ?>" placeholder="<?php echo esc_url( home_url( '/' ) ); ?>">
+                    <div class="desc"><?php esc_html_e( 'Defaults to your site URL if empty.', 'rankbix-seo' ); ?></div>
+                </div>
+                <div class="rankbix-seo-field">
+                    <label><?php esc_html_e( 'Social Profile URLs', 'rankbix-seo' ); ?></label>
+                    <textarea name="rankbix_seo_org_social" rows="5" style="width:100%;font-family:monospace;font-size:13px"><?php echo esc_textarea( get_option( 'rankbix_seo_org_social' ) ); ?></textarea>
+                    <div class="desc"><?php esc_html_e( 'One URL per line - Facebook, Twitter/X, LinkedIn, Instagram, YouTube, etc. Added to the sameAs property of your Knowledge Graph schema.', 'rankbix-seo' ); ?></div>
+                </div>
+            </div>
         </div>
         <?php
     }
@@ -1527,6 +1606,23 @@ class RankBixSEO_Admin {
                     </ul>
                 </div>
                 <div class="rankbix-seo-tip"><?php esc_html_e( 'Posts marked Noindex in the SEO meta box are automatically excluded from the sitemap.', 'rankbix-seo' ); ?></div>
+            </div>
+            <div class="rankbix-seo-card">
+                <h3><?php esc_html_e( 'Exclude Post Types', 'rankbix-seo' ); ?></h3>
+                <div class="rankbix-seo-field">
+                    <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'Check any post type to remove it entirely from the XML sitemap. Pages and posts are included by default.', 'rankbix-seo' ); ?></div>
+                    <?php
+                    $excluded_types = (array) get_option( 'rankbix_seo_sitemap_exclude_types', [] );
+                    foreach ( get_post_types( [ 'public' => true ], 'objects' ) as $pt ) :
+                        if ( $pt->name === 'attachment' ) continue;
+                    ?>
+                    <label class="rankbix-seo-check-row">
+                        <input type="checkbox" name="rankbix_seo_sitemap_exclude_types[]" value="<?php echo esc_attr( $pt->name ); ?>" <?php checked( in_array( $pt->name, $excluded_types, true ), true ); ?>>
+                        <?php echo esc_html( $pt->label ); ?> <code class="rankbix-seo-slug"><?php echo esc_html( $pt->name ); ?></code>
+                    </label>
+                    <?php endforeach; ?>
+                    <input type="hidden" name="rankbix_seo_sitemap_exclude_types_submitted" value="1">
+                </div>
             </div>
             <div class="rankbix-seo-card">
                 <h3><?php esc_html_e( 'Sitemap Settings', 'rankbix-seo' ); ?></h3>
@@ -2241,12 +2337,36 @@ class RankBixSEO_Admin {
             <div class="rankbix-seo-card">
                 <h3>Robots &amp; Indexing</h3>
                 <div class="rankbix-seo-field">
-                    <label><input type="hidden" name="rankbix_seo_noindex_search" value="0"><input type="checkbox" name="rankbix_seo_noindex_search" value="1" <?php checked(get_option('rankbix_seo_noindex_search',1),'1'); ?>> <?php esc_html_e( 'Noindex search result pages', 'rankbix-seo' ); ?></label>
-                    <div class="desc"><?php esc_html_e( 'Adds a "noindex" meta tag to /?s= search result pages so Google does not index them. Recommended: search pages have no unique SEO value and waste crawl budget.', 'rankbix-seo' ); ?></div>
+                    <label><strong><?php esc_html_e( 'Auto-noindex Archive Pages', 'rankbix-seo' ); ?></strong></label>
+                    <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'These page types typically contain thin or duplicate content. Noindexing them focuses crawl budget on your real content pages.', 'rankbix-seo' ); ?></div>
+                    <label class="rankbix-seo-check-row"><input type="hidden" name="rankbix_seo_noindex_search" value="0"><input type="checkbox" name="rankbix_seo_noindex_search" value="1" <?php checked( get_option( 'rankbix_seo_noindex_search', 1 ), '1' ); ?>> <?php esc_html_e( 'Search results (?s=)', 'rankbix-seo' ); ?></label>
+                    <label class="rankbix-seo-check-row"><input type="hidden" name="rankbix_seo_noindex_author" value="0"><input type="checkbox" name="rankbix_seo_noindex_author" value="1" <?php checked( get_option( 'rankbix_seo_noindex_author', get_option( 'rankbix_seo_noindex_archives', 1 ) ), '1' ); ?>> <?php esc_html_e( 'Author archives (/author/name/)', 'rankbix-seo' ); ?></label>
+                    <label class="rankbix-seo-check-row"><input type="hidden" name="rankbix_seo_noindex_date" value="0"><input type="checkbox" name="rankbix_seo_noindex_date" value="1" <?php checked( get_option( 'rankbix_seo_noindex_date', get_option( 'rankbix_seo_noindex_archives', 1 ) ), '1' ); ?>> <?php esc_html_e( 'Date archives (/2024/01/)', 'rankbix-seo' ); ?></label>
+                    <label class="rankbix-seo-check-row"><input type="hidden" name="rankbix_seo_noindex_attachment" value="0"><input type="checkbox" name="rankbix_seo_noindex_attachment" value="1" <?php checked( get_option( 'rankbix_seo_noindex_attachment', 1 ), '1' ); ?>> <?php esc_html_e( 'Media attachment pages (/attachment/file-name/)', 'rankbix-seo' ); ?></label>
                 </div>
                 <div class="rankbix-seo-field">
-                    <label><input type="hidden" name="rankbix_seo_noindex_archives" value="0"><input type="checkbox" name="rankbix_seo_noindex_archives" value="1" <?php checked(get_option('rankbix_seo_noindex_archives',1),'1'); ?>> <?php esc_html_e( 'Noindex date & author archives', 'rankbix-seo' ); ?></label>
-                    <div class="desc"><?php esc_html_e( 'Adds a "noindex" meta tag to /2024/01/ date archives and /author/name/ pages. Recommended for most sites. These pages duplicate content found on your posts and categories.', 'rankbix-seo' ); ?></div>
+                    <label><strong><?php esc_html_e( 'Search Snippet Controls', 'rankbix-seo' ); ?></strong></label>
+                    <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'Tell Google how much of your content it may show in search results. Leave blank to use Google\'s defaults. Set to -1 to allow unlimited.', 'rankbix-seo' ); ?></div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+                        <div>
+                            <label style="font-size:12px;color:#666"><?php esc_html_e( 'Max Snippet (chars)', 'rankbix-seo' ); ?></label>
+                            <input type="text" name="rankbix_seo_max_snippet" value="<?php echo esc_attr( get_option( 'rankbix_seo_max_snippet', '-1' ) ); ?>" placeholder="-1" style="width:100%">
+                        </div>
+                        <div>
+                            <label style="font-size:12px;color:#666"><?php esc_html_e( 'Max Image Preview', 'rankbix-seo' ); ?></label>
+                            <select name="rankbix_seo_max_image_preview" style="width:100%">
+                                <?php $mip = get_option( 'rankbix_seo_max_image_preview', 'large' ); ?>
+                                <option value="none" <?php selected( $mip, 'none' ); ?>><?php esc_html_e( 'none', 'rankbix-seo' ); ?></option>
+                                <option value="standard" <?php selected( $mip, 'standard' ); ?>><?php esc_html_e( 'standard', 'rankbix-seo' ); ?></option>
+                                <option value="large" <?php selected( $mip, 'large' ); ?>><?php esc_html_e( 'large', 'rankbix-seo' ); ?></option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size:12px;color:#666"><?php esc_html_e( 'Max Video Preview (secs)', 'rankbix-seo' ); ?></label>
+                            <input type="text" name="rankbix_seo_max_video_preview" value="<?php echo esc_attr( get_option( 'rankbix_seo_max_video_preview', '-1' ) ); ?>" placeholder="-1" style="width:100%">
+                        </div>
+                    </div>
+                    <div class="desc rankbix-seo-mt-8"><?php esc_html_e( 'Applied globally via the robots meta tag. Per-post overrides are available in the SEO meta box Advanced tab.', 'rankbix-seo' ); ?></div>
                 </div>
                 <div class="rankbix-seo-field">
                     <label><strong><?php esc_html_e( 'Noindex by Post Type', 'rankbix-seo' ); ?></strong></label>
@@ -2881,11 +3001,13 @@ class RankBixSEO_Admin {
         $per_page  = in_array( $per_page, [ 10, 20, 50 ], true ) ? $per_page : 20;
         $paged     = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1;
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
-        $offset    = ( $paged - 1 ) * $per_page;
-        $total     = RankBixSEO_404Monitor::get_count();
-        $pages     = $total > 0 ? (int) ceil( $total / $per_page ) : 1;
-        $rows      = RankBixSEO_404Monitor::get_paged( $per_page, $offset );
-        $base_url  = admin_url( 'admin.php?page=rankbix-seo-404-monitor&per_page=' . $per_page );
+        $total      = RankBixSEO_404Monitor::get_count();
+        $pages      = $total > 0 ? (int) ceil( $total / $per_page ) : 1;
+        $paged      = min( $paged, $pages );
+        $offset     = ( $paged - 1 ) * $per_page;
+        $rows       = RankBixSEO_404Monitor::get_paged( $per_page, $offset );
+        $base_url   = admin_url( 'admin.php?page=rankbix-seo-404-monitor' );
+        $paged_base = $base_url . '&per_page=' . $per_page;
 
         $summary     = RankBixSEO_404Monitor::get_summary();
         $chart_data  = RankBixSEO_404Monitor::get_daily_new( 14 );
@@ -2956,7 +3078,7 @@ class RankBixSEO_Admin {
                 <div style="display:flex;align-items:center;gap:10px">
                     <label style="font-size:13px">
                         <?php esc_html_e( 'Show', 'rankbix-seo' ); ?>
-                        <select onchange="location.href='<?php echo esc_url( $base_url ); ?>&paged=1&per_page='+this.value" style="margin:0 4px">
+                        <select onchange="location.href='<?php echo esc_url( $base_url ); ?>&amp;paged=1&amp;per_page='+this.value" style="margin:0 4px">
                             <?php foreach ( [ 10, 20, 50 ] as $size ) : ?>
                                 <option value="<?php echo esc_attr( $size ); ?>" <?php selected( $per_page, $size ); ?>><?php echo esc_html( $size ); ?></option>
                             <?php endforeach; ?>
@@ -2996,14 +3118,27 @@ class RankBixSEO_Admin {
                     </tbody>
                 </table>
 
-                <?php if ( $pages > 1 ) : ?>
+                <?php if ( $pages > 1 ) :
+                    $window     = 2;
+                    $show_pages = [ 1 => true, $pages => true ];
+                    for ( $p = max( 1, $paged - $window ); $p <= min( $pages, $paged + $window ); $p++ ) {
+                        $show_pages[ $p ] = true;
+                    }
+                    ksort( $show_pages );
+                ?>
                 <div class="rankbix-seo-pager">
-                    <?php for ( $pg = 1; $pg <= $pages; $pg++ ) : ?>
-                        <a href="<?php echo esc_url( $base_url . '&paged=' . $pg ); ?>"
-                           class="rankbix-seo-page-link<?php echo esc_attr( $pg === $paged ? ' active' : '' ); ?>">
-                            <?php echo esc_html( $pg ); ?>
-                        </a>
-                    <?php endfor; ?>
+                    <?php
+                    $prev_shown = 0;
+                    foreach ( array_keys( $show_pages ) as $pg ) :
+                        if ( $prev_shown && $pg > $prev_shown + 1 ) : ?>
+                    <span class="rankbix-seo-page-ellipsis">&hellip;</span>
+                    <?php endif; ?>
+                    <a href="<?php echo esc_url( $paged_base . '&paged=' . $pg ); ?>"
+                       class="rankbix-seo-page-link<?php echo $pg === $paged ? ' active' : ''; ?>">
+                        <?php echo esc_html( (string) $pg ); ?>
+                    </a>
+                    <?php $prev_shown = $pg;
+                    endforeach; ?>
                     <span class="rankbix-seo-small-muted rankbix-seo-ml-6">
                         <?php
                         echo esc_html( sprintf(
@@ -3139,6 +3274,10 @@ class RankBixSEO_Admin {
         $data = (array) apply_filters( 'rankbix_seo_redirect_data', $data );
         $id = isset( $_POST['redirect_id'] ) ? absint( wp_unslash( $_POST['redirect_id'] ) ) : 0;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        if ( ! $id ) {
+            $existing = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM `{$table}` WHERE from_url = %s LIMIT 1", $from ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            if ( $existing ) $id = $existing;
+        }
         $id ? $wpdb->update( $table, $data, [ 'id' => $id ] ) : $wpdb->insert( $table, $data );
         delete_transient( 'rankbix_seo_dw_redirect_stats' );
         delete_transient( 'rankbix_seo_redirect_count' );
@@ -3502,6 +3641,21 @@ class RankBixSEO_Admin {
         $mods          = (array) get_option( 'rankbix_seo_modules', [] );
         $mods[ $slug ] = $value;
         update_option( 'rankbix_seo_modules', $mods );
+
+        // Keep legacy per-feature options in sync so any direct get_option() calls
+        // that pre-date the rankbix_seo_modules system always see the correct state.
+        $legacy_map = [
+            'sitemap'          => 'rankbix_seo_sitemap_enabled',
+            'indexnow'         => 'rankbix_seo_indexnow_enabled',
+            'llmstxt'          => 'rankbix_seo_llmstxt_enabled',
+            '404_monitor'      => 'rankbix_seo_404_monitor_enabled',
+            'broken_links'     => 'rankbix_seo_broken_links_enabled',
+            'duplicate'        => 'rankbix_seo_duplicate_enabled',
+        ];
+        if ( isset( $legacy_map[ $slug ] ) ) {
+            update_option( $legacy_map[ $slug ], $value );
+        }
+
         wp_send_json_success();
     }
 

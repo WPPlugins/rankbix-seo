@@ -380,14 +380,27 @@ class RankBixSEO_ImageAudit {
         </div>
         </div>
 
-        <?php if ( $total_pages > 1 ) : ?>
+        <?php if ( $total_pages > 1 ) :
+            $window     = 2;
+            $show_pages = [ 1 => true, $total_pages => true ];
+            for ( $p = max( 1, $paged - $window ); $p <= min( $total_pages, $paged + $window ); $p++ ) {
+                $show_pages[ $p ] = true;
+            }
+            ksort( $show_pages );
+        ?>
         <div class="rankbix-seo-pager">
-            <?php for ( $pg = 1; $pg <= $total_pages; $pg++ ) : ?>
-                <a href="<?php echo esc_url( add_query_arg( 'paged', $pg, $filter_base ) ); ?>"
-                   class="rankbix-seo-page-link<?php echo $pg === $paged ? ' active' : ''; ?>">
-                    <?php echo esc_html( $pg ); ?>
-                </a>
-            <?php endfor; ?>
+            <?php
+            $prev_shown = 0;
+            foreach ( array_keys( $show_pages ) as $pg ) :
+                if ( $prev_shown && $pg > $prev_shown + 1 ) : ?>
+            <span class="rankbix-seo-page-ellipsis">&hellip;</span>
+            <?php endif; ?>
+            <a href="<?php echo esc_url( add_query_arg( 'paged', $pg, $filter_base ) ); ?>"
+               class="rankbix-seo-page-link<?php echo $pg === $paged ? ' active' : ''; ?>">
+                <?php echo esc_html( (string) $pg ); ?>
+            </a>
+            <?php $prev_shown = $pg;
+            endforeach; ?>
             <span class="rankbix-seo-small-muted rankbix-seo-ml-6">
                 <?php echo esc_html( sprintf(
                     /* translators: 1: images on this page, 2: total images */

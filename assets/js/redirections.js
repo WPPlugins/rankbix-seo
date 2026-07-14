@@ -197,7 +197,7 @@
         fetch(ajaxUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'action=rankbix_seo_bulk_delete_redirects&nonce=' + encodeURIComponent(nonce) + '&ids=' + encodeURIComponent(JSON.stringify(ids))
+            body: 'action=rankbix_seo_bulk_delete_redirects&nonce=' + encodeURIComponent(nonce) + '&ids=' + encodeURIComponent(ids.join(','))
         })
         .then(function(r) { return r.json(); })
         .then(function(data) {

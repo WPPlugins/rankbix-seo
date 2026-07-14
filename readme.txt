@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, redirect, meta-tags
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.14
+Stable tag: 1.1.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -174,6 +174,18 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.1.15 =
+* Added: Sitemap post-type exclusions - choose which post types to include or exclude from your XML sitemap
+* Added: Split archive noindex controls - separately control noindex for author archives, date archives, and media attachment pages
+* Added: Organization / Person Knowledge Graph schema - output JSON-LD on your homepage to power Google Knowledge Panels
+* Added: Global robots snippet controls - set max-snippet, max-image-preview, and max-video-preview directives site-wide
+* Added: Facebook App ID and Twitter/X site handle settings for Open Graph and Twitter Cards
+* Fixed: Duplicate redirect entries when the same source URL is saved more than once
+* Fixed: Auto-created redirects causing double-prefix URLs on subdirectory installs
+* Fixed: Bulk delete on Redirections page returning "No IDs provided" error
+* Fixed: 404 Monitor prune lock now set before the COUNT query to prevent excessive database queries
+* Fixed: Pagination offset computed before page clamp, causing empty results on out-of-range page numbers
+
 = 1.1.14 =
 
 **New Features**
@@ -310,6 +322,9 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.1.15 =
+Adds five new SEO features including Knowledge Graph schema, sitemap exclusions, archive noindex controls, robots snippet controls, and social profile settings. Includes several bug fixes for the Redirections module and 404 Monitor.
 
 = 1.1.14 =
 Recommended update. Rebuilds the breadcrumbs engine with full support for WooCommerce, custom post types, taxonomy, date, and author archives. Adds a dedicated Breadcrumbs settings tab. Fixes a fatal TypeError with Yoast SEO, title template variables on archive pages, missing meta descriptions on archives and search pages, and a false homepage title alert in the dashboard widget when a static front page is used.

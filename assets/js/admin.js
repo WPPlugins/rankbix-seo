@@ -71,4 +71,27 @@
         if (placeholder) placeholder.style.display = '';
     };
 
+    // Org logo media picker (settings page)
+    window.rmsOrgLogo = function() {
+        if (typeof wp === 'undefined' || !wp.media) return;
+        var frame = wp.media({
+            title: 'Select Organization Logo',
+            multiple: false,
+            library: { type: 'image' },
+            button: { text: 'Use as Logo' }
+        });
+        frame.on('select', function() {
+            var attachment = frame.state().get('selection').first().toJSON();
+            document.getElementById('rankbix_seo_org_logo').value = attachment.id;
+            var preview = document.getElementById('rankbix_seo_org_logo_preview');
+            preview.innerHTML = '<img id="rankbix_seo_org_logo_img" src="' + attachment.url + '" class="rankbix-seo-img-preview">';
+        });
+        frame.open();
+    };
+
+    window.rmsRemoveOrgLogo = function() {
+        document.getElementById('rankbix_seo_org_logo').value = '';
+        document.getElementById('rankbix_seo_org_logo_preview').innerHTML = '<span class="desc">No logo set</span>';
+    };
+
 })();

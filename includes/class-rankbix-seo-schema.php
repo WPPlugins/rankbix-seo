@@ -30,6 +30,11 @@ class RankBixSEO_Schema {
                  */
                 $schemas[] = apply_filters( 'rankbix_seo_local_business_schema', $local );
             }
+
+            $org = $this->organization_schema();
+            if ( $org ) {
+                $schemas[] = apply_filters( 'rankbix_seo_organization_schema', $org );
+            }
         }
 
         if ( is_singular() ) {
@@ -296,6 +301,44 @@ class RankBixSEO_Schema {
             $hours = array_values( array_filter( array_map( 'trim', explode( "\n", $hours_raw ) ) ) );
             if ( $hours ) {
                 $schema['openingHours'] = $hours;
+            }
+        }
+
+        return $schema;
+    }
+
+    private function organization_schema(): ?array {
+        $type = get_option( 'rankbix_seo_org_type', '' );
+        if ( ! $type ) {
+            return null;
+        }
+
+        $name     = get_option( 'rankbix_seo_org_name', '' ) ?: get_bloginfo( 'name' );
+        $url      = get_option( 'rankbix_seo_org_url', '' ) ?: home_url( '/' );
+        $logo_id  = (int) get_option( 'rankbix_seo_org_logo', 0 );
+        $social   = get_option( 'rankbix_seo_org_social', '' );
+
+        $schema = [
+            '@context' => 'https://schema.org',
+            '@type'    => $type,
+            'name'     => $name,
+            'url'      => esc_url( $url ),
+        ];
+
+        if ( $logo_id ) {
+            $logo_url = wp_get_attachment_image_url( $logo_id, 'full' );
+            if ( $logo_url ) {
+                $schema['logo'] = [
+                    '@type' => 'ImageObject',
+                    'url'   => esc_url( $logo_url ),
+                ];
+            }
+        }
+
+        if ( $social ) {
+            $same_as = array_filter( array_map( 'esc_url_raw', array_map( 'trim', explode( "\n", $social ) ) ) );
+            if ( $same_as ) {
+                $schema['sameAs'] = array_values( $same_as );
             }
         }
 

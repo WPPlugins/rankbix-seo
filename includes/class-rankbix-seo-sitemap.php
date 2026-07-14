@@ -20,6 +20,7 @@ class RankBixSEO_Sitemap {
         add_action( 'transition_post_status', [ $this, 'bust_on_unpublish' ], 10, 2 );
         add_filter( 'robots_txt',          [ $this, 'add_to_robots' ], 10, 2 );
         add_shortcode( 'rankbix_seo_sitemap', [ $this, 'shortcode' ] );
+        add_filter( 'rankbix_seo_sitemap_post_types', [ $this, 'filter_excluded_post_types' ] );
     }
 
     /* ---------------------------------------------------------------
@@ -622,5 +623,13 @@ class RankBixSEO_Sitemap {
         if ( $format !== 'html' ) $output .= "\nSitemap: " . home_url( '/sitemap_index.xml' ) . "\n";
         if ( $format !== 'xml' )  $output .= "\nSitemap: " . home_url( '/html-sitemap/' ) . "\n";
         return $output;
+    }
+
+    public function filter_excluded_post_types( array $types ): array {
+        $excluded = (array) get_option( 'rankbix_seo_sitemap_exclude_types', [] );
+        if ( empty( $excluded ) ) {
+            return $types;
+        }
+        return array_values( array_diff( $types, $excluded ) );
     }
 }

@@ -74,6 +74,16 @@ class RankBixSEO_OpenGraph {
             }
         }
 
+        $twitter_site = get_option( 'rankbix_seo_twitter_site', '' );
+        if ( $twitter_site ) {
+            $tags['twitter:site'] = $twitter_site;
+        }
+
+        $fb_app_id = get_option( 'rankbix_seo_fb_app_id', '' );
+        if ( $fb_app_id ) {
+            $tags['fb:app_id'] = $fb_app_id;
+        }
+
         /**
          * Filter the complete Open Graph / Twitter Cards tags array before output.
          * Keys are property names (e.g. 'og:title'), values are content strings.

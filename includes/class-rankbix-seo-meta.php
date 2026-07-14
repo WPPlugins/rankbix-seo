@@ -963,9 +963,37 @@ class RankBixSEO_Meta {
             echo '<meta name="robots" content="noindex, follow">' . "\n";
         }
 
-        // Date and author archives.
-        if ( ( is_date() || is_author() ) && (bool) apply_filters( 'rankbix_seo_noindex_archives', '0' !== get_option( 'rankbix_seo_noindex_archives', '1' ) ) ) {
+        if ( is_author() && get_option( 'rankbix_seo_noindex_author', get_option( 'rankbix_seo_noindex_archives', 1 ) ) ) {
             echo '<meta name="robots" content="noindex, follow">' . "\n";
+        }
+
+        if ( is_date() && get_option( 'rankbix_seo_noindex_date', get_option( 'rankbix_seo_noindex_archives', 1 ) ) ) {
+            echo '<meta name="robots" content="noindex, follow">' . "\n";
+        }
+
+        if ( is_attachment() && get_option( 'rankbix_seo_noindex_attachment', 1 ) ) {
+            echo '<meta name="robots" content="noindex, follow">' . "\n";
+        }
+
+        // Global robots snippet controls — apply to all non-singular pages (singular posts
+        // handle these individually via per-post meta in the block above).
+        if ( ! is_singular() ) {
+            $robots_parts = [];
+            $max_snippet  = get_option( 'rankbix_seo_max_snippet', '-1' );
+            $max_image    = get_option( 'rankbix_seo_max_image_preview', 'large' );
+            $max_video    = get_option( 'rankbix_seo_max_video_preview', '-1' );
+            if ( $max_snippet !== '' ) {
+                $robots_parts[] = 'max-snippet:' . (int) $max_snippet;
+            }
+            if ( $max_image !== '' ) {
+                $robots_parts[] = 'max-image-preview:' . sanitize_key( $max_image );
+            }
+            if ( $max_video !== '' ) {
+                $robots_parts[] = 'max-video-preview:' . (int) $max_video;
+            }
+            if ( $robots_parts ) {
+                echo '<meta name="robots" content="' . esc_attr( implode( ', ', $robots_parts ) ) . '">' . "\n";
+            }
         }
 
         // Global noindex by post type.
@@ -1979,6 +2007,19 @@ class RankBixSEO_Meta {
 
         $old_path = trailingslashit( (string) wp_parse_url( $old_url, PHP_URL_PATH ) );
         $new_path = trailingslashit( (string) wp_parse_url( $new_url, PHP_URL_PATH ) );
+
+        // On subdirectory installs (e.g. /bella-duke/) get_permalink() returns the full
+        // server path. Strip the home path prefix so stored paths match what handle_redirects()
+        // looks up (which also strips the prefix from REQUEST_URI).
+        $home_path = rtrim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+        if ( $home_path !== '' ) {
+            if ( strpos( $old_path, $home_path . '/' ) === 0 ) {
+                $old_path = '/' . ltrim( substr( $old_path, strlen( $home_path ) ), '/' );
+            }
+            if ( strpos( $new_path, $home_path . '/' ) === 0 ) {
+                $new_path = '/' . ltrim( substr( $new_path, strlen( $home_path ) ), '/' );
+            }
+        }
 
         if ( $old_path === $new_path || $old_path === '/' ) {
             return;

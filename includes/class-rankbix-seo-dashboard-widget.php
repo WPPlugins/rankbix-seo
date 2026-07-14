@@ -324,17 +324,10 @@ class RankBixSEO_DashboardWidget {
             }
         }
 
-        $front_is_page  = get_option( 'show_on_front' ) === 'page';
-        $front_page_id  = (int) get_option( 'page_on_front' );
-        $home_title_set = $front_is_page && $front_page_id
-            ? (bool) trim( (string) get_post_meta( $front_page_id, '_rankbix_seo_title', true ) )
-            : (bool) trim( (string) get_option( 'rankbix_seo_home_title', '' ) );
-        if ( ! $home_title_set ) {
+        if ( ! get_option( 'rankbix_seo_home_title' ) ) {
             $alerts[] = [
                 'label' => __( 'Homepage SEO title is not set', 'rankbix-seo' ),
-                'href'  => $front_is_page && $front_page_id
-                    ? ( get_edit_post_link( $front_page_id, 'raw' ) ?: admin_url( 'admin.php?page=rankbix-seo-settings#general' ) )
-                    : admin_url( 'admin.php?page=rankbix-seo-settings#general' ),
+                'href'  => admin_url( 'admin.php?page=rankbix-seo-settings#general' ),
             ];
         }
 

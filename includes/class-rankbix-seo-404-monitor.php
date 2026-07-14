@@ -33,7 +33,7 @@ class RankBixSEO_404Monitor {
     }
 
     public function maybe_log_404(): void {
-        if ( get_option( self::OPTION_READY ) && get_option( self::OPTION_ENABLED, 1 ) ) {
+        if ( get_option( self::OPTION_READY ) && rankbix_seo_module( '404_monitor' ) ) {
             $this->log_404();
         }
     }
@@ -57,7 +57,23 @@ class RankBixSEO_404Monitor {
             return;
         }
 
+        // Prune oldest (lowest hit-count, least-recently-seen) entries BEFORE inserting so we
+        // never exceed MAX_ROWS. The advisory lock limits the COUNT query to at most once per minute.
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $max_rows = (int) apply_filters( 'rankbix_seo_404_max_rows', self::MAX_ROWS );
+        if ( $max_rows > 0 && ! get_transient( 'rankbix_404_prune_lock' ) ) {
+            set_transient( 'rankbix_404_prune_lock', 1, 60 );
+            $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" );
+            if ( $total >= $max_rows ) {
+                $wpdb->query(
+                    $wpdb->prepare(
+                        "DELETE FROM `{$table}` ORDER BY hit_count ASC, last_seen ASC LIMIT %d",
+                        $total - $max_rows + 1
+                    )
+                );
+            }
+        }
+
         $wpdb->query(
             $wpdb->prepare(
                 "INSERT INTO `{$table}` (request_uri, hit_count, first_seen, last_seen, referrer)
@@ -70,25 +86,6 @@ class RankBixSEO_404Monitor {
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         delete_transient( 'rankbix_seo_dw_404_stats' );
-
-        // Prune oldest entries when cap exceeded — runs probabilistically (1-in-20) to stay cheap.
-        // A short-TTL transient acts as an advisory lock to prevent concurrent prune races.
-        if ( wp_rand( 1, 20 ) === 1 && ! get_transient( 'rankbix_404_prune_lock' ) ) {
-            set_transient( 'rankbix_404_prune_lock', 1, 60 );
-            $max_rows = (int) apply_filters( 'rankbix_seo_404_max_rows', self::MAX_ROWS );
-            if ( $max_rows > 0 ) {
-                $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                if ( $total > $max_rows ) {
-                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                    $wpdb->query(
-                        $wpdb->prepare(
-                            "DELETE FROM `{$table}` ORDER BY last_seen ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-                            $total - $max_rows
-                        )
-                    );
-                }
-            }
-        }
     }
 
     public function ajax_clear(): void {
