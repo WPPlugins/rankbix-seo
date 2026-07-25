@@ -364,13 +364,13 @@
         var ogIdInput = document.getElementById('rankbix_seo_og_image_id');
         var selectedImage = '';
 
-        // 1) If explicit OG selected via our meta box, use it
+        // 1) Explicit OG image selected via our meta box
         if (ogIdInput && ogIdInput.value) {
             var ogPreviewImg = document.getElementById('rankbix_seo_og_preview_img');
             if (ogPreviewImg && ogPreviewImg.src) selectedImage = ogPreviewImg.src;
         }
 
-        // 2) Otherwise, try featured image in the core featured image meta box
+        // 2a) Classic editor: featured image in #postimagediv
         if (!selectedImage) {
             var postImgDiv = document.getElementById('postimagediv');
             if (postImgDiv) {
@@ -379,39 +379,52 @@
             }
         }
 
-        // 3) Fallback: use any existing image already rendered in the social card DOM
-        if (!selectedImage) {
-            var cardImg = document.querySelector('.rankbix-seo-social-card .rankbix-seo-social-card-img img');
-            if (cardImg && cardImg.src) selectedImage = cardImg.src;
+        // 2b) Block editor: featured image via wp.data store (Gutenberg)
+        if (!selectedImage && typeof wp !== 'undefined' && wp.data) {
+            try {
+                var editorStore = wp.data.select('core/editor');
+                var mediaId = editorStore && editorStore.getEditedPostAttribute('featured_media');
+                if (mediaId) {
+                    var media = wp.data.select('core').getMedia(mediaId);
+                    if (media && media.source_url) selectedImage = media.source_url;
+                }
+            } catch (e) {}
         }
 
-        // 4) Fallback to default OG image from settings (localized)
+        // 3) Fallback to default OG image from settings (localized)
         if (!selectedImage && typeof d !== 'undefined' && d.defaultOg) {
             selectedImage = d.defaultOg;
         }
 
-        // Validate selectedImage: ignore admin URLs or non-image URLs
+        // Validate: reject admin-page URLs and non-image URLs.
+        // NOTE: Do NOT fall back to the current card DOM — that creates a circular
+        // self-reference that prevents the placeholder from ever appearing after Remove.
         function isLikelyImageUrl(u) {
             if (!u || typeof u !== 'string') return false;
-            // ignore admin pages like post.php?action=edit
             if (u.indexOf('/wp-admin/') !== -1) return false;
-            // data: images allowed
             if (u.indexOf('data:image/') === 0) return true;
-            // basic image file extension check
             return !!u.match(/\.(jpe?g|png|gif|webp|svg)(?:[?#].*)?$/i);
         }
 
         if (selectedImage && !isLikelyImageUrl(selectedImage)) {
             selectedImage = '';
         }
+
+        var placeholder = '<span class="placeholder">No image selected</span>';
+
         // Update all social card image containers
         document.querySelectorAll('.rankbix-seo-social-card .rankbix-seo-social-card-img').forEach(function(container) {
             if (selectedImage) {
-                container.innerHTML = '<img src="' + rmsEsc(selectedImage) + '">';
+                var img = document.createElement('img');
+                img.src = selectedImage;
+                img.onerror = function() { container.innerHTML = placeholder; };
+                container.innerHTML = '';
+                container.appendChild(img);
             } else {
-                container.innerHTML = '<span class="placeholder">No image selected</span>';
+                container.innerHTML = placeholder;
             }
         });
+
         // Update the small SERP preview image under the meta description
         var prevImg = document.getElementById('rankbix_seo_prev_img');
         if (prevImg) {
@@ -425,17 +438,33 @@
         }
     };
 
-    // Listen for featured image set/remove events (WP triggers these) and fallback to MutationObserver
-    document.addEventListener('set-post-thumbnail', function() { setTimeout(rmsUpdateImages, 60); });
+    // Classic editor: listen for WP thumbnail set/remove jQuery events
+    document.addEventListener('set-post-thumbnail',    function() { setTimeout(rmsUpdateImages, 60); });
     document.addEventListener('remove-post-thumbnail', function() { setTimeout(rmsUpdateImages, 60); });
 
-    // MutationObserver fallback in case the featured image UI changes
+    // Classic editor: MutationObserver fallback on #postimagediv
     (function() {
         var postImgDiv = document.getElementById('postimagediv');
         if (!postImgDiv || typeof MutationObserver === 'undefined') return;
         var obs = new MutationObserver(function() { rmsUpdateImages(); });
         var inside = postImgDiv.querySelector('.inside') || postImgDiv;
         obs.observe(inside, { childList: true, subtree: true, attributes: true });
+    })();
+
+    // Block editor: subscribe to Gutenberg featured image changes via wp.data
+    (function() {
+        if (typeof wp === 'undefined' || !wp.data || !wp.data.subscribe) return;
+        var prevFeaturedId = null;
+        wp.data.subscribe(function() {
+            try {
+                var editorStore = wp.data.select('core/editor');
+                if (!editorStore) return;
+                var currentId = editorStore.getEditedPostAttribute('featured_media');
+                if (currentId === prevFeaturedId) return;
+                prevFeaturedId = currentId;
+                setTimeout(rmsUpdateImages, 150);
+            } catch (e) {}
+        });
     })();
 
     // Schema type switching — works with any panel registered via do_action('rankbix_seo_schema_panels')

@@ -61,6 +61,8 @@ class RankBixSEO_Icons {
 
         // Settings nav: cog wheel
         'settings' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.5"/><path d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>',
+        'license'  => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="9" r="3.5"/><path d="M8.5 6.5L14 1"/><path d="M12 3l1 1"/><path d="M13.5 4.5l1 1"/></svg>',
+        'docs'     => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2h7l3 3v9H3z"/><polyline points="10,2 10,5 13,5"/><line x1="5" y1="7" x2="11" y2="7"/><line x1="5" y1="9.5" x2="11" y2="9.5"/><line x1="5" y1="12" x2="9" y2="12"/></svg>',
 
         // Redirections: curved arrow routing
         'redirections' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12C2 9 5 6 8 6H14"/><polyline points="11,3 14,6 11,9"/></svg>',
@@ -86,6 +88,9 @@ class RankBixSEO_Icons {
         'cross' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>',
 
         'bulk' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="4.5" x2="10" y2="4.5"/><line x1="2" y1="8" x2="10" y2="8"/><line x1="2" y1="11.5" x2="7.5" y2="11.5"/><path d="M11.5 10 L15 10 L11.5 14.5 H8.5 V11.5 Z"/><line x1="11.8" y1="11.8" x2="14" y2="10.5"/></svg>',
+
+        // Content Manager nav icon: stacked pages (multiple content pieces)
+        'content-manager' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="1.5" width="9" height="11" rx="1.5"/><rect x="2" y="4" width="9" height="10" rx="1.5"/><line x1="4.5" y1="7.5" x2="9" y2="7.5"/><line x1="4.5" y1="10" x2="7.5" y2="10"/></svg>',
 
         'import' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10V13.5H14V10"/><line x1="8" y1="1.5" x2="8" y2="9.5"/><polyline points="5,7 8,10.5 11,7"/></svg>',
 

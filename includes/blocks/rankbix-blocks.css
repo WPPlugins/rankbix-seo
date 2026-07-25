@@ -24,7 +24,7 @@
     color: #fff;
 }
 
-.rbx-block-badge--faq   { background: #2271b1; }
+.rbx-block-badge--faq   { background: var(--wp-rankbix-seo-color, #016AEA); }
 .rbx-block-badge--howto { background: #1d8348; }
 
 .rbx-block-hint {
@@ -61,7 +61,7 @@
 .rbx-faq-index {
     font-size: 11px;
     font-weight: 700;
-    color: #2271b1;
+    color: var(--wp-rankbix-seo-color, #016AEA);
     text-transform: uppercase;
     letter-spacing: .05em;
 }
@@ -134,7 +134,7 @@
 }
 .rbx-howto-title-input:focus,
 .rbx-howto-time-input:focus {
-    border-color: #2271b1;
+    border-color: var(--wp-rankbix-seo-color, #016AEA);
     outline: none;
     box-shadow: 0 0 0 2px rgba(34, 113, 177, .15);
 }
@@ -197,9 +197,9 @@
     margin-top: 4px;
     padding: 6px 14px;
     background: #f0f6fc;
-    border: 1px dashed #2271b1;
+    border: 1px dashed var(--wp-rankbix-seo-color, #016AEA);
     border-radius: 4px;
-    color: #2271b1;
+    color: var(--wp-rankbix-seo-color, #016AEA);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -232,7 +232,7 @@
 
 .rankbix-seo-faq-q::before {
     content: 'Q: ';
-    color: #2271b1;
+    color: var(--wp-rankbix-seo-color, #016AEA);
     font-weight: 700;
 }
 
@@ -280,7 +280,7 @@
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    background: #2271b1;
+    background: var(--wp-rankbix-seo-color, #016AEA);
     color: #fff;
     font-size: .8em;
     font-weight: 700;

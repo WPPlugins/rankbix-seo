@@ -21,11 +21,14 @@ class RankBixSEO_Meta {
         add_action( 'manage_posts_custom_column',  [ $this, 'render_score_column' ], 10, 2 );
         add_action( 'manage_pages_custom_column',  [ $this, 'render_score_column' ], 10, 2 );
         add_action( 'restrict_manage_posts',       [ $this, 'cornerstone_filter_dropdown' ] );
+        add_action( 'restrict_manage_posts',       [ $this, 'add_seo_score_filter' ] );
         add_filter( 'parse_query',                 [ $this, 'cornerstone_filter_query' ] );
+        add_action( 'pre_get_posts',               [ $this, 'apply_seo_score_filter' ] );
         add_filter( 'rankbix_seo_calculate_post_score', [ $this, 'filter_get_post_score' ], 10, 2 );
         add_action( 'pre_post_update', [ $this, 'capture_pre_update_permalink' ], 1, 2 );
         add_action( 'save_post',       [ $this, 'maybe_create_slug_redirect' ], 9999, 3 );
         add_action( 'admin_notices',   [ $this, 'slug_redirect_notice' ] );
+        add_action( 'add_attachment',  [ $this, 'auto_alt_from_title' ] );
     }
 
     public function filter_get_post_score( int $default, int $post_id ): int {
@@ -253,6 +256,42 @@ class RankBixSEO_Meta {
             <?php if ( $cornerstone ): ?>
             <div class="rankbix-seo-cornerstone-notice">Cornerstone Content &mdash; This is your most comprehensive resource on its topic.</div>
             <?php endif; ?>
+            <?php
+            // Live duplicate check - never reads stale stored flags.
+            $dup_flags = $this->get_duplicate_meta_flags( $post->ID );
+            $dup_title = $dup_flags['title'];
+            $dup_desc  = $dup_flags['desc'];
+            if ( $dup_title || $dup_desc ) : ?>
+            <div class="rankbix-seo-dup-notice">
+                <?php if ( $dup_title ) : ?>
+                <div><?php esc_html_e( 'Duplicate SEO title - another published page uses the same title. Unique titles help search engines understand which page to rank.', 'rankbix-seo' ); ?></div>
+                <?php endif; ?>
+                <?php if ( $dup_desc ) : ?>
+                <div><?php esc_html_e( 'Duplicate meta description - another published page uses the same description. Unique descriptions improve click-through rates.', 'rankbix-seo' ); ?></div>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
+            <?php
+            // Thin content notice: warn when this post is being auto-noindexed.
+            $thin_threshold  = absint( get_option( 'rankbix_seo_thin_content_words', 0 ) );
+            $thin_post_types = (array) apply_filters( 'rankbix_seo_thin_content_post_types', [ 'post' ] );
+            if ( $thin_threshold > 0
+                 && in_array( $post->post_type, $thin_post_types, true )
+                 && 'publish' === $post->post_status
+                 && get_post_meta( $post->ID, '_rankbix_seo_noindex', true ) !== '1'
+                 && '1' !== get_option( 'rankbix_seo_noindex_pt_' . $post->post_type ) ) {
+                $thin_word_count = str_word_count( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
+                if ( $thin_word_count < $thin_threshold ) : ?>
+            <div class="rankbix-seo-thin-notice">
+                <?php printf(
+                    /* translators: 1: word count, 2: threshold */
+                    esc_html__( 'Auto-noindex active - %1$d words detected, below your %2$d-word threshold. Add more content or adjust the threshold in Settings → Robots & Indexing to remove noindex.', 'rankbix-seo' ),
+                    $thin_word_count,
+                    $thin_threshold
+                ); ?>
+            </div>
+            <?php endif;
+            } ?>
 
             <div class="rankbix-seo-mb-tabs">
                 <button class="rankbix-seo-mb-tab active" onclick="rmsMbTab('seo',this)" type="button"><?php echo wp_kses_post( RankBixSEO_Icons::tab( 'seo', 'SEO' ) ); ?></button>
@@ -551,7 +590,7 @@ class RankBixSEO_Meta {
                     <label class="rankbix-seo-field-label-strong">Social Share Image (OG Image)</label>
                     <div class="rankbix-seo-flex-gap-12">
                         <div id="rankbix_seo_og_preview_wrap" <?php echo $og_image_url ? '' : 'class="rankbix-seo-hidden"'; ?>>
-                            <img id="rankbix_seo_og_preview_img" src="<?php echo esc_url( $og_image_url ); ?>" class="rankbix-seo-img-preview-lg">
+                            <img id="rankbix_seo_og_preview_img" <?php echo $og_image_url ? 'src="' . esc_url( $og_image_url ) . '"' : ''; ?> class="rankbix-seo-img-preview-lg" alt="">
                         </div>
                         <div class="rankbix-seo-flex-grow">
                             <input type="hidden" name="rankbix_seo_og_image_id" id="rankbix_seo_og_image_id" value="<?php echo esc_attr( $og_image_id ); ?>">
@@ -570,7 +609,7 @@ class RankBixSEO_Meta {
                         <div class="rankbix-seo-social-card">
                             <div class="rankbix-seo-social-card-img">
                                 <?php if ( $og_image_url ): ?>
-                                <img src="<?php echo esc_url( $og_image_url ); ?>">
+                                <img src="<?php echo esc_url( $og_image_url ); ?>" alt="" onerror="this.parentElement.innerHTML='<span class=\'placeholder\'>No image selected</span>'">
                                 <?php else: ?>
                                 <span class="placeholder">No image selected</span>
                                 <?php endif; ?>
@@ -587,7 +626,7 @@ class RankBixSEO_Meta {
                         <div class="rankbix-seo-social-card tw">
                             <div class="rankbix-seo-social-card-img">
                                 <?php if ( $og_image_url ): ?>
-                                <img src="<?php echo esc_url( $og_image_url ); ?>">
+                                <img src="<?php echo esc_url( $og_image_url ); ?>" alt="" onerror="this.parentElement.innerHTML='<span class=\'placeholder\'>No image selected</span>'">
                                 <?php else: ?>
                                 <span class="placeholder">No image selected</span>
                                 <?php endif; ?>
@@ -1009,6 +1048,34 @@ class RankBixSEO_Meta {
             $queried = get_queried_object();
             if ( $queried instanceof WP_Term && '1' === get_option( 'rankbix_seo_noindex_tax_' . $queried->taxonomy ) ) {
                 echo '<meta name="robots" content="noindex, follow">' . "\n";
+            }
+        }
+
+        // Auto-noindex thin content.
+        // Restricted to editor-driven post types (default: 'post' only).
+        // CPTs, pages with custom templates, and the front page are excluded
+        // because their visible content lives in PHP templates, not post_content,
+        // making word-count unreliable. Posts already covered by explicit
+        // per-post noindex or the post-type noindex setting are also skipped.
+        if ( is_singular() && ! is_front_page() ) {
+            global $post;
+            $thin_threshold  = absint( get_option( 'rankbix_seo_thin_content_words', 0 ) );
+            $thin_post_types = (array) apply_filters( 'rankbix_seo_thin_content_post_types', [ 'post' ] );
+            $post_type       = get_post_type( $post );
+            if ( $thin_threshold > 0
+                 && $post instanceof WP_Post
+                 && in_array( $post_type, $thin_post_types, true )
+                 && 'publish' === $post->post_status
+                 && get_post_meta( $post->ID, '_rankbix_seo_noindex', true ) !== '1'
+                 && '1' !== get_option( 'rankbix_seo_noindex_pt_' . $post_type ) ) {
+                $thin_content = RankBixSEO_ContentExtract::get( $post->ID, $post );
+                // str_word_count() only counts ASCII words; for non-Latin content it
+                // returns 0 even for substantial text, which would wrongly noindex it.
+                // Skip the check entirely when content is non-empty but word count is 0.
+                $word_count = str_word_count( $thin_content );
+                if ( $word_count < $thin_threshold && ( $word_count > 0 || '' === trim( $thin_content ) ) ) {
+                    echo '<meta name="robots" content="noindex, follow">' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+                }
             }
         }
 
@@ -1537,11 +1604,11 @@ class RankBixSEO_Meta {
             return;
         }
         if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) return;
+        if ( wp_is_post_revision( $post_id ) ) return;
         if ( ! current_user_can( 'edit_post', $post_id ) ) return;
 
         $text_fields = [
             '_rankbix_seo_title'         => 'rankbix_seo_title',
-            '_rankbix_seo_description'   => 'rankbix_seo_description',
             '_rankbix_seo_focus_keyword' => 'rankbix_seo_focus_keyword',
         ];
         foreach ( $text_fields as $meta_key => $post_key ) {
@@ -1549,6 +1616,9 @@ class RankBixSEO_Meta {
                 $value = sanitize_text_field( wp_unslash( $_POST[ $post_key ] ) );
                 update_post_meta( $post_id, $meta_key, $value );
             }
+        }
+        if ( isset( $_POST['rankbix_seo_description'] ) ) {
+            update_post_meta( $post_id, '_rankbix_seo_description', sanitize_textarea_field( wp_unslash( $_POST['rankbix_seo_description'] ) ) );
         }
         if ( isset( $_POST['rankbix_seo_canonical'] ) ) {
             update_post_meta( $post_id, '_rankbix_seo_canonical', esc_url_raw( wp_unslash( $_POST['rankbix_seo_canonical'] ) ) );
@@ -1565,7 +1635,7 @@ class RankBixSEO_Meta {
         }
 
         if ( isset( $_POST['rankbix_seo_maxsnippet'] ) && $_POST['rankbix_seo_maxsnippet'] !== '' ) {
-            update_post_meta( $post_id, '_rankbix_seo_maxsnippet', (int) $_POST['rankbix_seo_maxsnippet'] );
+            update_post_meta( $post_id, '_rankbix_seo_maxsnippet', (int) wp_unslash( $_POST['rankbix_seo_maxsnippet'] ) );
         } else {
             delete_post_meta( $post_id, '_rankbix_seo_maxsnippet' );
         }
@@ -1665,6 +1735,84 @@ class RankBixSEO_Meta {
 
           update_post_meta( $post_id, '_rankbix_seo_' . $wf, $value );
         }
+
+        $flags = $this->get_duplicate_meta_flags( $post_id );
+        update_post_meta( $post_id, '_rankbix_seo_dup_title', $flags['title'] ? '1' : '0' );
+        update_post_meta( $post_id, '_rankbix_seo_dup_desc',  $flags['desc']  ? '1' : '0' );
+
+        // Store score for post-list filter — reads meta saved above so no extra queries needed.
+        $post_obj = get_post( $post_id );
+        if ( $post_obj ) {
+            $s_title = (string) get_post_meta( $post_id, '_rankbix_seo_title',         true );
+            $s_desc  = (string) get_post_meta( $post_id, '_rankbix_seo_description',   true );
+            $s_kw    = (string) get_post_meta( $post_id, '_rankbix_seo_focus_keyword', true );
+            update_post_meta( $post_id, '_rankbix_seo_score', $this->calculate_score( $post_obj, $s_title, $s_desc, $s_kw ) );
+        }
+    }
+
+    /**
+     * Run a live duplicate-meta DB check and return the result.
+     * Called from both save (to persist flags) and render (to avoid stale flags).
+     *
+     * @return array{title: bool, desc: bool}
+     */
+    private function get_duplicate_meta_flags( int $post_id ): array {
+        global $wpdb;
+        $title = (string) get_post_meta( $post_id, '_rankbix_seo_title', true );
+        $desc  = (string) get_post_meta( $post_id, '_rankbix_seo_description', true );
+
+        $dup_title = false;
+        if ( $title ) {
+            $dup_title = (bool) $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT pm.post_id FROM {$wpdb->postmeta} pm
+                     INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                     WHERE pm.meta_key = '_rankbix_seo_title'
+                     AND pm.meta_value = %s
+                     AND pm.post_id != %d
+                     AND p.post_status = 'publish'
+                     LIMIT 1",
+                    $title,
+                    $post_id
+                )
+            );
+        }
+
+        $dup_desc = false;
+        if ( $desc ) {
+            $dup_desc = (bool) $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT pm.post_id FROM {$wpdb->postmeta} pm
+                     INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                     WHERE pm.meta_key = '_rankbix_seo_description'
+                     AND pm.meta_value = %s
+                     AND pm.post_id != %d
+                     AND p.post_status = 'publish'
+                     LIMIT 1",
+                    $desc,
+                    $post_id
+                )
+            );
+        }
+
+        return [ 'title' => $dup_title, 'desc' => $dup_desc ];
+    }
+
+    public function auto_alt_from_title( int $attachment_id ): void {
+        $post = get_post( $attachment_id );
+        if ( ! $post || strpos( (string) $post->post_mime_type, 'image/' ) !== 0 ) {
+            return;
+        }
+        if ( get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) ) {
+            return;
+        }
+        $raw   = $post->post_title;
+        $clean = preg_replace( '/\.\w{2,5}$/', '', $raw );
+        $clean = (string) preg_replace( '/[-_]+/', ' ', (string) $clean );
+        $clean = ucwords( trim( $clean ) );
+        if ( $clean ) {
+            update_post_meta( $attachment_id, '_wp_attachment_image_alt', $clean );
+        }
     }
 
     public function add_score_column( array $cols ): array {
@@ -1707,8 +1855,14 @@ class RankBixSEO_Meta {
         }
 
         $score = (int) apply_filters( 'rankbix_seo_post_score', $raw_score, $post_id );
+
+        // Persist score so the post-list filter can query it without requiring a re-save.
+        if ( (int) get_post_meta( $post_id, '_rankbix_seo_score', true ) !== $score ) {
+            update_post_meta( $post_id, '_rankbix_seo_score', $score );
+        }
+
         $color = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $kw ? '#c0392b' : '#bdc3c7' ) );
-        $label = $score >= 70 ? 'Good' : ( $score >= 40 ? 'OK' : ( $kw ? 'Poor' : 'No KW' ) );
+        $label = $score >= 70 ? 'Good' : ( $score >= 40 ? 'Okay' : ( $kw ? 'Poor' : 'No KW' ) );
         $edit  = ( get_edit_post_link( $post_id ) ?? '' ) . '#rankbix-seo-meta-box';
 
         echo '<a href="' . esc_url( $edit ) . '" class="rankbix-seo-inline-label" title="' . esc_attr( $tooltip ) . '">';
@@ -1877,6 +2031,66 @@ class RankBixSEO_Meta {
 
 		$query->set( 'meta_query', $meta_query );
 	}
+
+    public function add_seo_score_filter(): void {
+        global $typenow;
+        if ( ! $typenow || 'attachment' === $typenow ) return;
+        $saved_pts = get_option( 'rankbix_seo_enabled_post_types' );
+        if ( is_array( $saved_pts ) && ! in_array( $typenow, $saved_pts, true ) ) return;
+        $filter = isset( $_GET['rankbix_seo_score'] ) ? sanitize_key( wp_unslash( $_GET['rankbix_seo_score'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        echo '<select name="rankbix_seo_score">';
+        echo '<option value="">' . esc_html__( 'All SEO Scores',         'rankbix-seo' ) . '</option>';
+        echo '<option value="good"'  . selected( $filter, 'good',  false ) . '>' . esc_html__( 'SEO: Good',            'rankbix-seo' ) . '</option>';
+        echo '<option value="ok"'    . selected( $filter, 'ok',    false ) . '>' . esc_html__( 'SEO: Okay',            'rankbix-seo' ) . '</option>';
+        echo '<option value="poor"'  . selected( $filter, 'poor',  false ) . '>' . esc_html__( 'SEO: Poor',            'rankbix-seo' ) . '</option>';
+        echo '<option value="none"'  . selected( $filter, 'none',  false ) . '>' . esc_html__( 'SEO: No focus keyword','rankbix-seo' ) . '</option>';
+        echo '</select>';
+    }
+
+    public function apply_seo_score_filter( WP_Query $query ): void {
+        global $pagenow, $typenow;
+        if ( ! is_admin() || ! $query->is_main_query() || 'edit.php' !== $pagenow ) return;
+        $saved_pts  = get_option( 'rankbix_seo_enabled_post_types' );
+        $current_pt = $typenow ?: ( isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : 'post' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ( is_array( $saved_pts ) && ! in_array( $current_pt, $saved_pts, true ) ) return;
+        $filter = isset( $_GET['rankbix_seo_score'] ) ? sanitize_key( wp_unslash( $_GET['rankbix_seo_score'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ( ! $filter ) return;
+
+        $meta_query = (array) ( $query->get( 'meta_query' ) ?: [] );
+
+        // Always exclude noindexed posts — SEO is disabled for them.
+        $meta_query[] = [
+            'relation' => 'OR',
+            [ 'key' => '_rankbix_seo_noindex', 'compare' => 'NOT EXISTS' ],
+            [ 'key' => '_rankbix_seo_noindex', 'value' => '1', 'compare' => '!=' ],
+        ];
+
+        if ( 'none' === $filter ) {
+            // No focus keyword: keyword meta missing or empty, AND not noindexed (above).
+            $meta_query[] = [
+                'relation' => 'OR',
+                [ 'key' => '_rankbix_seo_focus_keyword', 'compare' => 'NOT EXISTS' ],
+                [ 'key' => '_rankbix_seo_focus_keyword', 'value' => '', 'compare' => '=' ],
+            ];
+        } else {
+            // Score filters: must have a keyword AND a stored score.
+            $meta_query[] = [ 'key' => '_rankbix_seo_focus_keyword', 'value' => '', 'compare' => '!=' ];
+            $meta_query[] = [ 'key' => '_rankbix_seo_score', 'compare' => 'EXISTS' ];
+            switch ( $filter ) {
+                case 'good':
+                    $meta_query[] = [ 'key' => '_rankbix_seo_score', 'value' => 70, 'compare' => '>=', 'type' => 'NUMERIC' ];
+                    break;
+                case 'ok':
+                    $meta_query[] = [ 'key' => '_rankbix_seo_score', 'value' => [ 40, 69 ], 'compare' => 'BETWEEN', 'type' => 'NUMERIC' ];
+                    break;
+                case 'poor':
+                    $meta_query[] = [ 'key' => '_rankbix_seo_score', 'value' => 40, 'compare' => '<', 'type' => 'NUMERIC' ];
+                    break;
+            }
+        }
+
+        $query->set( 'meta_query', $meta_query );
+    }
 
 	public function ajax_link_suggest(): void {
 		check_ajax_referer( 'rankbix_seo_link_suggest', 'nonce' );

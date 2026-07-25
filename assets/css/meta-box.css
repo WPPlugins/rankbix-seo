@@ -15,6 +15,25 @@ img#rankbix_seo_prev_img, img#rankbix_seo_og_preview_img {
     font-weight: 600;
     color: #7a5c00;
 }
+.rankbix-seo-dup-notice {
+    background: #fff0f0;
+    border-left: 4px solid #d63638;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: #8b1a1c;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.rankbix-seo-thin-notice {
+    background: #fff8e1;
+    border-left: 4px solid #d97706;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: #78450a;
+}
 
 /* Tab bar — modern underline style (matches settings page) */
 .rankbix-seo-mb-tabs {

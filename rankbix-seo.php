@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
- * Description: Lightweight SEO plugin for WordPress. Manage meta tags, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
- * Version:     1.1.15
+ * Description: Lightweight SEO plugin for WordPress. Manage meta tags, google search console, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
+ * Version:     1.2.0
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,19 +27,28 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.1.15' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.0' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
 
+define( 'RANKBIX_STORE_URL', 'https://rankbix.com/' );
+define( 'RANKBIX_ITEM_ID', 209 );
+
+$site_url = is_multisite() ? network_site_url() : site_url();
+if ( ! defined( 'RANKBIX_SITE_URL' ) ) {
+    define( 'RANKBIX_SITE_URL', $site_url );
+}
+unset( $site_url );
+
 $rankbix_seo_modules = [
     'includes/class-rankbix-seo-icons.php',
     'includes/class-rankbix-seo-content-extract.php',
+    'includes/class-rankbix-seo-blocks.php',
     'includes/class-rankbix-seo-image-audit.php',
     'includes/class-rankbix-seo-meta.php',
     'includes/class-rankbix-seo-sitemap.php',
     'includes/class-rankbix-seo-opengraph.php',
-    'includes/class-rankbix-seo-blocks.php',
     'includes/class-rankbix-seo-schema.php',
     'includes/class-rankbix-seo-image-seo.php',
     'includes/class-rankbix-seo-keywords.php',
@@ -162,6 +171,7 @@ final class RankBixSEO {
         new RankBixSEO_Meta();
         new RankBixSEO_OpenGraph();
         new RankBixSEO_Schema();
+        new RankBixSEO_Blocks();
         new RankBixSEO_ImageSEO();
         new RankBixSEO_Canonical();
         new RankBixSEO_Admin();

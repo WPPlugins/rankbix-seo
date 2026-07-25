@@ -12,8 +12,7 @@ class RankBixSEO_Sitemap {
         add_filter( 'query_vars',         [ $this, 'add_query_vars' ] );
         add_action( 'template_redirect',  [ $this, 'serve_sitemap' ] );
         add_filter( 'redirect_canonical', [ $this, 'disable_canonical_redirect' ], 10, 2 );
-        add_action( 'publish_post',       [ $this, 'ping_search_engines' ] );
-        add_action( 'publish_page',       [ $this, 'ping_search_engines' ] );
+        add_action( 'transition_post_status', [ $this, 'ping_on_publish' ], 10, 3 );
         add_action( 'save_post',           [ $this, 'bust_sitemap_cache' ] );
         add_action( 'delete_post',         [ $this, 'bust_sitemap_cache' ] );
         add_action( 'edited_term',         [ $this, 'bust_sitemap_cache' ] );
@@ -309,15 +308,19 @@ class RankBixSEO_Sitemap {
         $urls = [];
 
         if ( in_array( $type, $post_types, true ) ) {
-            $_offset = 0;
-            $_chunk  = 500;
+            $_offset   = 0;
+            $_chunk    = 500;
+            $_seen_loc = []; // deduplicate URLs — multilingual plugins can return multiple post records with the same permalink
             do {
                 $_batch = get_posts( [ 'post_type' => $type, 'post_status' => 'publish', 'posts_per_page' => $_chunk, 'offset' => $_offset ] );
                 foreach ( $_batch as $post ) {
                     if ( get_post_meta( $post->ID, '_rankbix_seo_noindex', true ) ) continue;
                     if ( in_array( $post->ID, $excluded_ids, true ) ) continue;
+                    $permalink = (string) get_permalink( $post );
+                    if ( isset( $_seen_loc[ $permalink ] ) ) continue;
+                    $_seen_loc[ $permalink ] = true;
                     $url    = [
-                        'loc'        => get_permalink( $post ),
+                        'loc'        => $permalink,
                         'lastmod'    => get_the_modified_date( 'Y-m-d', $post ),
                         'priority'   => $type === 'page' ? '0.8' : '0.6',
                         'changefreq' => $type === 'page' ? 'monthly' : 'weekly',
@@ -327,7 +330,7 @@ class RankBixSEO_Sitemap {
                 }
                 $_offset += $_chunk;
             } while ( count( $_batch ) === $_chunk );
-            unset( $_batch, $_offset, $_chunk );
+            unset( $_batch, $_offset, $_chunk, $_seen_loc );
 
         } elseif ( in_array( $type, $taxonomies, true ) ) {
             $terms = get_terms( [ 'taxonomy' => $type, 'hide_empty' => true ] );
@@ -599,6 +602,17 @@ class RankBixSEO_Sitemap {
     /* ---------------------------------------------------------------
      * Ping search engines on publish
      * ------------------------------------------------------------- */
+
+    public function ping_on_publish( string $new_status, string $old_status, \WP_Post $post ): void {
+        if ( 'publish' !== $new_status || 'publish' === $old_status ) {
+            return;
+        }
+        $post_type_obj = get_post_type_object( $post->post_type );
+        if ( ! $post_type_obj || ! $post_type_obj->public ) {
+            return;
+        }
+        $this->ping_search_engines();
+    }
 
     public function ping_search_engines(): void {
         if ( ! rankbix_seo_module( 'sitemap' ) ) return;

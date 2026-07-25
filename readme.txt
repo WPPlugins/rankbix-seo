@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, redirect, meta-tags
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.15
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -174,6 +174,15 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 
 == Changelog ==
 
+= 1.2.0 =
+
+**New: Complete UI Redesign with Sidebar Navigation**
+
+* **New sidebar navigation** - All plugin screens now share a persistent left-hand sidebar, giving you one-click access to Dashboard, Settings, Image SEO, Redirections, 404 Monitor, Schema Templates, Rank Tracker, and all other modules from any page
+* **Dashboard SEO Scores widget** - A new SEO Scores card on the dashboard shows a Good / OK / Poor breakdown of your published content, with a post-type switcher (Posts, Pages, and any custom post types) and direct View links that open the post list pre-filtered by score band
+* **Settings tabs reorganised** - Image SEO moved from the Advanced tab to General (where always-on core features live); AI Meta Generator API keys and model preferences moved from Advanced to Tools; 404 Monitor removed from Settings entirely (free) — access it directly via the sidebar link
+* **Image SEO template fix** - The %filename% variable now correctly resolves the original upload filename on newly uploaded images (previously fell back to the post title due to a WordPress hook timing issue where `_wp_attached_file` meta is written after `add_attachment` fires)
+
 = 1.1.15 =
 * Added: Sitemap post-type exclusions - choose which post types to include or exclude from your XML sitemap
 * Added: Split archive noindex controls - separately control noindex for author archives, date archives, and media attachment pages
@@ -322,6 +331,10 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Major update. New persistent sidebar navigation across all plugin screens, a dashboard SEO Scores widget with post-type filtering, Settings tabs reorganised (Image SEO → General, AI settings → Tools, 404 Monitor removed from Settings in free), and a fix for the %filename% Image SEO template variable on newly uploaded images.
+
 
 = 1.1.15 =
 Adds five new SEO features including Knowledge Graph schema, sitemap exclusions, archive noindex controls, robots snippet controls, and social profile settings. Includes several bug fixes for the Redirections module and 404 Monitor.

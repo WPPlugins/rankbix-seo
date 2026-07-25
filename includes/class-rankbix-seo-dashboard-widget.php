@@ -371,7 +371,7 @@ class RankBixSEO_DashboardWidget {
     flex: 1;
 }
 .rankbix-dw-section-link {
-    font-size: 12px; color: #2271b1; text-decoration: none; margin-left: auto;
+    font-size: 12px; color: #016AEA; text-decoration: none; margin-left: auto;
     white-space: nowrap;
 }
 .rankbix-dw-section-link:hover { text-decoration: underline; }
@@ -403,7 +403,7 @@ class RankBixSEO_DashboardWidget {
     padding: 4px 0; font-size: 13px; color: #1d2327;
 }
 .rankbix-dw-rows li a { color: #1d2327; text-decoration: none; flex: 1; }
-.rankbix-dw-rows li a:hover { color: #2271b1; }
+.rankbix-dw-rows li a:hover { color: #016AEA; }
 .rankbix-dw-row-count {
     font-weight: 600; font-size: 13px; color: #1d2327;
     margin-left: auto; white-space: nowrap;
@@ -450,7 +450,7 @@ class RankBixSEO_DashboardWidget {
 .rankbix-dw-connect-msg {
     font-size: 12px; color: #50575e; margin: 0;
 }
-.rankbix-dw-connect-msg a { color: #2271b1; text-decoration: none; }
+.rankbix-dw-connect-msg a { color: #016AEA; text-decoration: none; }
 .rankbix-dw-connect-msg a:hover { text-decoration: underline; }
 
 /* Health section */
