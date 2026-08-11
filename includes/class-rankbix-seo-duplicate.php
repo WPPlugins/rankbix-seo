@@ -323,7 +323,7 @@ class RankBixSEO_Duplicate {
 
     public function show_duplicate_notice(): void {
         if ( empty( $_GET['rbx_dup_id'] ) ) return; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice; no state change.
-        $new_id = absint( $_GET['rbx_dup_id'] );
+        $new_id = absint( $_GET['rbx_dup_id'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice; nonce verified on the originating duplicate action.
         if ( ! $new_id || ! current_user_can( 'edit_post', $new_id ) ) return;
         $edit_link = get_edit_post_link( $new_id );
         if ( ! $edit_link ) return;

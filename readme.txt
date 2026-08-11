@@ -1,43 +1,96 @@
-=== Rank Bix SEO ===
+=== Rank Bix SEO – Lightweight SEO Toolkit with Multi-AI ===
 Contributors: sumitsingh
-Tags: seo, sitemap, schema, redirect, meta-tags
+Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
 
-Lightweight WordPress SEO plugin - meta tags, XML sitemaps, schema, redirects, AI meta generator, IndexNow, LLMs.txt, 404 Monitor, and more.
+Lightweight WordPress SEO plugin - meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, and more.
 
 == Description ==
 
-**Rank Bix SEO** is a lightweight, practical, and fully featured SEO plugin for WordPress. It gives every site owner professional-grade SEO tools without unnecessary bloat, forced upgrades, or locked features. The core features are always free.
+**Rank Bix SEO** is the lightweight SEO plugin that gives you everything you need and nothing you don't. No bloat, no feature paywalls, no forced upgrades. Professional SEO tools that just work.
 
 [rankbix.com](https://rankbix.com/) | [Features](https://rankbix.com/features/) | [Pricing](https://rankbix.com/pricing/) | [Docs](https://rankbix.com/docs/) | [Support](https://rankbix.com/support/)
 
 https://www.youtube.com/watch?v=Rubuh5cTKt8
 
-Manage SEO titles and descriptions, improve social sharing previews, generate XML and HTML sitemaps, output Schema / JSON-LD structured data, manage redirects, improve image SEO, analyze focus keywords, add breadcrumbs, duplicate pages, update SEO data in bulk, notify search engines via IndexNow, serve an LLMs.txt file for AI systems, and monitor 404 errors - all in one plugin.
+= The SEO Plugin That Respects Your Site =
 
-= Why Choose Rank Bix SEO? =
+Most SEO plugins are either too bloated, too complex, or lock essential features behind expensive plans. Rank Bix SEO is different. Every core feature is free, the codebase is lean, and you stay in control.
 
-* Lightweight - no bloat, no unnecessary scripts on the frontend
-* Clean and familiar WordPress admin interface
-* All core SEO tools included and always free
-* Works with posts, pages, WooCommerce products, and public custom post types
-* AI meta generator with your own API keys - no middleman markup
-* Module-based structure - enable only what you need
+= Multi-AI Meta Generator =
+
+Generate SEO titles and meta descriptions using your own API keys - no middleman markup. Choose from **OpenAI (GPT-4o)**, **Claude (Anthropic)**, **Google Gemini**, **Groq**, or **Cohere**. Generate one post at a time or run bulk generation across hundreds of posts in minutes.
+
+= Live SEO Score and Keyword Analysis =
+
+A live SEO score ring shows a 0-100 score as you write. See keyword density, whether your focus keyword appears in the title and description, content word count, reading time, and internal/external link counts - all updated in real time without running a separate analysis tool.
+
+= SERP Preview =
+
+See exactly how your page will look in Google search results before you publish. Switch between **Desktop** and **Mobile** previews. Featured image thumbnail shown alongside the snippet - just like Google displays it.
+
+= Everything Else You Need =
+
+**Sitemaps**
+
+* XML Sitemap with sitemap index and per post-type sub-sitemaps
+* Google News Sitemap
+* HTML Sitemap shortcode
+* Auto-ping search engines on publish via IndexNow
+
+**Schema / Structured Data**
+
+* Article, Product, Review, HowTo, FAQ, BreadcrumbList, LocalBusiness
+* JSON-LD output - no microdata, no render-blocking scripts
+
+**Social and Open Graph**
+
+* Open Graph tags for Facebook and LinkedIn
+* Twitter / X Cards
+* Custom OG image per post
+
+**Redirections and Monitoring**
+
+* Redirections Manager (301, 302, 307, 308) with auto-redirect on slug change
+* 404 Monitor with CSV export
+* Broken Link Checker
+
+**Content and Images**
+
+* Bulk SEO Editor - update titles and descriptions across all posts
+* Image SEO - auto alt text and title on upload
+* Image Alt Audit with bulk auto-fill
+* Duplicate Page
+
+**Technical SEO**
+
+* Canonical URLs
+* Robots.txt editor and URL tester
+* LLMs.txt for AI crawlers
+* Breadcrumbs shortcode and template function
+* Import from Yoast SEO, Rank Math, and All in One SEO
+
+= Why Developers Trust Rank Bix SEO =
+
+* Passes the official WordPress Plugin Check (PCP) with no errors or warnings
+* Module-based - enable only what you need
+* Zero frontend scripts unless a feature requires them
 * Developer-friendly shortcodes and template functions
-* Passes the official WordPress Plugin Check (PCP) tool with no errors or warnings - General, Plugin Repo, Security, Performance, and Accessibility categories all clear
+* Works with posts, pages, WooCommerce products, and all public custom post types
 
 = Need More? Upgrade to Pro =
 
 [Rank Bix SEO Pro](https://rankbix.com/pricing/) adds powerful features for agencies and power users:
 
 * **GSC Performance** - Real Google Search Console data inside WordPress
-* **Site Audit** - Automated technical SEO audit of your entire site
+* **Site Audit** - Automated technical SEO crawl of your entire site
+* **Rank Tracker** - Monitor keyword positions over time
 * **Schema Templates and Rules** - Reusable JSON-LD templates with auto-assignment by post type
 * **Client Reports** - Branded SEO reports for agency clients
 * **White Label** - Rebrand the plugin for client sites
@@ -46,32 +99,6 @@ Manage SEO titles and descriptions, improve social sharing previews, generate XM
 * **Multi-location** - Schema-rich location pages for multi-location businesses
 * **AI Alt Text Generator** - Bulk AI-generated image alt text
 * **Advanced Redirections, .htaccess Editor, Video Sitemap, and more**
-
-= Free Features =
-
-* Meta Title and Description
-* Open Graph and Twitter Cards
-* XML Sitemap with sitemap index and sub-sitemaps
-* Google News Sitemap
-* HTML Sitemap shortcode
-* Schema / JSON-LD (Article, Product, Review, HowTo, FAQ, BreadcrumbList, LocalBusiness)
-* Image SEO (auto alt text and title on upload)
-* Image Alt Audit with bulk auto-fill
-* Keyword Analysis with live SEO score
-* Breadcrumbs shortcode and function
-* Duplicate Page
-* Redirections Manager (301, 302, 307, 308)
-* Bulk SEO Editor
-* AI Meta Generator (OpenAI, Claude, Gemini, Groq, Cohere)
-* IndexNow
-* LLMs.txt
-* 404 Monitor with CSV export
-* Broken Link Checker
-* Admin Toolbar Menu
-* Robots.txt editor and URL tester
-* Canonical URLs
-* Local Business schema
-* Import from Yoast SEO, Rank Math, and All in One SEO
 
 = Translations =
 
@@ -83,10 +110,6 @@ Rank Bix SEO is translation-ready and currently available in the following langu
 * **Portuguese (Brazil) (pt_BR)** - Português (Brasil)
 
 All translations are community-contributed at [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/rankbix-seo/). Thank you to every contributor who has helped make this plugin accessible worldwide.
-
-= Lightweight SEO for Better WordPress Rankings =
-
-Rank Bix SEO gives WordPress users a clean and practical way to manage SEO essentials, improve search visibility, create better social previews, generate structured data, manage redirects, and optimize content without installing many separate plugins.
 
 == Installation ==
 
@@ -156,6 +179,42 @@ Visit any redirected URL and append `?rankbix_seo_debug_redirect=1`. Logged-in a
 
 Yes. You can use only the features you need, such as meta titles, descriptions, Open Graph, sitemap, schema, redirects, or breadcrumbs.
 
+= Does the AI meta generator cost extra? =
+
+No. You use your own API key from OpenAI, Claude, Gemini, Groq, or Cohere and pay only your provider's standard rate. Rank Bix SEO adds no markup and requires no Rank Bix account to use AI features.
+
+= Can I use multiple AI providers, or do I have to pick one? =
+
+You can add API keys for all five supported providers and switch between them at any time. This lets you compare output quality or use a cheaper model for bulk generation and a more capable model for individual posts.
+
+= Does Rank Bix SEO require a Rank Bix account? =
+
+No. Every free feature works without creating an account. A licence key is required to activate Rank Bix SEO Pro, but there is no account login step inside WordPress.
+
+= What happens to my SEO data if I deactivate the plugin? =
+
+Your SEO data - titles, descriptions, OG images, redirect rules, schema settings - is stored as standard WordPress post meta and options. It stays in your database after deactivation. You can choose to delete it permanently on uninstall via **Rank Bix SEO → Settings → Advanced → Remove data on uninstall**.
+
+= Does Rank Bix SEO work with Elementor, Bricks, Kadence, and other page builders? =
+
+Yes. The SEO meta box appears on any post or page regardless of which builder you use to edit the content. Page builder output is analysed in the same way as the standard block editor.
+
+= What is IndexNow and should I enable it? =
+
+IndexNow lets you notify Bing and other participating search engines the moment a page is published or updated, rather than waiting for them to crawl it on their schedule. It is optional but recommended. Enable it in **Rank Bix SEO → SEO Tools → IndexNow**.
+
+= What is LLMs.txt and do I need it? =
+
+LLMs.txt is an emerging standard that tells AI crawlers - such as those used by ChatGPT, Perplexity, and Claude - what your site is about and which pages they may reference. If you want your content to appear in AI-generated answers, enabling LLMs.txt in **Technical SEO** is a simple step that takes under a minute.
+
+= Does Rank Bix SEO work on WordPress Multisite? =
+
+Basic multisite compatibility is included. Each subsite manages its own SEO settings, sitemap, and redirects independently. Network-level management across all subsites is on the Pro roadmap.
+
+= Does Rank Bix SEO work with multilingual sites? =
+
+Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of a post or page has its own SEO title, meta description, focus keyword, and OG image. The XML sitemap includes all language variants automatically. The plugin interface itself is translation-ready and available in English, Hindi, Korean, and Brazilian Portuguese, with more languages added via [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/rankbix-seo/).
+
 == Screenshots ==
 
 1. Rank Bix SEO dashboard with module status, quick actions, published content counts, and site information.
@@ -173,6 +232,34 @@ Yes. You can use only the features you need, such as meta titles, descriptions, 
 13. WordPress Plugin Check (PCP) results showing Rank Bix SEO passing all checks across General, Plugin Repo, Security, Performance, and Accessibility categories with no errors or warnings found.
 
 == Changelog ==
+
+= 1.2.1 =
+
+**New Features**
+
+* **Redesigned SEO meta box** - The SEO tab has been completely rebuilt with a modern, data-rich layout that makes it faster to optimise every post without switching tools. The redesign is non-destructive - all saved SEO data is preserved and works without any migration.
+* **Live SEO score ring** - An animated circular score ring sits at the top of the SEO tab showing a 0-100 score based on your keyword analysis results. The ring fills with a colour-coded stroke (green 70+, amber 40-69, red below 40) and updates live after every analysis run. A "Great / Good / Needs work" label appears beneath the number.
+* **Keyword density chip** - As you type your focus keyword, a real-time KD badge appears showing the keyword density as a percentage of total post content. Green for the ideal 0.5-2.5% range, amber outside it.
+* **Keyword-in-field indicators** - Green "Keyword found" or red "Keyword missing" badges appear next to the SEO Title and Meta Description labels and update live as you type in any of the three fields - no need to run a full analysis to see whether your keyword is present.
+* **Visual length bars** - SEO Title and Meta Description each show a colour-coded progress bar beneath the input reflecting the current character count relative to the recommended range (green = good, amber = short, red = over).
+* **Content stats strip** - Word count, estimated reading time (200 wpm), and internal/external link counts are calculated from the post content and displayed in the keyword header on every page load. Word count is a feature many competing plugins lock behind premium plans.
+* **Search Preview open by default with device toggle** - The SERP preview now expands automatically when the meta box loads. A Desktop/Mobile toggle in the header lets you switch between a full desktop result and a mobile card view without leaving the tab.
+* **Featured image in SERP preview** - The desktop and mobile SERP preview cards now show a thumbnail of the post's featured image (or OG image if set) on the right side of the result snippet, matching how Google displays image-rich results.
+* **SEO Title column** - The posts list now shows the full SEO title (up to 60 characters) giving you a clear at-a-glance view of your optimised title without opening each post.
+* **SEO Desc column** - The posts list now shows the meta description (up to 160 characters), letting you review your full description content at a glance across all posts.
+
+**Bug Fixes**
+
+* **Social preview cards showing "No image selected" despite featured image set** - On block editor (Gutenberg) pages, the social preview cards incorrectly showed the placeholder text on page load even when a featured image was set. The JS initialisation ran at 50ms before Gutenberg's media store cached the attachment, found no image, and overwrote the PHP-rendered card. Fixed by reading the image URL from the PHP-rendered preview element (which already has the correct URL resolved server-side) rather than racing the async media store.
+* **OG image Remove button not clearing SERP thumbnail** - Clicking Remove on the OG image left a stale URL in the preview image element, which caused the old image to reappear when the social cards next updated. The Remove handler now clears the `src` attribute before calling the image update routine.
+
+**Improvements**
+
+* **SEO Title optimal range updated to 50-60 characters** - The recommended title length has been tightened from 40-70 to 50-60 characters, matching Google's desktop truncation point (~580-600 px). The progress bar, character counter, score check, bulk editor, and all JS now reflect the new range consistently.
+* **Post and Page are always enabled for SEO Meta Box** - Post and Page post types are permanently enabled in Settings and cannot be disabled, removing a common source of misconfiguration. All other post types remain optional.
+* **Default post types changed to Post and Page** - Fresh installs and fallback behaviour now default to Post and Page only, rather than all public post types on the site.
+* **Focus Keyword column removed from posts list** - The Focus Keyword column has been removed from the posts/pages list table to reduce clutter. The keyword is still used internally for all score and analysis calculations.
+* **TOC theming via CSS custom properties** - The Table of Contents block now uses CSS custom properties (`--toc-max-width`, `--toc-title-size`, `--toc-item-size`) for its layout and sizing, making site-level theme overrides simpler without needing to target deeply nested selectors.
 
 = 1.2.0 =
 
@@ -332,18 +419,21 @@ For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelo
 
 == Upgrade Notice ==
 
+= 1.2.1 =
+Recommended update. New SEO meta box with live score ring, keyword density chip, keyword-in-field indicators, visual length bars, content stats strip, SERP preview with device toggle, featured image in preview, SEO Title and Description columns in posts list, and TOC theming via CSS custom properties.
+
 = 1.2.0 =
-Major update. New persistent sidebar navigation across all plugin screens, a dashboard SEO Scores widget with post-type filtering, Settings tabs reorganised (Image SEO → General, AI settings → Tools, 404 Monitor removed from Settings in free), and a fix for the %filename% Image SEO template variable on newly uploaded images.
+Major update. New persistent sidebar navigation, dashboard SEO Scores widget with post-type filtering, reorganised Settings tabs, and a fix for the %filename% Image SEO template variable on new uploads.
 
 
 = 1.1.15 =
 Adds five new SEO features including Knowledge Graph schema, sitemap exclusions, archive noindex controls, robots snippet controls, and social profile settings. Includes several bug fixes for the Redirections module and 404 Monitor.
 
 = 1.1.14 =
-Recommended update. Rebuilds the breadcrumbs engine with full support for WooCommerce, custom post types, taxonomy, date, and author archives. Adds a dedicated Breadcrumbs settings tab. Fixes a fatal TypeError with Yoast SEO, title template variables on archive pages, missing meta descriptions on archives and search pages, and a false homepage title alert in the dashboard widget when a static front page is used.
+Recommended update. Rebuilds breadcrumbs with WooCommerce, custom post types, taxonomy, date, and author archive support. Adds a Breadcrumbs settings tab. Fixes a TypeError with Yoast SEO, archive title variables, missing archive meta descriptions, and a homepage title alert on static front pages.
 
 = 1.1.13 =
-Recommended update. Adds a live Elementor SEO panel (SERP preview, title, description, focus keyword, advanced robots), AI-powered bulk SEO generation for selected posts, improved character count colour logic, static front page notice in Homepage SEO, and fixes the noindex checkbox sync between tabs.
+Recommended update. Adds a live Elementor SEO panel (SERP preview, title, description, focus keyword, robots), AI-powered bulk SEO generation, improved character count colour logic, static front page notice, and fixes the noindex checkbox sync between tabs.
 
 = 1.1.12 =
 Bug fix: Duplicate Page now forces page builders (Elementor, Beaver Builder, Bricks, Oxygen, Divi) to regenerate CSS for the new post instead of copying stale cached styles from the original.

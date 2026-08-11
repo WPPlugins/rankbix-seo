@@ -14,7 +14,6 @@
         var panel = document.getElementById('rankbix-seopanel-' + id);
         if (panel) panel.classList.add('active');
         if (btn) btn.classList.add('active');
-        if (id === 'keywords') rmsRunAnalysis();
         if (id === 'readability') rmsRunReadability();
     };
 
@@ -27,20 +26,128 @@
         counter.className = 'rankbix-seo-counter ' + (len > max ? 'bad' : (len >= warn ? 'good' : 'warn'));
     };
 
-    // Keep the keywords tab input in sync with the SEO tab focus field
+    // Update social previews when focus keyword changes
     var focusInput = document.getElementById('rankbix_seo_focus');
     if (focusInput) {
         focusInput.addEventListener('input', function() {
-            var kd = document.getElementById('rankbix_seo_kw_display');
-            if (kd) kd.value = this.value;
             rmsUpdateSocialPreviews();
         });
+        // Auto-run analysis on page load if a keyword is already set.
+        // Wrapped in a function so rmsRunAnalysis is looked up after it's defined.
+        if (focusInput.value.trim()) {
+            setTimeout(function() { if (typeof rmsRunAnalysis === 'function') rmsRunAnalysis(); }, 400);
+        }
     }
 
     window.rmsLiveAnalyze = function() {
         clearTimeout(rmsLiveAnalyze._t);
-        rmsLiveAnalyze._t = setTimeout(rmsRunAnalysis, 800);
+        rmsUpdateKDChip();
+        rmsUpdateKwIndicators();
+        rmsLiveAnalyze._t = setTimeout(function() { if (typeof rmsRunAnalysis === 'function') rmsRunAnalysis(); }, 800);
     };
+
+    // Search Preview collapsible toggle
+    window.rmsToggleSerp = function(btn) {
+        var panel = document.getElementById('rbs_serp_panel');
+        if (!panel) return;
+        var open = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+        panel.style.display = open ? 'none' : '';
+    };
+
+    // Desktop / Mobile SERP view switcher
+    window.rbsSerpView = function(view, btn) {
+        document.querySelectorAll('.rbs-serp-view').forEach(function(el) { el.style.display = 'none'; });
+        var target = document.getElementById('rbs_serp_' + view);
+        if (target) target.style.display = '';
+        document.querySelectorAll('.rbs-serp-device-btn').forEach(function(b) { b.classList.remove('active'); });
+        if (btn) btn.classList.add('active');
+    };
+
+    window.rmsToggleAnalysis = function(btn) {
+        var panel = document.getElementById('rankbix_seo_analysis_panel');
+        if (!panel) return;
+        var open = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+        panel.style.display = open ? 'none' : '';
+    };
+
+    // Gradient length bar update (called from oninput)
+    window.rmsLenBar = function(fillId, len, warn, max) {
+        var fill = document.getElementById(fillId);
+        if (!fill) return;
+        fill.style.width = Math.min(100, (len / max) * 100) + '%';
+        fill.className = 'rbs-len-fill ' + (len > max ? 'bad' : (len >= warn ? 'good' : 'warn'));
+    };
+
+    // Keyword density chip — computed live from post content
+    function rmsUpdateKDChip() {
+        var kw   = document.getElementById('rankbix_seo_focus');
+        var chip = document.getElementById('rbs_kd_chip');
+        if (!kw || !chip) return;
+        var kwVal = kw.value.trim().toLowerCase();
+        if (!kwVal) { chip.style.display = 'none'; return; }
+        var content = rmsGetContent();
+        var words   = content.split(/\s+/).filter(function(w) { return w.length > 0; });
+        if (!words.length) { chip.style.display = 'none'; return; }
+        var re      = new RegExp('\\b' + kwVal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi');
+        var density = (((content.match(re) || []).length / words.length) * 100).toFixed(1);
+        chip.textContent = 'KD: ' + density + '%';
+        chip.style.display = '';
+        var d2 = parseFloat(density);
+        chip.className = 'rbs-kd-chip ' + (d2 >= 0.5 && d2 <= 2.5 ? 'good' : 'warn');
+    }
+
+    // Live keyword-in-field indicators on SEO Title and Meta Description labels
+    window.rmsUpdateKwIndicators = function() {
+        var kw = document.getElementById('rankbix_seo_focus');
+        var kwLower = kw ? kw.value.trim().toLowerCase() : '';
+        var fields = [
+            { id: 'rbs_kw_in_title', src: document.getElementById('rankbix_seo_title') },
+            { id: 'rbs_kw_in_desc',  src: document.getElementById('rankbix_seo_desc')  },
+        ];
+        fields.forEach(function(f) {
+            var el = document.getElementById(f.id);
+            if (!el) return;
+            if (!kwLower || !f.src) { el.className = 'rbs-kw-indicator'; return; }
+            var found = f.src.value.toLowerCase().indexOf(kwLower) !== -1;
+            el.textContent = found ? '✓ Keyword found' : '✗ Keyword missing';
+            el.className   = 'rbs-kw-indicator ' + (found ? 'found' : 'missing');
+        });
+    };
+
+    // Mini score ring — updated after each analysis run
+    function rmsUpdateScoreRing(checks, score) {
+        var fill = document.getElementById('rbs_mb_ring_fill');
+        var num  = document.getElementById('rbs_mb_score_num');
+        var lbl  = document.getElementById('rbs_mb_score_label');
+        if (checks === null) {
+            // Reset to saved score (no keyword state)
+            var saved = d.initialScore || 0;
+            if (saved > 0) {
+                var color = saved >= 70 ? '#16a34a' : (saved >= 40 ? '#d97706' : '#dc2626');
+                var text  = saved >= 70 ? 'Great' : (saved >= 40 ? 'Good' : 'Needs work');
+                if (fill) { fill.style.strokeDashoffset = 138.2 * (1 - saved / 100); fill.style.stroke = color; }
+                if (num)  { num.textContent = saved; num.style.color = color; }
+                if (lbl)  { lbl.textContent = text;  lbl.style.color = color; }
+            } else {
+                if (fill) { fill.style.strokeDashoffset = 138.2; fill.style.stroke = '#ccc'; }
+                if (num)  { num.textContent = '-'; num.style.color = '#999'; }
+                if (lbl)  { lbl.textContent = '';  lbl.style.color = ''; }
+            }
+            return;
+        }
+        if (!checks || !checks.length) return;
+        if (typeof score !== 'number') {
+            var pass = checks.filter(function(c) { return c.pass; }).length;
+            score = Math.round((pass / checks.length) * 100);
+        }
+        var color = score >= 70 ? '#16a34a' : (score >= 40 ? '#d97706' : '#dc2626');
+        var text  = score >= 70 ? 'Great' : (score >= 40 ? 'Good' : 'Needs work');
+        if (fill) { fill.style.strokeDashoffset = 138.2 * (1 - score / 100); fill.style.stroke = color; }
+        if (num)  { num.textContent = score; num.style.color = color; }
+        if (lbl)  { lbl.textContent = text;  lbl.style.color = color; }
+    }
 
     // Keyword analysis
     window.rmsRunAnalysis = function() {
@@ -52,6 +159,7 @@
             if (panel) panel.innerHTML = '<div class="rankbix-seo-check fail" style="padding:8px 0">'
                 + '<i class="icon">' + rbpSvgWarn + '</i>'
                 + '<span><strong>No focus keyword set.</strong> Add a focus keyword above to see keyword analysis.</span></div>';
+            rmsUpdateScoreRing(null);
             return;
         }
 
@@ -72,21 +180,44 @@
         })
         .then(function(r) { return r.json(); })
         .then(function(data) {
-            if (data.success) rmsRenderAnalysis(data.data);
+            if (data.success) {
+                var payload = data.data;
+                if (Array.isArray(payload)) {
+                    rmsRenderAnalysis(payload, null);
+                } else {
+                    rmsRenderAnalysis(payload.checks, payload.score);
+                }
+            }
         })
         .catch(function() {});
     };
 
-    function rmsRenderAnalysis(checks) {
+    function rmsRenderAnalysis(checks, score) {
         var panel = document.getElementById('rankbix_seo_analysis_panel');
         if (!panel) return;
+        rmsUpdateScoreRing(checks, score);
+        var issues  = checks.filter(function(c) { return !c.pass; });
+        var passing = checks.filter(function(c) { return c.pass; });
         var html = '';
-        checks.forEach(function(c) {
-            html += '<div class="rankbix-seo-check ' + (c.pass ? 'pass' : 'fail') + '">'
-                + '<i class="icon">' + (c.pass ? rbpSvgCheck : rbpSvgCross) + '</i>'
-                + '<span>' + c.text + '</span></div>';
-        });
-        panel.innerHTML = html;
+        if (issues.length) {
+            html += '<div class="rbs-analysis-group">'
+                + '<div class="rbs-analysis-group-header"><span>Issues to Fix</span>'
+                + '<span class="rbs-analysis-badge rbs-badge--issues">' + issues.length + '</span></div>';
+            issues.forEach(function(c) {
+                html += '<div class="rankbix-seo-check fail"><i class="icon">' + rbpSvgCross + '</i><span>' + c.text + '</span></div>';
+            });
+            html += '</div>';
+        }
+        if (passing.length) {
+            html += '<div class="rbs-analysis-group">'
+                + '<div class="rbs-analysis-group-header rbs-analysis-group-header--good"><span>Good</span>'
+                + '<span class="rbs-analysis-badge rbs-badge--good">' + passing.length + '</span></div>';
+            passing.forEach(function(c) {
+                html += '<div class="rankbix-seo-check pass"><i class="icon">' + rbpSvgCheck + '</i><span>' + c.text + '</span></div>';
+            });
+            html += '</div>';
+        }
+        panel.innerHTML = html || '<div class="rankbix-seo-muted-13">No checks available.</div>';
     }
 
     // AI meta generator
@@ -274,7 +405,8 @@
             if (res && inp) {
                 inp.value = res.textContent;
                 document.getElementById('rankbix_seo_prev_title').textContent = res.textContent;
-                rmsCount(inp, 'rankbix_seo_tc', 60, 70);
+                rmsCount(inp, 'rankbix_seo_tc', 50, 60);
+                rmsLenBar('rbs_title_fill', inp.value.length, 50, 60);
                 rmsShowApplyNotice('SEO title applied successfully.');
             }
         } else {
@@ -311,7 +443,7 @@
         var tv = title ? title.value : d.postTitle;
         var dv = desc ? desc.value : '';
 
-        ['rankbix_seo_fb_title', 'rankbix_seo_tw_title'].forEach(function(id) {
+        ['rankbix_seo_fb_title', 'rankbix_seo_tw_title', 'rankbix_seo_li_title'].forEach(function(id) {
             var el = document.getElementById(id);
             if (el) el.textContent = tv || d.postTitle;
         });
@@ -320,11 +452,17 @@
             if (el) el.textContent = dv;
         });
 
-        // Also update SERP preview
+        // Desktop SERP preview
         var pt = document.getElementById('rankbix_seo_prev_title');
         var pd = document.getElementById('rankbix_seo_prev_desc');
         if (pt) pt.textContent = tv || d.postTitle;
         if (pd) pd.textContent = dv;
+
+        // Mobile SERP preview
+        var mt = document.getElementById('rbs_serp_m_title');
+        var md = document.getElementById('rbs_serp_m_desc');
+        if (mt) mt.textContent = tv || d.postTitle;
+        if (md) md.textContent = dv;
     };
 
     var titleInp = document.getElementById('rankbix_seo_title');
@@ -354,6 +492,8 @@
         document.getElementById('rankbix_seo_og_image_id').value = '';
         var wrap = document.getElementById('rankbix_seo_og_preview_wrap');
         if (wrap) wrap.style.display = 'none';
+        var img = document.getElementById('rankbix_seo_og_preview_img');
+        if (img) img.removeAttribute('src');
         var btn = document.getElementById('rankbix_seo_og_upload_btn');
         if (btn) btn.textContent = 'Select Image';
         rmsUpdateImages();
@@ -364,10 +504,16 @@
         var ogIdInput = document.getElementById('rankbix_seo_og_image_id');
         var selectedImage = '';
 
-        // 1) Explicit OG image selected via our meta box
-        if (ogIdInput && ogIdInput.value) {
-            var ogPreviewImg = document.getElementById('rankbix_seo_og_preview_img');
-            if (ogPreviewImg && ogPreviewImg.src) selectedImage = ogPreviewImg.src;
+        // 1) OG preview wrap — visible when PHP resolved any image (custom OG, featured, or default).
+        //    Use getAttribute('src') to get the raw value; element.src resolves missing attr to page URL.
+        var ogPreviewWrap = document.getElementById('rankbix_seo_og_preview_wrap');
+        var ogPreviewImg  = document.getElementById('rankbix_seo_og_preview_img');
+        var wrapVisible   = ogPreviewWrap &&
+                            ogPreviewWrap.style.display !== 'none' &&
+                            !ogPreviewWrap.classList.contains('rankbix-seo-hidden');
+        if (wrapVisible && ogPreviewImg) {
+            var ogSrc = ogPreviewImg.getAttribute('src');
+            if (ogSrc) selectedImage = ogSrc;
         }
 
         // 2a) Classic editor: featured image in #postimagediv
@@ -425,17 +571,18 @@
             }
         });
 
-        // Update the small SERP preview image under the meta description
-        var prevImg = document.getElementById('rankbix_seo_prev_img');
-        if (prevImg) {
+        // Update SERP preview thumbnails (desktop + mobile)
+        ['rankbix_seo_prev_img', 'rbs_serp_m_img'].forEach(function(imgId) {
+            var img = document.getElementById(imgId);
+            if (!img) return;
             if (selectedImage) {
-                prevImg.src = selectedImage;
-                prevImg.style.display = '';
+                img.src = selectedImage;
+                img.classList.remove('rankbix-seo-hidden');
             } else {
-                prevImg.src = '';
-                prevImg.style.display = 'none';
+                img.src = '';
+                img.classList.add('rankbix-seo-hidden');
             }
-        }
+        });
     };
 
     // Classic editor: listen for WP thumbnail set/remove jQuery events
@@ -783,14 +930,36 @@
         return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
-    // Init: trigger analysis if keyword already set
+    // Init: trigger analysis if keyword already set, otherwise show saved score
     if (d.hasFocus) {
         setTimeout(rmsRunAnalysis, 300);
+    } else {
+        rmsUpdateScoreRing(null);
     }
 
     // Init: update images on load
     setTimeout(function() {
         if (typeof rmsUpdateImages === 'function') rmsUpdateImages();
     }, 50);
+
+    // Init: length bars, KD chip, and keyword indicators from saved values
+    (function() {
+        var t  = document.getElementById('rankbix_seo_title');
+        var de = document.getElementById('rankbix_seo_desc');
+        if (t)  { window.rmsLenBar('rbs_title_fill', t.value.length, 50, 60);  window.rmsCount(t, 'rankbix_seo_tc', 50, 60); }
+        if (de) { window.rmsLenBar('rbs_desc_fill', de.value.length, 120, 160); window.rmsCount(de, 'rankbix_seo_dc', 120, 160); }
+        rmsUpdateKDChip();
+        rmsUpdateKwIndicators();
+    })();
+
+    // TOC column picker — keep .active class in sync with radio selection
+    document.querySelectorAll('.rbs-toc-col-picker input[type="radio"]').forEach(function(radio) {
+        radio.addEventListener('change', function() {
+            var picker = this.closest('.rbs-toc-col-picker');
+            if (!picker) return;
+            picker.querySelectorAll('.rbs-toc-col-opt').forEach(function(opt) { opt.classList.remove('active'); });
+            this.closest('.rbs-toc-col-opt').classList.add('active');
+        });
+    });
 
 })();

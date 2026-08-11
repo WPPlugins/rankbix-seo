@@ -18,10 +18,8 @@ class RankBixSEO_Admin {
             'rank-bix-seo_page_rankbix-seo-modules',
             'rank-bix-seo_page_rankbix-seo-redirections',
             'rank-bix-seo_page_rankbix-seo-sitemap',
-            'rank-bix-seo_page_rankbix-seo-bulk',
             'rank-bix-seo_page_rankbix-seo-duplicate',
             'rank-bix-seo_page_rankbix-seo-import',
-            'rank-bix-seo_page_rankbix-seo-404',
             'rank-bix-seo_page_rankbix-seo-404-monitor',
             'rank-bix-seo_page_rankbix-seo-content',
             'rank-bix-seo_page_rankbix-seo-image-audit',
@@ -728,10 +726,17 @@ class RankBixSEO_Admin {
         // Per-post-type SEO meta box toggle.
         register_setting( 'rankbix_seo_group', 'rankbix_seo_enabled_post_types', [
             'sanitize_callback' => function( $v ) {
-                $public = array_keys( get_post_types( [ 'public' => true ], 'names' ) );
-                $public = array_diff( $public, [ 'attachment' ] );
+                $public   = array_keys( get_post_types( [ 'public' => true ], 'names' ) );
+                $public   = array_diff( $public, [ 'attachment' ] );
                 $filtered = array_filter( array_map( 'sanitize_key', (array) $v ) );
-                return array_values( array_intersect( $filtered, $public ) );
+                $result   = array_values( array_intersect( $filtered, $public ) );
+                // post and page are always enabled regardless of what was submitted.
+                foreach ( [ 'post', 'page' ] as $always ) {
+                    if ( ! in_array( $always, $result, true ) ) {
+                        array_unshift( $result, $always );
+                    }
+                }
+                return $result;
             },
         ] );
 
@@ -1218,16 +1223,16 @@ class RankBixSEO_Admin {
         <?php do_action( 'rankbix_seo_dashboard_widgets' ); ?>
 
         <?php
-        /* ── SEO Scores widget ───────────────────────────────────────────── */
+        /* ── SEO Scores widget (hidden when Pro active - merged into pro card) ── */
+        if ( ! class_exists( 'RankBixPro_ContentAI' ) ) :
         $rbs_sc_pts = get_post_types( [ 'public' => true, 'show_ui' => true, 'show_in_nav_menus' => true ], 'objects' );
         foreach ( [ 'attachment', 'product_variation', 'elementor_library', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_block', 'bricks_template', 'ct_template', 'fl-builder-template', 'breakdance_template', 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page', 'jet-popup' ] as $rbs_sc_excl ) {
             unset( $rbs_sc_pts[ $rbs_sc_excl ] );
         }
         $rbs_sc_enabled = get_option( 'rankbix_seo_enabled_post_types' );
-        if ( is_array( $rbs_sc_enabled ) ) {
-            foreach ( array_keys( $rbs_sc_pts ) as $rbs_sc_k ) {
-                if ( ! in_array( $rbs_sc_k, $rbs_sc_enabled, true ) ) unset( $rbs_sc_pts[ $rbs_sc_k ] );
-            }
+        $rbs_sc_enabled = is_array( $rbs_sc_enabled ) ? $rbs_sc_enabled : array_values( get_post_types( [ 'public' => true ] ) );
+        foreach ( array_keys( $rbs_sc_pts ) as $rbs_sc_k ) {
+            if ( ! in_array( $rbs_sc_k, $rbs_sc_enabled, true ) ) unset( $rbs_sc_pts[ $rbs_sc_k ] );
         }
         $rbs_sc_pt  = array_key_first( $rbs_sc_pts ) ?? 'post';
         $rbs_sc     = $this->get_seo_score_counts( $rbs_sc_pt );
@@ -1346,6 +1351,7 @@ class RankBixSEO_Admin {
             }
         })();
         </script>
+        <?php endif; // RankBixPro_ContentAI ?>
 
          <?php
         /* ── Quick Actions + Pro Teaser ──────────────────────────────────── */
@@ -1393,7 +1399,7 @@ class RankBixSEO_Admin {
                     <h3><?php esc_html_e( 'Quick Actions', 'rankbix-seo' ); ?></h3>
                 </div>
                 <div class="rbs-dash-actions-list">
-                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-bulk-editor' ) ); ?>" class="rbs-dash-action">
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content' ) ); ?>" class="rbs-dash-action">
                         <?php echo wp_kses_post( RankBixSEO_Icons::get( 'content-manager', 'rbs-dash-action-svg' ) ); ?>
                         <span><?php esc_html_e( 'Content Manager', 'rankbix-seo' ); ?></span>
                     </a>
@@ -1516,7 +1522,10 @@ class RankBixSEO_Admin {
                         <?php if ( $front_edit_url ) : ?>
                         <a href="<?php echo esc_url( $front_edit_url ); ?>" class="rbs-info-banner-btn">
                             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                            <?php echo esc_html( sprintf( __( 'Edit "%s"', 'rankbix-seo' ), $front_title ) ); ?>
+                            <?php
+                            /* translators: %s: page or post title */
+                            echo esc_html( sprintf( __( 'Edit "%s"', 'rankbix-seo' ), $front_title ) );
+                            ?>
                         </a>
                         <?php endif; ?>
                     </div>
@@ -1618,18 +1627,27 @@ class RankBixSEO_Admin {
             <div class="rankbix-seo-card">
                 <h3><?php esc_html_e( 'SEO Meta Box - Post Types', 'rankbix-seo' ); ?></h3>
                 <p class="rankbix-seo-note"><?php esc_html_e( 'Choose which post types show the Rank Bix SEO meta box in the editor. Uncheck post types you do not need to manage SEO for.', 'rankbix-seo' ); ?></p>
+                <p class="rankbix-seo-note" style="margin-top:4px;"><?php esc_html_e( 'Post and Page are always enabled and cannot be disabled.', 'rankbix-seo' ); ?></p>
                 <?php
                 $all_pts      = get_post_types( [ 'public' => true ], 'objects' );
                 unset( $all_pts['attachment'] );
                 $saved_pts    = get_option( 'rankbix_seo_enabled_post_types' );
-                $enabled_pts  = is_array( $saved_pts ) ? $saved_pts : array_keys( $all_pts );
+                $enabled_pts  = is_array( $saved_pts ) ? $saved_pts : array_values( get_post_types( [ 'public' => true ] ) );
+                $always_on    = [ 'post', 'page' ];
                 ?>
                 <input type="hidden" name="rankbix_seo_enabled_post_types[]" value="">
                 <div class="rankbix-seo-grid-gap-6">
-                    <?php foreach ( $all_pts as $pt_slug => $pt_obj ) : ?>
-                    <label>
-                        <input type="checkbox" name="rankbix_seo_enabled_post_types[]" value="<?php echo esc_attr( $pt_slug ); ?>" <?php checked( in_array( $pt_slug, $enabled_pts, true ) ); ?>>
+                    <?php foreach ( $all_pts as $pt_slug => $pt_obj ) :
+                        $is_locked = in_array( $pt_slug, $always_on, true );
+                    ?>
+                    <label style="<?php echo $is_locked ? 'opacity:0.6;cursor:not-allowed;' : ''; ?>">
+                        <input type="checkbox"
+                            name="rankbix_seo_enabled_post_types[]"
+                            value="<?php echo esc_attr( $pt_slug ); ?>"
+                            <?php checked( $is_locked || in_array( $pt_slug, $enabled_pts, true ) ); ?>
+                            <?php disabled( $is_locked ); ?>>
                         <?php echo esc_html( $pt_obj->labels->singular_name ); ?> <code><?php echo esc_html( $pt_slug ); ?></code>
+                        <?php if ( $is_locked ) : ?><span style="font-size:11px;color:#6b7280;margin-left:4px;"><?php esc_html_e( '(always on)', 'rankbix-seo' ); ?></span><?php endif; ?>
                     </label>
                     <?php endforeach; ?>
                 </div>
@@ -3472,15 +3490,15 @@ class RankBixSEO_Admin {
 
     private function db_save_redirect(): array {
         global $wpdb;
-        if (
-            ! isset( $_POST['rankbix_seo_redir_nonce'] ) ||
-            ! wp_verify_nonce(
-                sanitize_text_field( wp_unslash( $_POST['rankbix_seo_redir_nonce'] ) ),
-                'rankbix_seo_save_redir'
-            )
-        ) {
-            return [];
-        }
+		if (
+			! isset( $_POST['rankbix_seo_redir_nonce'] ) ||
+			! wp_verify_nonce(
+				sanitize_text_field( wp_unslash( $_POST['rankbix_seo_redir_nonce'] ) ),
+				'rankbix_seo_save_redir'
+			)
+		) {
+			return [];
+		}
 
         $table = $wpdb->prefix . 'rankbix_seo_redirects';
 
@@ -3511,9 +3529,10 @@ class RankBixSEO_Admin {
         $id = isset( $_POST['redirect_id'] ) ? absint( wp_unslash( $_POST['redirect_id'] ) ) : 0;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         if ( ! $id ) {
-            $existing = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM `{$table}` WHERE from_url = %s LIMIT 1", $from ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $existing = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM `{$table}` WHERE from_url = %s LIMIT 1", $from ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name built from $wpdb->prefix, safe to interpolate.
             if ( $existing ) $id = $existing;
         }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom redirects table; write operations are not cacheable.
         $id ? $wpdb->update( $table, $data, [ 'id' => $id ] ) : $wpdb->insert( $table, $data );
         delete_transient( 'rankbix_seo_dw_redirect_stats' );
         delete_transient( 'rankbix_seo_redirect_count' );

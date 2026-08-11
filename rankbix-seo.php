@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
- * Description: Lightweight SEO plugin for WordPress. Manage meta tags, google search console, XML sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections, and more.
- * Version:     1.2.0
+ * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
+ * Version:     1.2.1
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,19 +27,10 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.0' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.1' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
-
-define( 'RANKBIX_STORE_URL', 'https://rankbix.com/' );
-define( 'RANKBIX_ITEM_ID', 209 );
-
-$site_url = is_multisite() ? network_site_url() : site_url();
-if ( ! defined( 'RANKBIX_SITE_URL' ) ) {
-    define( 'RANKBIX_SITE_URL', $site_url );
-}
-unset( $site_url );
 
 $rankbix_seo_modules = [
     'includes/class-rankbix-seo-icons.php',
@@ -222,6 +213,7 @@ final class RankBixSEO {
             'rankbix_seo_sitemap_enabled'  => 1,
             'rankbix_seo_duplicate_enabled' => 1,
             'rankbix_seo_duplicate_roles' => [ 'administrator' ],
+            'rankbix_seo_enabled_post_types'   => array_values( get_post_types( [ 'public' => true ] ) ),
             'rankbix_seo_duplicate_post_types' => [ 'post', 'page' ],
             'rankbix_seo_duplicate_link_locations' => [ 'row_actions' ],
             'rankbix_seo_duplicate_status' => 'draft',

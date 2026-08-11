@@ -168,11 +168,10 @@ class RankBixSEO_BulkEditor {
             unset( $cpts[ $excluded_type ] );
         }
         $enabled_types = get_option( 'rankbix_seo_enabled_post_types' );
-        if ( is_array( $enabled_types ) ) {
-            foreach ( array_keys( $cpts ) as $pt ) {
-                if ( ! in_array( $pt, $enabled_types, true ) ) {
-                    unset( $cpts[ $pt ] );
-                }
+        $enabled_types = is_array( $enabled_types ) ? $enabled_types : array_values( get_post_types( [ 'public' => true ] ) );
+        foreach ( array_keys( $cpts ) as $pt ) {
+            if ( ! in_array( $pt, $enabled_types, true ) ) {
+                unset( $cpts[ $pt ] );
             }
         }
         if ( ! isset( $cpts[ $type ] ) ) {
@@ -197,6 +196,11 @@ class RankBixSEO_BulkEditor {
                 'relation' => 'OR',
                 [ 'key' => '_rankbix_seo_focus_keyword', 'compare' => 'NOT EXISTS' ],
                 [ 'key' => '_rankbix_seo_focus_keyword', 'value' => '', 'compare' => '=' ],
+            ];
+        } elseif ( 'noindexed' === $seo_state ) {
+            $meta_query[] = [
+                'key'   => '_rankbix_seo_noindex',
+                'value' => '1',
             ];
         }
 
@@ -282,6 +286,7 @@ class RankBixSEO_BulkEditor {
                     <option value="missing_title" <?php selected( $seo_state, 'missing_title' ); ?>><?php esc_html_e( 'Missing SEO title', 'rankbix-seo' ); ?></option>
                     <option value="missing_description" <?php selected( $seo_state, 'missing_description' ); ?>><?php esc_html_e( 'Missing meta description', 'rankbix-seo' ); ?></option>
                     <option value="missing_keyword" <?php selected( $seo_state, 'missing_keyword' ); ?>><?php esc_html_e( 'Missing focus keyword', 'rankbix-seo' ); ?></option>
+                    <option value="noindexed" <?php selected( $seo_state, 'noindexed' ); ?>><?php esc_html_e( 'Noindexed posts', 'rankbix-seo' ); ?></option>
                 </select>
                 <select name="per_page">
 					<?php foreach ( [ 20, 30, 50, 100, 200 ] as $size ) : ?>
@@ -397,13 +402,13 @@ class RankBixSEO_BulkEditor {
                                     </span>
                                 </td>
                                 <td data-label="SEO Title">
-                                    <input type="text" class="rankbix-seo-bulk-input rankbix-seo-title-input <?php echo ( $tl >= 40 && $tl <= 70 ) ? 'good' : ( $tl > 0 ? 'warn' : '' ); ?>"
+                                    <input type="text" class="rankbix-seo-bulk-input rankbix-seo-title-input <?php echo ( $tl >= 50 && $tl <= 60 ) ? 'good' : ( $tl > 0 ? 'warn' : '' ); ?>"
                                         value="<?php echo esc_attr( $seo_title ); ?>"
                                         placeholder="<?php echo esc_attr( wp_trim_words( $p->post_title, 10, '' ) ); ?>"
                                         data-orig="<?php echo esc_attr( $seo_title ); ?>"
-                                        oninput="rmsBulkCount(this,'title',40,70)">
-                                    <div class="rankbix-seo-char-count <?php echo ( $tl >= 40 && $tl <= 70 ) ? 'good' : ( $tl > 70 ? 'bad' : ( $tl > 0 ? 'warn' : '' ) ); ?>">
-                                        <span class="rankbix-seo-cc"><?php echo esc_html( (string) $tl ); ?></span>/70
+                                        oninput="rmsBulkCount(this,'title',50,60)">
+                                    <div class="rankbix-seo-char-count <?php echo ( $tl >= 50 && $tl <= 60 ) ? 'good' : ( $tl > 60 ? 'bad' : ( $tl > 0 ? 'warn' : '' ) ); ?>">
+                                        <span class="rankbix-seo-cc"><?php echo esc_html( (string) $tl ); ?></span>/60
                                     </div>
                                 </td>
                                 <td data-label="Meta Description">
@@ -490,9 +495,20 @@ class RankBixSEO_BulkEditor {
             }
         }
 
-        // Same 11 checks as post listing column and pro SEO score meta box.
-        // Keyword checks only included when a keyword is set — same rule as pro.
+        // Count outbound links — same logic as RankBixSEO_Meta::count_outbound_links().
+        $ext_links = 0;
+        $home      = home_url();
+        foreach ( $href_m[1] ?? [] as $h ) {
+            if ( strpos( $h, 'http' ) === 0 && strpos( $h, $home ) !== 0 ) {
+                $ext_links++;
+            }
+        }
+
+        // Checks must match get_score_checks() in class-rankbix-seo-meta.php exactly.
         $checks = [];
+        if ( $kw_l === '' ) {
+            $checks[] = false; // No focus keyword set — penalty to match meta class scoring.
+        }
         if ( $kw_l !== '' ) {
             $checks[] = strpos( $title_l, $kw_l ) !== false;
             $checks[] = strpos( $desc_l, $kw_l ) !== false;
@@ -504,7 +520,8 @@ class RankBixSEO_BulkEditor {
         $checks[] = $img_count === 0 || $alt_count >= $img_count;
         $checks[] = has_post_thumbnail( $post->ID );
         $checks[] = $int_links >= 1;
-        $checks[] = $tlen >= 40 && $tlen <= 70;
+        $checks[] = $ext_links >= 1;
+        $checks[] = $tlen >= 50 && $tlen <= 60;
         $checks[] = $dlen >= 120 && $dlen <= 160;
 
         $total = count( $checks );

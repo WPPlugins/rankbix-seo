@@ -176,7 +176,7 @@
                     var changed = false;
                     if (needsTitle && data.title) {
                         titleEl.value = data.title;
-                        window.rmsBulkCount(titleEl, 'title', 40, 70);
+                        window.rmsBulkCount(titleEl, 'title', 50, 60);
                         changed = true;
                     }
                     if (needsDesc && data.description) {

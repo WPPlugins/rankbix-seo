@@ -81,11 +81,11 @@ class RankBixSEO_DashboardWidget {
                 </a>
                 <?php endif; ?>
                 <?php if ( rankbix_seo_module( '404_monitor' ) ) : ?>
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-404' ) ); ?>" class="rankbix-dw-btn">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-404-monitor' ) ); ?>" class="rankbix-dw-btn">
                     <?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?>
                 </a>
                 <?php endif; ?>
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-bulk' ) ); ?>" class="rankbix-dw-btn">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content' ) ); ?>" class="rankbix-dw-btn">
                     <?php esc_html_e( 'Bulk SEO', 'rankbix-seo' ); ?>
                 </a>
                 <?php foreach ( apply_filters( 'rankbix_seo_dashboard_quick_links', [] ) as $link ) : ?>
@@ -170,7 +170,7 @@ class RankBixSEO_DashboardWidget {
         $total     = $cov['total'];
         $no_title  = $total - $cov['has_title'];
         $no_kw     = $total - $cov['has_kw'];
-        $bulk_url  = admin_url( 'admin.php?page=rankbix-seo-bulk' );
+        $bulk_url  = admin_url( 'admin.php?page=rankbix-seo-content' );
         ?>
         <div class="rankbix-dw-section">
             <div class="rankbix-dw-section-head">
@@ -228,7 +228,7 @@ class RankBixSEO_DashboardWidget {
             <div class="rankbix-dw-section">
                 <div class="rankbix-dw-section-head">
                     <span class="rankbix-dw-section-title"><?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?></span>
-                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-404' ) ); ?>" class="rankbix-dw-section-link"><?php esc_html_e( 'View →', 'rankbix-seo' ); ?></a>
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-404-monitor' ) ); ?>" class="rankbix-dw-section-link"><?php esc_html_e( 'View →', 'rankbix-seo' ); ?></a>
                 </div>
                 <div class="rankbix-dw-metrics">
                     <div class="rankbix-dw-metric">
@@ -324,10 +324,23 @@ class RankBixSEO_DashboardWidget {
             }
         }
 
-        if ( ! get_option( 'rankbix_seo_home_title' ) ) {
+        $home_title_missing = false;
+        if ( get_option( 'show_on_front' ) === 'page' ) {
+            $home_page_id = (int) get_option( 'page_on_front' );
+            if ( $home_page_id && ! get_post_meta( $home_page_id, '_rankbix_seo_title', true ) ) {
+                $home_title_missing = true;
+                $edit_url = get_edit_post_link( $home_page_id, 'raw' ) ?: admin_url( 'admin.php?page=rankbix-seo-settings#general' );
+            }
+        } else {
+            if ( ! get_option( 'rankbix_seo_home_title' ) ) {
+                $home_title_missing = true;
+                $edit_url = admin_url( 'admin.php?page=rankbix-seo-settings#general' );
+            }
+        }
+        if ( $home_title_missing ) {
             $alerts[] = [
                 'label' => __( 'Homepage SEO title is not set', 'rankbix-seo' ),
-                'href'  => admin_url( 'admin.php?page=rankbix-seo-settings#general' ),
+                'href'  => $edit_url,
             ];
         }
 

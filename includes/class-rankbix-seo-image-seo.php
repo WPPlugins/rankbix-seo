@@ -122,17 +122,9 @@ class RankBixSEO_ImageSEO {
     private function apply_template( string $template, \WP_Post $attachment ): string {
         $title = $this->clean_filename( $attachment->post_title );
         $file  = (string) get_attached_file( $attachment->ID );
-        if ( $file ) {
-            // Normal path: file meta is available (bulk processor, or post-upload context).
-            $filename = $this->clean_filename( pathinfo( $file, PATHINFO_FILENAME ) );
-        } elseif ( ! empty( $attachment->guid ) ) {
-            // During add_attachment hook, _wp_attached_file meta isn't written yet,
-            // so get_attached_file() returns empty. Fall back to the guid URL which
-            // IS set at insert time and carries the original filename.
-            $filename = $this->clean_filename( pathinfo( (string) $attachment->guid, PATHINFO_FILENAME ) );
-        } else {
-            $filename = $title;
-        }
+        $filename = $file
+            ? $this->clean_filename( pathinfo( $file, PATHINFO_FILENAME ) )
+            : $title;
         return trim( str_replace(
             [ '%post_title%', '%filename%', '%site_name%' ],
             [ $title, $filename, get_bloginfo( 'name' ) ],

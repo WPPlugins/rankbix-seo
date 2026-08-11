@@ -314,7 +314,7 @@ class RankBixSEO_ImageAudit {
                     <td class="rbx-ia-td-thumb">
                         <div class="rbx-ia-thumb-wrap">
                         <?php if ( $thumb_html ) : ?>
-                            <a href="<?php echo $edit_url; ?>" target="_blank"><?php echo $thumb_html; // phpcs:ignore ?></a>
+                            <a href="<?php echo esc_url( $edit_url ); ?>" target="_blank"><?php echo $thumb_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $thumb_html is wp_get_attachment_image() output, already sanitized by WordPress. ?></a>
                         <?php else : ?>
                             <div class="rbx-ia-no-thumb"><?php // phpcs:ignore
                                 echo wp_kses_post( RankBixSEO_Icons::get( 'image', 'rbx-ia-no-thumb-icon', 32 ) );
@@ -336,7 +336,7 @@ class RankBixSEO_ImageAudit {
                         </div>
                         <span class="rankbix-seo-bulk-post-meta">
                             #<?php echo esc_html( (string) $att->ID ); ?>
-                            &middot; <?php echo esc_html( mysql2date( get_option( 'date_format' ), $att->post_date ) ); ?>
+                            &middot; <?php echo esc_html( get_the_date( (string) get_option( 'date_format' ), $att ) ); ?>
                         </span>
                     </td>
                     <td class="rbx-ia-td-parent">
