@@ -11,6 +11,8 @@
     --toc-title-size: 14px;
     --toc-item-size: 14px;
     --toc-max-width: 480px;
+    --toc-list-style: decimal;
+    --toc-list-style-nested: lower-alpha;
 
     background: var(--toc-bg);
     border: 1px solid var(--toc-border);
@@ -39,13 +41,13 @@
 #rankbix-seo-toc .rankbix-seo-toc-list {
     margin: 0;
     padding-left: 18px;
-    list-style: decimal;
+    list-style: var(--toc-list-style);
 }
 
 #rankbix-seo-toc ol ol {
     padding-left: 16px;
     margin-top: 4px;
-    list-style: lower-alpha;
+    list-style: var(--toc-list-style-nested);
 }
 
 #rankbix-seo-toc li {
@@ -56,9 +58,13 @@
     color: var(--toc-text);
 }
 
-#rankbix-seo-toc a {
+#rankbix-seo-toc li::marker {
     color: var(--toc-link-color);
-    text-decoration: none;
+}
+
+#rankbix-seo-toc a {
+    color: var(--toc-link-color) !important;
+    text-decoration: none !important;
     transition: color .15s ease;
 }
 

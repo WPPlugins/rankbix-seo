@@ -23,6 +23,7 @@ class RankBixSEO_Admin {
             'rank-bix-seo_page_rankbix-seo-404-monitor',
             'rank-bix-seo_page_rankbix-seo-content',
             'rank-bix-seo_page_rankbix-seo-image-audit',
+            'rank-bix-seo_page_rankbix-seo-header-footer',
         ] );
     }
 
@@ -114,6 +115,9 @@ class RankBixSEO_Admin {
         if ( rankbix_seo_module( 'redirections' ) ) {
             add_submenu_page( 'rankbix-seo', __('Redirections','rankbix-seo'), __('Redirections','rankbix-seo'), 'manage_options', 'rankbix-seo-redirections', [ $this, 'render_redirections_page' ] );
         }
+        if ( rankbix_seo_module( 'header_footer' ) ) {
+            add_submenu_page( 'rankbix-seo', __( 'Header & Footer', 'rankbix-seo' ), __( 'Header & Footer', 'rankbix-seo' ), 'manage_options', 'rankbix-seo-header-footer', [ 'RankBixSEO_HeaderFooter', 'render_page' ] );
+        }
         // 404 Monitor page
         if ( rankbix_seo_module( '404_monitor' ) ) {
             add_submenu_page( 'rankbix-seo', __( '404 Monitor', 'rankbix-seo' ), __( '404 Monitor', 'rankbix-seo' ), 'manage_options', 'rankbix-seo-404-monitor', [ $this, 'render_404_monitor_page' ] );
@@ -151,6 +155,7 @@ class RankBixSEO_Admin {
             'rankbix-seo-duplicate',
             'rankbix-seo-redirections',
             'rankbix-seo-404-monitor',
+            'rankbix-seo-header-footer',
             'edit.php?post_type=rankbix_location',
             'rankbix-seo-reports',
             'rankbix-seo-role-manager',
@@ -803,7 +808,9 @@ class RankBixSEO_Admin {
 
         if ( ! in_array( $hook, $ours, true ) ) return;
 
-        wp_enqueue_media();
+        if ( $hook === 'rank-bix-seo_page_rankbix-seo-settings' ) {
+            wp_enqueue_media();
+        }
         wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION );
         wp_enqueue_script( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/js/admin.js', [], RANKBIX_SEO_VERSION, true );
         
@@ -908,6 +915,10 @@ class RankBixSEO_Admin {
             $nav_icons['rankbix-seo-404-monitor']  = RankBixSEO_Icons::get( '404', 'rankbix-seo-nav-icon' );
             $nav_labels['rankbix-seo-404-monitor'] = __( '404 Monitor', 'rankbix-seo' );
         }
+        if ( rankbix_seo_module( 'header_footer' ) ) {
+            $nav_icons['rankbix-seo-header-footer']  = RankBixSEO_Icons::get( 'header-footer', 'rankbix-seo-nav-icon' );
+            $nav_labels['rankbix-seo-header-footer'] = __( 'Header & Footer', 'rankbix-seo' );
+        }
         if ( ! class_exists( 'RankBixPro_Loader' ) ) {
             $nav_icons['rankbix-seo-modules']  = RankBixSEO_Icons::get( 'modules', 'rankbix-seo-nav-icon' );
             $nav_labels['rankbix-seo-modules'] = __( 'Features', 'rankbix-seo' );
@@ -947,8 +958,9 @@ class RankBixSEO_Admin {
             'rankbix-seo-schema'      => __( 'Content', 'rankbix-seo' ),
             'rankbix-seo-image-audit' => __( 'Content', 'rankbix-seo' ),
             'rankbix-seo-duplicate'   => __( 'Content', 'rankbix-seo' ),
-            'rankbix-seo-redirections'=> __( 'Technical', 'rankbix-seo' ),
-            'rankbix-seo-404-monitor' => __( 'Technical', 'rankbix-seo' ),
+            'rankbix-seo-redirections'   => __( 'Technical', 'rankbix-seo' ),
+            'rankbix-seo-404-monitor'    => __( 'Technical', 'rankbix-seo' ),
+            'rankbix-seo-header-footer'  => __( 'Technical', 'rankbix-seo' ),
             'rankbix-seo-role-manager'=> __( 'Admin', 'rankbix-seo' ),
             'rankbix-seo-modules'     => __( 'Admin', 'rankbix-seo' ),
             'rankbix-seo-license'     => __( 'Admin', 'rankbix-seo' ),
@@ -1474,31 +1486,36 @@ class RankBixSEO_Admin {
 
 
     private function render_settings_tab_buttons(): void {
-        $tabs = [
-            'general'      => [ 'label' => 'General',           'icon' => 'general'                                      ],
-            'social'       => [ 'label' => 'Social',            'icon' => 'social-settings'                              ],
-            'local'        => [ 'label' => 'Local Business',    'icon' => 'local'                                        ],
-            'sitemap'      => [ 'label' => 'Sitemap',           'icon' => 'sitemap',       'module' => 'sitemap'         ],
-            'breadcrumbs'  => [ 'label' => 'Breadcrumbs',       'icon' => 'breadcrumbs',   'module' => 'breadcrumbs'     ],
-            'advanced'     => [ 'label' => 'Advanced',          'icon' => 'advanced-settings'                            ],
-            'robots'       => [ 'label' => 'Robots & Indexing', 'icon' => 'robots'                                       ],
-            'tools'        => [ 'label' => 'Tools',             'icon' => 'settings'                                     ],
+        $display_tabs = [
+            'general'     => [ 'label' => 'General',        'icon' => 'general'                                    ],
+            'social'      => [ 'label' => 'Social',         'icon' => 'social-settings'                            ],
+            'local'       => [ 'label' => 'Local Business', 'icon' => 'local'                                      ],
+            'sitemap'     => [ 'label' => 'Sitemap',        'icon' => 'sitemap',     'module' => 'sitemap'         ],
+            'breadcrumbs' => [ 'label' => 'Breadcrumbs',    'icon' => 'breadcrumbs', 'module' => 'breadcrumbs'     ],
+        ];
+        $technical_tabs = [
+            'advanced' => [ 'label' => 'Advanced',          'icon' => 'advanced-settings' ],
+            'robots'   => [ 'label' => 'Robots & Indexing', 'icon' => 'robots'            ],
+            'tools'    => [ 'label' => 'Tools',             'icon' => 'settings'          ],
         ];
         $active = true;
-        foreach ( $tabs as $id => $tab ) {
-            if ( isset( $tab['module'] ) && ! rankbix_seo_module( $tab['module'] ) ) {
-                continue;
+        $render = function( array $tabs ) use ( &$active ): void {
+            foreach ( $tabs as $id => $tab ) {
+                if ( isset( $tab['module'] ) && ! rankbix_seo_module( $tab['module'] ) ) continue;
+                ?>
+                <button data-tab="<?php echo esc_attr( $id ); ?>"
+                        class="rankbix-seo-tab<?php echo $active ? ' active' : ''; ?>"
+                        onclick="rmsTab('<?php echo esc_js( $id ); ?>',this)">
+                    <?php echo wp_kses_post( RankBixSEO_Icons::get( $tab['icon'], 'rankbix-seo-tab-icon' ) ); ?>
+                    <span><?php echo esc_html( $tab['label'] ); ?></span>
+                </button>
+                <?php
+                $active = false;
             }
-            ?>
-            <button data-tab="<?php echo esc_attr( $id ); ?>"
-                    class="rankbix-seo-tab<?php echo $active ? ' active' : ''; ?>"
-                    onclick="rmsTab('<?php echo esc_js( $id ); ?>',this)">
-                <?php echo wp_kses_post( RankBixSEO_Icons::get( $tab['icon'], 'rankbix-seo-tab-icon' ) ); ?>
-                <span><?php echo esc_html( $tab['label'] ); ?></span>
-            </button>
-            <?php
-            $active = false;
-        }
+        };
+        $render( $display_tabs );
+        do_action( 'rankbix_seo_settings_tab_buttons_display' );
+        $render( $technical_tabs );
         do_action( 'rankbix_seo_settings_tab_buttons' );
     }
 
@@ -3918,18 +3935,19 @@ class RankBixSEO_Admin {
         self::header( 'rankbix-seo-modules', __( 'Features', 'rankbix-seo' ), __( 'Enable or disable modules to customise your setup.', 'rankbix-seo' ) );
 
         $modules = [
-            // [ slug, default-on, label, description, configure-url ('' = no link) ]
-            [ 'sitemap',      true,  __( 'XML Sitemap', 'rankbix-seo' ),          __( 'Generate an XML sitemap index with sub-sitemaps per post type.', 'rankbix-seo' ),                                            admin_url( 'admin.php?page=rankbix-seo-settings#sitemap' )      ],
-            [ 'redirections', true,  __( 'Redirections', 'rankbix-seo' ),         __( 'Manage 301/302 URL redirects with import/export and hit counts.', 'rankbix-seo' ),                                          admin_url( 'admin.php?page=rankbix-seo-redirections' )           ],
-            [ '404_monitor',  true,  __( '404 Monitor', 'rankbix-seo' ),          __( 'Log 404 errors to spot broken links and missing pages.', 'rankbix-seo' ),                                                    admin_url( 'admin.php?page=rankbix-seo-404-monitor' )  ],
-            [ 'duplicate',    true,  __( 'Duplicate Page', 'rankbix-seo' ),       __( 'Add a Duplicate button to the post list and quick-edit row.', 'rankbix-seo' ),                                              ''                                                              ],
-            [ 'breadcrumbs',  true,  __( 'Breadcrumbs', 'rankbix-seo' ),          __( 'Output schema-ready breadcrumb trail via shortcode or PHP function.', 'rankbix-seo' ),                                      admin_url( 'admin.php?page=rankbix-seo-settings#breadcrumbs' )  ],
-            [ 'indexnow',     true,  __( 'IndexNow', 'rankbix-seo' ),             __( 'Instantly ping Bing and Yandex on publish/update.', 'rankbix-seo' ),                                                        admin_url( 'admin.php?page=rankbix-seo-settings#tools' )        ],
-            [ 'llmstxt',      true,  __( 'LLMs.txt', 'rankbix-seo' ),            __( 'Serve /llms.txt to describe your site to AI systems.', 'rankbix-seo' ),                                                     admin_url( 'admin.php?page=rankbix-seo-settings#robots' )       ],
-            [ 'broken_links', false, __( 'Broken Link Checker', 'rankbix-seo' ), __( 'Background scan for broken external links in post content.', 'rankbix-seo' ),                                               ''                                                              ],
-            [ 'toc',          true,  __( 'Table of Contents', 'rankbix-seo' ),   __( 'Auto-generate TOC via [rankbix_toc] shortcode or per-post toggle.', 'rankbix-seo' ),                                        ''                                                              ],
-            [ 'robots',       true,  __( 'Robots.txt', 'rankbix-seo' ),          __( 'Append custom rules to the virtual robots.txt file.', 'rankbix-seo' ),                                                      admin_url( 'admin.php?page=rankbix-seo-settings#robots' )       ],
-            [ 'image_audit',  true,  __( 'Image SEO', 'rankbix-seo' ),           __( 'Audit and fix missing alt attributes, and manage image SEO templates across your media library.', 'rankbix-seo' ),          admin_url( 'admin.php?page=rankbix-seo-settings#general' )     ],
+            // [ slug, default-on, label, description, configure-url ('' = no link), btn-label (default 'Configure') ]
+            [ 'sitemap',       true,  __( 'XML Sitemap', 'rankbix-seo' ),          __( 'Generate an XML sitemap index with sub-sitemaps per post type.', 'rankbix-seo' ),                                            admin_url( 'admin.php?page=rankbix-seo-settings#sitemap' )      ],
+            [ 'redirections',  true,  __( 'Redirections', 'rankbix-seo' ),         __( 'Manage 301/302 URL redirects with import/export and hit counts.', 'rankbix-seo' ),                                          admin_url( 'admin.php?page=rankbix-seo-redirections' ),          __( 'Manage', 'rankbix-seo' ) ],
+            [ '404_monitor',   true,  __( '404 Monitor', 'rankbix-seo' ),          __( 'Log 404 errors to spot broken links and missing pages.', 'rankbix-seo' ),                                                    admin_url( 'admin.php?page=rankbix-seo-404-monitor' ),           __( 'Manage', 'rankbix-seo' ) ],
+            [ 'duplicate',     true,  __( 'Duplicate Page', 'rankbix-seo' ),       __( 'Add a Duplicate button to the post list and quick-edit row.', 'rankbix-seo' ),                                              ''                                                              ],
+            [ 'breadcrumbs',   true,  __( 'Breadcrumbs', 'rankbix-seo' ),          __( 'Output schema-ready breadcrumb trail via shortcode or PHP function.', 'rankbix-seo' ),                                      admin_url( 'admin.php?page=rankbix-seo-settings#breadcrumbs' )  ],
+            [ 'indexnow',      true,  __( 'IndexNow', 'rankbix-seo' ),             __( 'Instantly ping Bing and Yandex on publish/update.', 'rankbix-seo' ),                                                        admin_url( 'admin.php?page=rankbix-seo-settings#tools' )        ],
+            [ 'llmstxt',       true,  __( 'LLMs.txt', 'rankbix-seo' ),            __( 'Serve /llms.txt to describe your site to AI systems.', 'rankbix-seo' ),                                                     admin_url( 'admin.php?page=rankbix-seo-settings#robots' )       ],
+            [ 'broken_links',  false, __( 'Broken Link Checker', 'rankbix-seo' ), __( 'Background scan for broken external links in post content.', 'rankbix-seo' ),                                               ''                                                              ],
+            [ 'toc',           true,  __( 'Table of Contents', 'rankbix-seo' ),   __( 'Auto-generate TOC via [rankbix_toc] shortcode or per-post toggle.', 'rankbix-seo' ),                                        ''                                                              ],
+            [ 'robots',        true,  __( 'Robots.txt', 'rankbix-seo' ),          __( 'Append custom rules to the virtual robots.txt file.', 'rankbix-seo' ),                                                      admin_url( 'admin.php?page=rankbix-seo-settings#robots' )       ],
+            [ 'image_audit',   true,  __( 'Image SEO', 'rankbix-seo' ),           __( 'Audit and fix missing alt attributes, and manage image SEO templates across your media library.', 'rankbix-seo' ),          admin_url( 'admin.php?page=rankbix-seo-settings#general' )      ],
+            [ 'header_footer', true,  __( 'Header & Footer', 'rankbix-seo' ),     __( 'Inject scripts, styles, and tracking codes into the head, body, or footer of every page.', 'rankbix-seo' ),                admin_url( 'admin.php?page=rankbix-seo-header-footer' ),         __( 'Manage', 'rankbix-seo' ) ],
         ];
         ?>
         <p class="rbs-features-always-on"><?php esc_html_e( 'Always active (core): Meta Title &amp; Description, Open Graph, Schema / JSON-LD, Image SEO, Bulk SEO Editor.', 'rankbix-seo' ); ?></p>
@@ -3939,15 +3957,16 @@ class RankBixSEO_Admin {
                 <h3><?php esc_html_e( 'Modules', 'rankbix-seo' ); ?></h3>
                 <p class="rankbix-seo-note"><?php esc_html_e( 'Your data is preserved when a module is disabled.', 'rankbix-seo' ); ?></p>
                 <div class="rbs-modules-manager-grid">
-                <?php foreach ( $modules as [ $slug, $default, $label, $desc, $configure_url ] ) :
-                    $enabled = rankbix_seo_module( $slug, $default );
+                <?php foreach ( $modules as [ $slug, $default, $label, $desc, $configure_url, $btn_label ] ) :
+                    $enabled   = rankbix_seo_module( $slug, $default );
+                    $btn_label = $btn_label ?? __( 'Configure', 'rankbix-seo' );
                 ?>
                     <div class="rbs-module-card">
                         <div class="rbs-module-card-body">
                             <strong><?php echo esc_html( $label ); ?></strong>
                             <span class="rbs-module-card-desc"><?php echo esc_html( $desc ); ?></span>
                             <?php if ( $configure_url ) : ?>
-                            <a href="<?php echo esc_url( $configure_url ); ?>" class="rbs-module-card-configure"><?php esc_html_e( 'Configure', 'rankbix-seo' ); ?> &rsaquo;</a>
+                            <a href="<?php echo esc_url( $configure_url ); ?>" class="rbs-module-card-configure"><?php echo esc_html( $btn_label ); ?> &rsaquo;</a>
                             <?php endif; ?>
                         </div>
                         <label class="rbs-toggle-switch">

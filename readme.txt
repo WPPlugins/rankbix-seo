@@ -4,7 +4,7 @@ Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -74,6 +74,7 @@ See exactly how your page will look in Google search results before you publish.
 * Robots.txt editor and URL tester
 * LLMs.txt for AI crawlers
 * Breadcrumbs shortcode and template function
+* Header & Footer code injector - inject scripts, styles, and tracking codes into the head, body, or footer of every page
 * Import from Yoast SEO, Rank Math, and All in One SEO
 
 = Why Developers Trust Rank Bix SEO =
@@ -232,6 +233,12 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 13. WordPress Plugin Check (PCP) results showing Rank Bix SEO passing all checks across General, Plugin Repo, Security, Performance, and Accessibility categories with no errors or warnings found.
 
 == Changelog ==
+
+= 1.2.2 =
+
+**New Features**
+
+* **Header & Footer code injector** - A new Technical module that lets you inject custom scripts, styles, and tracking codes (Google Analytics, Tag Manager, cookie banners, Meta Pixel, etc.) into the `<head>`, immediately after `<body>` open, or before `</body>` close on every page. Three independent CodeMirror HTML editors with real-time syntax highlighting. The Save button disables automatically when syntax errors are detected. PHP tags are stripped server-side so only HTML runs. The module is zero-impact when toggled off - no frontend output, no admin menu entry.
 
 = 1.2.1 =
 
@@ -418,6 +425,9 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.2 =
+Recommended update. New Header & Footer code injector module - inject Google Analytics, Tag Manager, cookie banners, and any custom scripts or styles into the head, body, or footer of every page. CodeMirror editor with live syntax validation.
 
 = 1.2.1 =
 Recommended update. New SEO meta box with live score ring, keyword density chip, keyword-in-field indicators, visual length bars, content stats strip, SERP preview with device toggle, featured image in preview, SEO Title and Description columns in posts list, and TOC theming via CSS custom properties.

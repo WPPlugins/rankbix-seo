@@ -124,6 +124,8 @@ class RankBixSEO_Icons {
 
         'white-label' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5h8L13.5 8 10 11.5H2z"/><circle cx="4.5" cy="8" r="1.3"/></svg>',
 
+        'header-footer' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="1.5" width="13" height="3" rx="1"/><rect x="1.5" y="11.5" width="13" height="3" rx="1"/><line x1="4.5" y1="7" x2="2.5" y2="9" stroke-width="1.4"/><line x1="4.5" y1="9" x2="2.5" y2="7" stroke-width="1.4"/><line x1="6" y1="6.5" x2="10" y2="9.5" stroke-width="1.4"/><line x1="11.5" y1="7" x2="13.5" y2="9" stroke-width="1.4"/><line x1="11.5" y1="9" x2="13.5" y2="7" stroke-width="1.4"/></svg>',
+
         'role-manager' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L2 4.5V8.5C2 12 8 14.5 8 14.5S14 12 14 8.5V4.5z"/><circle cx="8" cy="7" r="2"/><path d="M4.5 13a4 4 0 0 1 7 0"/></svg>',
 
         'reports' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2h7l3 3v9H3z"/><polyline points="10,2 10,5 13,5"/><rect x="5" y="9.5" width="1.5" height="3"/><rect x="7.25" y="7.5" width="1.5" height="5"/><rect x="9.5" y="8.5" width="1.5" height="4"/></svg>',

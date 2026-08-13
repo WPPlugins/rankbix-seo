@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.1
+ * Version:     1.2.2
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.1' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.2' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -52,6 +52,7 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-importer.php',
     'includes/class-rankbix-seo-news-sitemap.php',
     'includes/class-rankbix-seo-duplicate.php',
+    'includes/class-rankbix-seo-header-footer.php',
     // v1.1 features
     'includes/class-rankbix-seo-indexnow.php',
     'includes/class-rankbix-seo-llms.php',
@@ -182,6 +183,7 @@ final class RankBixSEO {
         if ( rankbix_seo_module( '404_monitor' ) )         new RankBixSEO_404Monitor();
         if ( rankbix_seo_module( 'broken_links', false ) ) new RankBixSEO_BrokenLinks();
         if ( rankbix_seo_module( 'keyword_analysis' ) )    new RankBixSEO_Keywords();
+        if ( rankbix_seo_module( 'header_footer' ) )       new RankBixSEO_HeaderFooter();
 
         do_action( 'rankbix_seo_after_init' );
 
@@ -269,6 +271,7 @@ final class RankBixSEO {
             'toc'              => 1,
             'robots'           => 1,
             'image_audit'      => 1,
+            'header_footer'    => 1,
         ];
         if ( false === get_option( 'rankbix_seo_modules' ) ) {
             add_option( 'rankbix_seo_modules', $module_defaults );
