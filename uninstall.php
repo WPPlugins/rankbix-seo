@@ -3,10 +3,10 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
     exit;
 }
 
-// Safety gate — data is only wiped when the user has explicitly ticked
+// Safety gate  -  data is only wiped when the user has explicitly ticked
 // "Delete all data on uninstall" in Settings → Advanced → Data Retention
 // and saved. Default stored value is 0, so ALL existing installs are safe.
-// Must be strictly equal to 1 — any other value (missing, '0', false) keeps data.
+// Must be strictly equal to 1  -  any other value (missing, '0', false) keeps data.
 if ( (int) get_option( 'rankbix_seo_delete_on_uninstall', 0 ) !== 1 ) {
     return;
 }
@@ -78,7 +78,7 @@ $rankbix_seo_all_options = array(
     'rankbix_seo_sitemap_enabled',
     'rankbix_seo_sitemap_format',
     'rankbix_seo_sitemap_autoping',
-    // API keys — must be deleted on uninstall
+    // API keys  -  must be deleted on uninstall
     'rankbix_seo_anthropic_key',
     'rankbix_seo_openai_key',
     'rankbix_seo_gemini_key',
@@ -145,7 +145,7 @@ $rankbix_seo_all_options = array(
     'rankbix_pro_schema_templates',
     'rankbix_pro_video_sitemap_post_types',
     'rankbix_pro_audit_ai_provider',
-    // Pro — added in v1.1.7
+    // Pro  -  added in v1.1.7
     'rankbix_pro_schema_rules',
     'rankbix_pro_multi_location_enabled',
     'rankbix_pro_img_caption_tpl',

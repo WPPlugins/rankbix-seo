@@ -7,12 +7,41 @@ class RankBixSEO_HeaderFooter {
     const OPT_BODY   = 'rankbix_seo_hf_body';
     const OPT_FOOTER = 'rankbix_seo_hf_footer';
 
+    const OPT_HEAD_COND   = 'rankbix_seo_hf_head_cond';
+    const OPT_BODY_COND   = 'rankbix_seo_hf_body_cond';
+    const OPT_FOOTER_COND = 'rankbix_seo_hf_footer_cond';
+
+    private static array $conditions = [];
+
     public function __construct() {
         add_action( 'admin_enqueue_scripts',       [ $this, 'enqueue_editor' ] );
         add_action( 'wp_head',                     [ $this, 'output_head' ],   1 );
         add_action( 'wp_body_open',                [ $this, 'output_body' ],   1 );
         add_action( 'wp_footer',                   [ $this, 'output_footer' ], 99 );
         add_action( 'wp_ajax_rankbix_seo_save_hf', [ $this, 'ajax_save' ] );
+    }
+
+    private static function condition_labels(): array {
+        return [
+            'all'      => __( 'All pages', 'rankbix-seo' ),
+            'homepage' => __( 'Homepage only', 'rankbix-seo' ),
+            'singular' => __( 'All singular pages (posts, pages, CPTs)', 'rankbix-seo' ),
+            'posts'    => __( 'Blog posts only', 'rankbix-seo' ),
+            'pages'    => __( 'Pages only', 'rankbix-seo' ),
+        ];
+    }
+
+    private function passes_condition( string $cond ): bool {
+        if ( is_singular() && '1' === get_post_meta( get_queried_object_id(), '_rankbix_seo_hf_disable', true ) ) {
+            return false;
+        }
+        switch ( $cond ) {
+            case 'homepage': return is_front_page();
+            case 'singular': return is_singular();
+            case 'posts':    return is_singular( 'post' );
+            case 'pages':    return is_page();
+            default:         return true;
+        }
     }
 
     public function enqueue_editor( string $hook ): void {
@@ -61,7 +90,6 @@ class RankBixSEO_HeaderFooter {
                     }
                 });
 
-                // Check once after linting runs on initial content
                 setTimeout(updateSaveBtn, 1000);
 
                 function b64(s){
@@ -78,11 +106,14 @@ class RankBixSEO_HeaderFooter {
                         if (cm) document.getElementById(id).value = cm.getValue();
                     });
                     $.post(rbsHF.ajaxUrl, {
-                        action: "rankbix_seo_save_hf",
-                        nonce:  rbsHF.nonce,
-                        head:   b64(document.getElementById("rbs-hf-head").value),
-                        body:   b64(document.getElementById("rbs-hf-body").value),
-                        footer: b64(document.getElementById("rbs-hf-footer").value),
+                        action:       "rankbix_seo_save_hf",
+                        nonce:        rbsHF.nonce,
+                        head:         b64(document.getElementById("rbs-hf-head").value),
+                        body:         b64(document.getElementById("rbs-hf-body").value),
+                        footer:       b64(document.getElementById("rbs-hf-footer").value),
+                        head_cond:   $("#rbs-hf-head-cond").val(),
+                        body_cond:   $("#rbs-hf-body-cond").val(),
+                        footer_cond: $("#rbs-hf-footer-cond").val(),
                     }, function(res){
                         $btn.prop("disabled", false).text("Save");
                         var $m = $("#rbs-hf-msg");
@@ -111,6 +142,9 @@ class RankBixSEO_HeaderFooter {
             wp_send_json_error( 'Unauthorized', 403 );
             return;
         }
+
+        $valid_conds = array_keys( self::condition_labels() );
+
         $fields = [
             self::OPT_HEAD   => wp_unslash( $_POST['head']   ?? '' ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
             self::OPT_BODY   => wp_unslash( $_POST['body']   ?? '' ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
@@ -119,8 +153,19 @@ class RankBixSEO_HeaderFooter {
         foreach ( $fields as $opt => $b64 ) {
             $decoded = base64_decode( $b64, true );
             $code    = ( false !== $decoded ) ? $decoded : $b64;
-            update_option( $opt, $this->sanitize_code( $code ), false ); // false = no autoload
+            update_option( $opt, $this->sanitize_code( $code ), false );
         }
+
+        $cond_fields = [
+            self::OPT_HEAD_COND   => sanitize_key( wp_unslash( $_POST['head_cond']   ?? 'all' ) ),
+            self::OPT_BODY_COND   => sanitize_key( wp_unslash( $_POST['body_cond']   ?? 'all' ) ),
+            self::OPT_FOOTER_COND => sanitize_key( wp_unslash( $_POST['footer_cond'] ?? 'all' ) ),
+        ];
+        foreach ( $cond_fields as $opt => $val ) {
+            $safe = in_array( $val, $valid_conds, true ) ? $val : 'all';
+            update_option( $opt, $safe, false );
+        }
+
         wp_send_json_success();
     }
 
@@ -131,22 +176,31 @@ class RankBixSEO_HeaderFooter {
     }
 
     public function output_head(): void {
+        $cond = (string) get_option( self::OPT_HEAD_COND, 'all' );
+        if ( ! $this->passes_condition( $cond ) ) return;
         $code = (string) get_option( self::OPT_HEAD, '' );
         if ( '' !== $code ) {
+            if ( rankbix_seo_module( 'cookiebar', false ) ) $code = RankBixSEO_CookieBar::block_scripts( $code );
             echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         }
     }
 
     public function output_body(): void {
+        $cond = (string) get_option( self::OPT_BODY_COND, 'all' );
+        if ( ! $this->passes_condition( $cond ) ) return;
         $code = (string) get_option( self::OPT_BODY, '' );
         if ( '' !== $code ) {
+            if ( rankbix_seo_module( 'cookiebar', false ) ) $code = RankBixSEO_CookieBar::block_scripts( $code );
             echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         }
     }
 
     public function output_footer(): void {
+        $cond = (string) get_option( self::OPT_FOOTER_COND, 'all' );
+        if ( ! $this->passes_condition( $cond ) ) return;
         $code = (string) get_option( self::OPT_FOOTER, '' );
         if ( '' !== $code ) {
+            if ( rankbix_seo_module( 'cookiebar', false ) ) $code = RankBixSEO_CookieBar::block_scripts( $code );
             echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         }
     }
@@ -156,32 +210,48 @@ class RankBixSEO_HeaderFooter {
 
         RankBixSEO_Admin::header( 'rankbix-seo-header-footer', __( 'Header & Footer', 'rankbix-seo' ), __( 'Inject scripts, styles, and tracking codes into the head, body, or footer of every page.', 'rankbix-seo' ) );
 
+        $cond_labels = self::condition_labels();
+
         $sections = [
             [
-                'id'    => 'rbs-hf-head',
-                'label' => __( 'Scripts in Header', 'rankbix-seo' ),
-                'desc'  => __( 'Printed inside the <code>&lt;head&gt;</code> tag on every page.', 'rankbix-seo' ),
-                'value' => (string) get_option( self::OPT_HEAD, '' ),
+                'id'        => 'rbs-hf-head',
+                'cond_id'   => 'rbs-hf-head-cond',
+                'cond_val'  => (string) get_option( self::OPT_HEAD_COND, 'all' ),
+                'label'     => __( 'Scripts in Header', 'rankbix-seo' ),
+                'desc'      => __( 'Printed inside the <code>&lt;head&gt;</code> tag.', 'rankbix-seo' ),
+                'value'     => (string) get_option( self::OPT_HEAD, '' ),
             ],
             [
-                'id'    => 'rbs-hf-body',
-                'label' => __( 'Scripts in Body', 'rankbix-seo' ),
-                'desc'  => __( 'Printed immediately after the opening <code>&lt;body&gt;</code> tag. Requires a theme that calls <code>wp_body_open()</code>.', 'rankbix-seo' ),
-                'value' => (string) get_option( self::OPT_BODY, '' ),
+                'id'        => 'rbs-hf-body',
+                'cond_id'   => 'rbs-hf-body-cond',
+                'cond_val'  => (string) get_option( self::OPT_BODY_COND, 'all' ),
+                'label'     => __( 'Scripts in Body', 'rankbix-seo' ),
+                'desc'      => __( 'Printed immediately after the opening <code>&lt;body&gt;</code> tag. Requires a theme that calls <code>wp_body_open()</code>.', 'rankbix-seo' ),
+                'value'     => (string) get_option( self::OPT_BODY, '' ),
             ],
             [
-                'id'    => 'rbs-hf-footer',
-                'label' => __( 'Scripts in Footer', 'rankbix-seo' ),
-                'desc'  => __( 'Printed before the closing <code>&lt;/body&gt;</code> tag on every page.', 'rankbix-seo' ),
-                'value' => (string) get_option( self::OPT_FOOTER, '' ),
+                'id'        => 'rbs-hf-footer',
+                'cond_id'   => 'rbs-hf-footer-cond',
+                'cond_val'  => (string) get_option( self::OPT_FOOTER_COND, 'all' ),
+                'label'     => __( 'Scripts in Footer', 'rankbix-seo' ),
+                'desc'      => __( 'Printed before the closing <code>&lt;/body&gt;</code> tag.', 'rankbix-seo' ),
+                'value'     => (string) get_option( self::OPT_FOOTER, '' ),
             ],
         ];
         ?>
         <form id="rbs-hf-form">
             <?php foreach ( $sections as $section ) : ?>
             <div class="rankbix-seo-card" style="margin-bottom:16px">
-                <div class="rankbix-seo-tools-header" style="margin-bottom:10px">
-                    <h3><?php echo esc_html( $section['label'] ); ?></h3>
+                <div class="rankbix-seo-tools-header" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+                    <h3 style="margin:0"><?php echo esc_html( $section['label'] ); ?></h3>
+                    <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500">
+                        <?php esc_html_e( 'Apply to:', 'rankbix-seo' ); ?>
+                        <select id="<?php echo esc_attr( $section['cond_id'] ); ?>" style="font-size:13px">
+                            <?php foreach ( $cond_labels as $val => $label ) : ?>
+                            <option value="<?php echo esc_attr( $val ); ?>" <?php selected( $section['cond_val'], $val ); ?>><?php echo esc_html( $label ); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
                 </div>
                 <p class="rankbix-seo-note" style="margin-bottom:10px"><?php echo wp_kses( $section['desc'], [ 'code' => [] ] ); ?></p>
                 <textarea

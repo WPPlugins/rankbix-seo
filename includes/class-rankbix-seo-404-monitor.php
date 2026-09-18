@@ -9,11 +9,11 @@ class RankBixSEO_404Monitor {
     const OPTION_READY   = 'rankbix_seo_404_table_ready';
 
     public function __construct() {
-        // Create the table if it doesn't exist yet — handles the case where the
+        // Create the table if it doesn't exist yet  -  handles the case where the
         // plugin was already active when v1.1 was deployed (activation hook doesn't re-run).
         add_action( 'admin_init', [ $this, 'maybe_create_table' ] );
 
-        // Attach 404 logging on the frontend — checked after admin_init has run
+        // Attach 404 logging on the frontend  -  checked after admin_init has run
         // so the table is guaranteed to exist before we try to write to it.
         add_action( 'template_redirect', [ $this, 'maybe_log_404' ], 99 );
 

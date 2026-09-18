@@ -86,6 +86,21 @@ class RankBixSEO_Importer {
             ];
         }
 
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $sp_count = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE meta_key = %s",
+                '_seopress_titles_title'
+            )
+        );
+        if ( $sp_count > 0 ) {
+            $available['seopress'] = [
+                'label'  => __( 'SEOPress', 'rankbix-seo' ),
+                'count'  => $sp_count,
+                'fields' => [ 'title', 'description', 'focus keyword', 'canonical', 'noindex', 'nofollow' ],
+            ];
+        }
+
         return $available;
     }
 
@@ -156,6 +171,22 @@ class RankBixSEO_Importer {
                 }
             }
             unset( $r );
+        } elseif ( $source === 'seopress' ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $results = $wpdb->get_results( $wpdb->prepare(
+                "SELECT pm.post_id,
+                    MAX(CASE WHEN pm.meta_key='_seopress_titles_title' THEN pm.meta_value END) as title,
+                    MAX(CASE WHEN pm.meta_key='_seopress_titles_desc' THEN pm.meta_value END) as description,
+                    MAX(CASE WHEN pm.meta_key='_seopress_analysis_target_kw' THEN pm.meta_value END) as focuskw,
+                    p.post_title
+                FROM {$wpdb->postmeta} pm
+                JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                WHERE pm.meta_key IN ('_seopress_titles_title','_seopress_titles_desc','_seopress_analysis_target_kw')
+                AND p.post_status = 'publish'
+                GROUP BY pm.post_id
+                LIMIT %d",
+                $limit
+            ) );
         } else {
             return [];
         }
@@ -177,6 +208,7 @@ class RankBixSEO_Importer {
         global $wpdb;
 
         if ( $source === 'aioseo' ) return $this->import_aioseo( $overwrite );
+        if ( $source === 'seopress' ) return $this->import_seopress( $overwrite );
 
         $map = [
             'yoast' => [
@@ -292,6 +324,67 @@ class RankBixSEO_Importer {
         return [ 'imported' => $imported, 'skipped' => 0, 'errors' => 0, 'total' => $imported ];
     }
 
+    private function import_seopress( bool $overwrite ): array {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $post_ids = $wpdb->get_col( $wpdb->prepare(
+            "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s",
+            '_seopress_titles_title'
+        ) );
+
+        $imported = 0;
+        $errors   = 0;
+
+        foreach ( $post_ids as $post_id ) {
+            $post_id = (int) $post_id;
+            try {
+                $src_title = get_post_meta( $post_id, '_seopress_titles_title', true );
+                if ( $src_title ) {
+                    $src_title = $this->resolve_tokens( $src_title, $post_id );
+                    if ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_title', true ) ) {
+                        update_post_meta( $post_id, '_rankbix_seo_title', sanitize_text_field( $src_title ) );
+                    }
+                }
+
+                $src_desc = get_post_meta( $post_id, '_seopress_titles_desc', true );
+                if ( $src_desc && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_description', true ) ) ) {
+                    update_post_meta( $post_id, '_rankbix_seo_description', sanitize_textarea_field( $src_desc ) );
+                }
+
+                $src_kw = get_post_meta( $post_id, '_seopress_analysis_target_kw', true );
+                if ( $src_kw && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_focus_keyword', true ) ) ) {
+                    update_post_meta( $post_id, '_rankbix_seo_focus_keyword', sanitize_text_field( $src_kw ) );
+                }
+
+                $src_can = get_post_meta( $post_id, '_seopress_robots_canonical', true );
+                if ( $src_can && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_canonical', true ) ) ) {
+                    update_post_meta( $post_id, '_rankbix_seo_canonical', esc_url_raw( $src_can ) );
+                }
+
+                // SEOPress: 'yes' means noindex (opposite of most plugins)
+                if ( get_post_meta( $post_id, '_seopress_robots_index', true ) === 'yes' ) {
+                    if ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_noindex', true ) ) {
+                        update_post_meta( $post_id, '_rankbix_seo_noindex', '1' );
+                    }
+                }
+
+                // SEOPress: 'yes' means nofollow
+                if ( get_post_meta( $post_id, '_seopress_robots_follow', true ) === 'yes' ) {
+                    if ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_nofollow', true ) ) {
+                        update_post_meta( $post_id, '_rankbix_seo_nofollow', '1' );
+                    }
+                }
+
+                $imported++;
+            } catch ( \Throwable $e ) {
+                $errors++;
+            }
+        }
+
+        return [ 'imported' => $imported, 'skipped' => 0, 'errors' => $errors, 'total' => count( $post_ids ) ];
+    }
+
     private function resolve_tokens( string $text, int $post_id ): string {
         $post = get_post( $post_id );
         if ( ! $post ) return $text;
@@ -317,7 +410,7 @@ class RankBixSEO_Importer {
         <?php if ( empty( $available ) ): ?>
         <div class="rankbix-seo-import-empty">
             <div class="rankbix-seo-import-title"><?php esc_html_e( 'No importable data found', 'rankbix-seo' ); ?></div>
-            <div class="rankbix-seo-import-desc"><?php esc_html_e( 'Yoast SEO, Rank Math, or All in One SEO post meta was not detected in your database.', 'rankbix-seo' ); ?></div>
+            <div class="rankbix-seo-import-desc"><?php esc_html_e( 'Yoast SEO, Rank Math, All in One SEO, or SEOPress post meta was not detected in your database.', 'rankbix-seo' ); ?></div>
         </div>
         <?php else: ?>
 

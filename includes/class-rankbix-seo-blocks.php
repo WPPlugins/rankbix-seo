@@ -99,7 +99,7 @@ class RankBixSEO_Blocks {
     }
 
     /* ------------------------------------------------------------------
-     * Render callbacks — output clean semantic HTML on the frontend
+     * Render callbacks  -  output clean semantic HTML on the frontend
      * ------------------------------------------------------------------ */
 
     /** @param array<string,mixed> $attrs */

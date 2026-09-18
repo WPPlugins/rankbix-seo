@@ -81,7 +81,7 @@ class RankBixSEO_Multilingual {
      * Copy all SEO meta when a new translation is created.
      *
      * $sync = false → first-time duplication (copy everything).
-     * $sync = true  → ongoing sync after saves (skip — let each language be independent).
+     * $sync = true  → ongoing sync after saves (skip  -  let each language be independent).
      *
      * @param array  $metas List of meta keys to copy.
      * @param bool   $sync  Whether this is a sync (true) or initial duplication (false).
@@ -145,7 +145,7 @@ class RankBixSEO_Multilingual {
 
     private function register_wpml(): void {
         // WPML registers custom field translation via its admin UI (WPML > Settings >
-        // Custom Fields Translation) — there is no programmatic filter equivalent.
+        // Custom Fields Translation)  -  there is no programmatic filter equivalent.
         add_filter( 'rankbix_seo_sitemap_url',      [ $this, 'sitemap_hreflang_wpml' ], 10, 2 );
         add_filter( 'rankbix_seo_sitemap_sub_urls', [ $this, 'inject_translated_urls' ], 10, 1 );
         add_action( 'wpml_translation_job_saved',   [ $this, 'bust_sitemap_caches' ] );
@@ -197,7 +197,7 @@ class RankBixSEO_Multilingual {
     /**
      * Polylang and WPML both hook pre_get_posts to constrain queries to the
      * current (default) language. This means build_sub_data()'s get_posts() call
-     * only returns default-language posts — translated posts never appear as
+     * only returns default-language posts  -  translated posts never appear as
      * <url> entries in the sitemap at all.
      *
      * This filter runs after build_sub_data() and injects a <url> entry for every

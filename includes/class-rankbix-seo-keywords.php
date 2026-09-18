@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 class RankBixSEO_Keywords {
 
     public function __construct() {
-        // Intentionally empty — keyword analysis logic lives in RankBixSEO_Meta (AJAX handler).
+        // Intentionally empty  -  keyword analysis logic lives in RankBixSEO_Meta (AJAX handler).
         // This class exists as an extension point for future standalone analysis features.
     }
 

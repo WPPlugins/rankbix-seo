@@ -153,7 +153,7 @@ class RankBixSEO_Sitemap {
     }
 
     /* ---------------------------------------------------------------
-     * Inject XSL stylesheet PI — browsers render the XSL; bots ignore it.
+     * Inject XSL stylesheet PI  -  browsers render the XSL; bots ignore it.
      * The PI is added at serve time so cached XML stays clean.
      * ------------------------------------------------------------- */
 
@@ -220,7 +220,7 @@ class RankBixSEO_Sitemap {
     }
 
     /* ---------------------------------------------------------------
-     * HTML view — sitemap index
+     * HTML view  -  sitemap index
      * ------------------------------------------------------------- */
 
     private function render_index_html(): string {
@@ -243,7 +243,7 @@ class RankBixSEO_Sitemap {
     }
 
     /* ---------------------------------------------------------------
-     * HTML view — individual sub-sitemap (with back link)
+     * HTML view  -  individual sub-sitemap (with back link)
      * ------------------------------------------------------------- */
 
     private function render_sub_html( string $type ): string {
@@ -285,7 +285,7 @@ class RankBixSEO_Sitemap {
             $count = wp_count_posts( $pt );
             if ( empty( $count->publish ) ) continue;
 
-            $last    = get_posts( [ 'post_type' => $pt, 'post_status' => 'publish', 'posts_per_page' => 1, 'orderby' => 'modified', 'order' => 'DESC' ] );
+            $last    = get_posts( [ 'post_type' => $pt, 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 1, 'orderby' => 'modified', 'order' => 'DESC', 'suppress_filters' => true ] );
             $lastmod = ! empty( $last ) ? get_the_modified_date( 'c', $last[0] ) : gmdate( 'c' );
 
             $sitemaps[] = [ 'loc' => home_url( '/' . $pt . '-sitemap.xml' ), 'lastmod' => $lastmod ];
@@ -310,9 +310,9 @@ class RankBixSEO_Sitemap {
         if ( in_array( $type, $post_types, true ) ) {
             $_offset   = 0;
             $_chunk    = 500;
-            $_seen_loc = []; // deduplicate URLs — multilingual plugins can return multiple post records with the same permalink
+            $_seen_loc = []; // deduplicate URLs  -  multilingual plugins can return multiple post records with the same permalink
             do {
-                $_batch = get_posts( [ 'post_type' => $type, 'post_status' => 'publish', 'posts_per_page' => $_chunk, 'offset' => $_offset ] );
+                $_batch = get_posts( [ 'post_type' => $type, 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => $_chunk, 'offset' => $_offset ] );
                 foreach ( $_batch as $post ) {
                     if ( get_post_meta( $post->ID, '_rankbix_seo_noindex', true ) ) continue;
                     if ( in_array( $post->ID, $excluded_ids, true ) ) continue;
@@ -537,7 +537,7 @@ class RankBixSEO_Sitemap {
             $all = [];
             $_o  = 0;
             do {
-                $_b  = get_posts( [ 'post_type' => 'page', 'post_status' => 'publish', 'posts_per_page' => 500, 'offset' => $_o, 'orderby' => $orderby, 'order' => 'ASC' ] );
+                $_b  = get_posts( [ 'post_type' => 'page', 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 500, 'offset' => $_o, 'orderby' => $orderby, 'order' => 'ASC' ] );
                 $all = array_merge( $all, $_b );
                 $_o += 500;
             } while ( count( $_b ) === 500 );
@@ -557,7 +557,7 @@ class RankBixSEO_Sitemap {
             $all = [];
             $_o  = 0;
             do {
-                $_b  = get_posts( [ 'post_type' => 'post', 'post_status' => 'publish', 'posts_per_page' => 500, 'offset' => $_o, 'orderby' => $orderby, 'order' => 'ASC' ] );
+                $_b  = get_posts( [ 'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 500, 'offset' => $_o, 'orderby' => $orderby, 'order' => 'ASC' ] );
                 $all = array_merge( $all, $_b );
                 $_o += 500;
             } while ( count( $_b ) === 500 );

@@ -184,7 +184,7 @@ class RankBixSEO_ImageAudit {
 
         RankBixSEO_Admin::header( 'rankbix-seo-image-audit', __( 'Image SEO', 'rankbix-seo' ), __( 'Audit and fix missing alt attributes across your media library.', 'rankbix-seo' ) );
 
-        // Tab bar — only rendered when pro registers extra tabs via filter.
+        // Tab bar  -  only rendered when pro registers extra tabs via filter.
         $extra_tabs = (array) apply_filters( 'rankbix_image_seo_tabs', [] );
         if ( ! empty( $extra_tabs ) ) {
             echo '<div class="rankbix-seo-tabs">';
@@ -279,7 +279,7 @@ class RankBixSEO_ImageAudit {
                     <p style="font-size:16px;font-weight:600;margin:.75em 0 .25em;color:#27ae60">
                         <?php esc_html_e( 'All images have alt text!', 'rankbix-seo' ); ?>
                     </p>
-                    <p style="margin:0"><?php esc_html_e( 'Great job — your media library is fully optimised.', 'rankbix-seo' ); ?></p>
+                    <p style="margin:0"><?php esc_html_e( 'Great job! Your media library is fully optimised.', 'rankbix-seo' ); ?></p>
                 <?php else : ?>
                     <p><?php esc_html_e( 'No images found.', 'rankbix-seo' ); ?></p>
                 <?php endif; ?>
@@ -345,7 +345,7 @@ class RankBixSEO_ImageAudit {
                                 <?php echo esc_html( wp_trim_words( $parent->post_title, 6, '…' ) ); ?>
                             </a>
                         <?php else : ?>
-                            <span class="rankbix-seo-bulk-post-meta"><?php esc_html_e( '—', 'rankbix-seo' ); ?></span>
+                            <span class="rankbix-seo-bulk-post-meta">-</span>
                         <?php endif; ?>
                     </td>
                     <td class="rbx-ia-td-alt">

@@ -41,7 +41,7 @@ class RankBixSEO_BrokenLinks {
         ] );
 
         if ( empty( $posts ) ) {
-            // Reached the end — reset cursor for next cycle.
+            // Reached the end  -  reset cursor for next cycle.
             update_option( self::OPTION_CURSOR, 0, false );
             return;
         }

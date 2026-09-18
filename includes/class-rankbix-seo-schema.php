@@ -121,7 +121,7 @@ class RankBixSEO_Schema {
                 $schemas[] = apply_filters( 'rankbix_seo_faq_schema', $faq, $post );
             }
 
-            // HowTo block schema — fires when the block is used even if the
+            // HowTo block schema  -  fires when the block is used even if the
             // post-level schema type is not set to 'howto'. Skip when the
             // type-based howto already ran to avoid duplicate JSON-LD.
             if ( $schema_type !== 'howto' ) {

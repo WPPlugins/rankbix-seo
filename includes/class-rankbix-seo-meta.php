@@ -65,7 +65,7 @@ class RankBixSEO_Meta {
         if ( ! is_array( $faq_items ) )   $faq_items   = [];
         if ( ! is_array( $howto_steps ) ) $howto_steps = [];
 
-        // Define rmsMbTab early — inline onclick handlers on tab buttons fire before
+        // Define rmsMbTab early  -  inline onclick handlers on tab buttons fire before
         // the footer JS loads, so we need the function available immediately.
         wp_add_inline_script( 'jquery', 'window.rmsMbTab=function(id,btn){'
             . 'document.querySelectorAll(".rankbix-seo-mb-panel").forEach(function(p){p.classList.remove("active");});'
@@ -152,7 +152,7 @@ class RankBixSEO_Meta {
             if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
                 $body = json_decode( wp_remote_retrieve_body( $resp ), true );
                 if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
-                    // Strip the "models/" prefix — the API returns "models/gemini-2.0-flash"
+                    // Strip the "models/" prefix  -  the API returns "models/gemini-2.0-flash"
                     // but the generate URL already contains "/models/", so using the full name
                     // doubles it and causes a 404.
                     $models['gemini'] = array_map( function( $m ) {
@@ -209,7 +209,8 @@ class RankBixSEO_Meta {
         $focus       = get_post_meta( $post->ID, '_rankbix_seo_focus_keyword', true );
         $canonical   = get_post_meta( $post->ID, '_rankbix_seo_canonical', true );
         $focus_multi = get_post_meta( $post->ID, '_rankbix_seo_focus_keywords_extra', true ) ?: '';
-        $cornerstone = get_post_meta( $post->ID, '_rankbix_seo_cornerstone', true );
+        $cornerstone  = get_post_meta( $post->ID, '_rankbix_seo_cornerstone', true );
+        $hf_disabled  = get_post_meta( $post->ID, '_rankbix_seo_hf_disable', true );
         $post_url    = get_permalink( $post );
         $post_title  = get_the_title( $post );
 
@@ -261,14 +262,14 @@ class RankBixSEO_Meta {
             $nofollow_count = count( $nf_m[0] );
         }
 
-        $mb_word_count   = str_word_count( wp_strip_all_tags( $post->post_content ) );
+        $mb_word_count   = str_word_count( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
         $mb_reading_time = max( 1, (int) round( $mb_word_count / 200 ) );
 
         $site_host = wp_parse_url( home_url(), PHP_URL_HOST );
         ?>
         <div class="rankbix-seo-mb">
             <?php if ( $cornerstone ): ?>
-            <div class="rankbix-seo-cornerstone-notice">Cornerstone Content &mdash; This is your most comprehensive resource on its topic.</div>
+            <div class="rankbix-seo-cornerstone-notice">Cornerstone Content: This is your most comprehensive resource on its topic.</div>
             <?php endif; ?>
             <?php
             // Live duplicate check - never reads stale stored flags.
@@ -417,7 +418,7 @@ class RankBixSEO_Meta {
                                 <div class="rbs-serp-desktop-text">
                                     <div class="rbp-serp-title" id="rankbix_seo_prev_title"><?php echo esc_html( $title ?: $post_title ); ?></div>
                                     <div class="rbp-serp-desc-row">
-                                        <span class="rbp-serp-date"><?php echo esc_html( get_the_date( 'M j, Y', $post ) ); ?> &mdash; </span><span id="rankbix_seo_prev_desc"><?php echo esc_html( $desc ); ?></span>
+                                        <span class="rbp-serp-date"><?php echo esc_html( get_the_date( 'M j, Y', $post ) ); ?>  - </span><span id="rankbix_seo_prev_desc"><?php echo esc_html( $desc ); ?></span>
                                     </div>
                                 </div>
                                 <img id="rankbix_seo_prev_img" src="<?php echo esc_url( $og_image_url ); ?>" class="rbs-serp-thumb<?php echo $og_image_url ? '' : ' rankbix-seo-hidden'; ?>" alt="">
@@ -445,7 +446,7 @@ class RankBixSEO_Meta {
                                     <div class="rbs-serp-mobile-text">
                                         <div class="rbs-serp-mobile-title" id="rbs_serp_m_title"><?php echo esc_html( $title ?: $post_title ); ?></div>
                                         <div class="rbs-serp-mobile-desc">
-                                            <span class="rbp-serp-date"><?php echo esc_html( get_the_date( 'M j, Y', $post ) ); ?> &mdash; </span><span id="rbs_serp_m_desc"><?php echo esc_html( $desc ); ?></span>
+                                            <span class="rbp-serp-date"><?php echo esc_html( get_the_date( 'M j, Y', $post ) ); ?> - </span><span id="rbs_serp_m_desc"><?php echo esc_html( $desc ); ?></span>
                                         </div>
                                     </div>
                                     <img id="rbs_serp_m_img" src="<?php echo esc_url( $og_image_url ); ?>" class="rbs-serp-thumb rbs-serp-thumb--mobile<?php echo $og_image_url ? '' : ' rankbix-seo-hidden'; ?>" alt="">
@@ -855,10 +856,10 @@ class RankBixSEO_Meta {
                 <div class="rankbix-seo-section-box">
                     <h4>Robots / Indexing</h4>
                     <div class="rankbix-seo-robots-grid">
-                        <label><input type="checkbox" name="rankbix_seo_noindex"   value="1" <?php checked( $robots_noindex, '1' ); ?>><span><strong>noindex</strong> &mdash; Hide from search engines</span></label>
-                        <label><input type="checkbox" name="rankbix_seo_nofollow"  value="1" <?php checked( $robots_nofollow, '1' ); ?>><span><strong>nofollow</strong> &mdash; Don't follow links</span></label>
-                        <label><input type="checkbox" name="rankbix_seo_noarchive" value="1" <?php checked( $robots_noarchive, '1' ); ?>><span><strong>noarchive</strong> &mdash; No cached version</span></label>
-                        <label><input type="checkbox" name="rankbix_seo_nosnippet" value="1" <?php checked( $robots_nosnippet, '1' ); ?>><span><strong>nosnippet</strong> &mdash; No description snippet</span></label>
+                        <label><input type="checkbox" name="rankbix_seo_noindex"   value="1" <?php checked( $robots_noindex, '1' ); ?>><span><strong>noindex</strong> - Hide from search engines</span></label>
+                        <label><input type="checkbox" name="rankbix_seo_nofollow"  value="1" <?php checked( $robots_nofollow, '1' ); ?>><span><strong>nofollow</strong> - Don't follow links</span></label>
+                        <label><input type="checkbox" name="rankbix_seo_noarchive" value="1" <?php checked( $robots_noarchive, '1' ); ?>><span><strong>noarchive</strong> - No cached version</span></label>
+                        <label><input type="checkbox" name="rankbix_seo_nosnippet" value="1" <?php checked( $robots_nosnippet, '1' ); ?>><span><strong>nosnippet</strong> - No description snippet</span></label>
                     </div>
                     <div class="rankbix-seo-max-snippet-row">
                         <label class="rankbix-seo-field-label-strong">max-snippet:</label>
@@ -924,6 +925,16 @@ class RankBixSEO_Meta {
                         </div>
                     </div>
                 </div>
+                <?php if ( rankbix_seo_module( 'header_footer' ) ) : ?>
+                <div class="rankbix-seo-section-box">
+                    <h4><?php esc_html_e( 'Header & Footer', 'rankbix-seo' ); ?></h4>
+                    <label class="rankbix-seo-inline-label">
+                        <input type="checkbox" name="rankbix_seo_hf_disable" value="1" <?php checked( $hf_disabled, '1' ); ?>>
+                        <span><?php esc_html_e( 'Disable head/footer code injection on this post', 'rankbix-seo' ); ?></span>
+                    </label>
+                    <p class="rankbix-seo-small-muted" style="margin-top:4px"><?php esc_html_e( 'Use this for landing pages or pages with their own tracking setup.', 'rankbix-seo' ); ?></p>
+                </div>
+                <?php endif; ?>
             </div>
 
             <!-- Readability tab -->
@@ -1150,7 +1161,7 @@ class RankBixSEO_Meta {
             }
         }
 
-        // Search results — single noindex tag, no other directives needed.
+        // Search results  -  single noindex tag, no other directives needed.
         if ( is_search() && (bool) apply_filters( 'rankbix_seo_noindex_search', '0' !== get_option( 'rankbix_seo_noindex_search', '1' ) ) ) {
             echo '<meta name="robots" content="noindex, follow">' . "\n";
         }
@@ -1167,7 +1178,7 @@ class RankBixSEO_Meta {
             echo '<meta name="robots" content="noindex, follow">' . "\n";
         }
 
-        // Global robots snippet controls — apply to all non-singular pages (singular posts
+        // Global robots snippet controls  -  apply to all non-singular pages (singular posts
         // handle these individually via per-post meta in the block above).
         if ( ! is_singular() ) {
             $robots_parts = [];
@@ -1371,7 +1382,7 @@ class RankBixSEO_Meta {
         }
 
         // ---------------------------------------------------------------
-        // Delegate to Pro's unified calculate() — single source of truth.
+        // Delegate to Pro's unified calculate()  -  single source of truth.
         // Both panels now use identical logic and always show the same score.
         // ---------------------------------------------------------------
         $pro = class_exists( 'RankBixPro_ContentAI' ) ? RankBixPro_ContentAI::instance() : null;
@@ -1411,7 +1422,10 @@ class RankBixSEO_Meta {
 
         $checks[] = [ 'pass' => strpos( $title_lc, $kw ) !== false, 'text' => 'Focus keyword in SEO title' ];
         $checks[] = [ 'pass' => strpos( $desc_lc, $kw ) !== false,  'text' => 'Focus keyword in meta description' ];
-        $checks[] = [ 'pass' => strpos( $post->post_name, str_replace( ' ', '-', $kw ) ) !== false, 'text' => 'Focus keyword in URL slug' ];
+        $is_special_page = ( (int) get_option( 'page_on_front' ) === $post_id || (int) get_option( 'page_for_posts' ) === $post_id );
+        if ( ! $is_special_page ) {
+            $checks[] = [ 'pass' => strpos( $post->post_name, str_replace( ' ', '-', $kw ) ) !== false, 'text' => 'Focus keyword in URL slug' ];
+        }
         $checks[] = [ 'pass' => strpos( $content, $kw ) !== false, 'text' => 'Focus keyword in content body' ];
 
         if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $content_html, $m ) ) {
@@ -1702,7 +1716,7 @@ class RankBixSEO_Meta {
         $parsed = json_decode( $text, true );
 
         if ( ! is_array( $parsed ) || empty( $parsed ) ) {
-            // json_decode failed — likely an unescaped quote or special char inside a string value.
+            // json_decode failed  -  likely an unescaped quote or special char inside a string value.
             // Extract each field individually with a lenient pattern.
             $parsed = [];
             if ( preg_match( '/"title"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/us', $text, $m ) ) {
@@ -1734,7 +1748,7 @@ class RankBixSEO_Meta {
 
     /**
      * Parse an HTTP response and return decoded body or WP_Error on failure.
-     * Does NOT send JSON responses — caller should handle retries and final JSON responses.
+     * Does NOT send JSON responses  -  caller should handle retries and final JSON responses.
      *
      * @param mixed $resp
      * @param string $provider
@@ -1796,7 +1810,7 @@ class RankBixSEO_Meta {
         }
 
         if ( isset( $_POST['rankbix_seo_maxsnippet'] ) && $_POST['rankbix_seo_maxsnippet'] !== '' ) {
-            update_post_meta( $post_id, '_rankbix_seo_maxsnippet', absint( $_POST['rankbix_seo_maxsnippet'] ) );
+            update_post_meta( $post_id, '_rankbix_seo_maxsnippet', max( -1, min( 300, (int) wp_unslash( $_POST['rankbix_seo_maxsnippet'] ) ) ) );
         } else {
             delete_post_meta( $post_id, '_rankbix_seo_maxsnippet' );
         }
@@ -1817,7 +1831,7 @@ class RankBixSEO_Meta {
 			);
         }
 
-        // Product-specific fields — only save for product posts to avoid overwriting
+        // Product-specific fields  -  only save for product posts to avoid overwriting
         // unrelated post meta on every save_post call.
         if ( 'product' === get_post_type( $post_id ) ) {
             foreach ( [ 'product_price', 'product_currency', 'product_brand' ] as $sm ) {
@@ -1864,6 +1878,7 @@ class RankBixSEO_Meta {
             delete_post_meta( $post_id, '_rankbix_seo_toc_columns' );
         }
         update_post_meta( $post_id, '_rankbix_seo_toc_collapsible', isset( $_POST['rankbix_seo_toc_collapsible'] ) ? '1' : '0' );
+        update_post_meta( $post_id, '_rankbix_seo_hf_disable', isset( $_POST['rankbix_seo_hf_disable'] ) ? '1' : '0' );
         if ( class_exists( 'RankBixPro_TOC' ) ) {
             $toc_excl = isset( $_POST['rankbix_seo_toc_exclude'] ) ? sanitize_textarea_field( wp_unslash( $_POST['rankbix_seo_toc_exclude'] ) ) : '';
             if ( '' !== $toc_excl ) {
@@ -1915,7 +1930,7 @@ class RankBixSEO_Meta {
         update_post_meta( $post_id, '_rankbix_seo_dup_title', $flags['title'] ? '1' : '0' );
         update_post_meta( $post_id, '_rankbix_seo_dup_desc',  $flags['desc']  ? '1' : '0' );
 
-        // Store score for post-list filter — reads meta saved above so no extra queries needed.
+        // Store score for post-list filter  -  reads meta saved above so no extra queries needed.
         $post_obj = get_post( $post_id );
         if ( $post_obj ) {
             $s_title = (string) get_post_meta( $post_id, '_rankbix_seo_title',         true );
@@ -1936,38 +1951,56 @@ class RankBixSEO_Meta {
         $title = (string) get_post_meta( $post_id, '_rankbix_seo_title', true );
         $desc  = (string) get_post_meta( $post_id, '_rankbix_seo_description', true );
 
+        // Build exclusion list: always exclude current post; also exclude WPML translation
+        // siblings (same trid in icl_translations) which share meta by design.
+        $exclude_ids = [ $post_id ];
+        if ( function_exists( 'icl_object_id' ) ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $trid = $wpdb->get_var( $wpdb->prepare(
+                "SELECT trid FROM {$wpdb->prefix}icl_translations WHERE element_id = %d AND element_type LIKE 'post%%' LIMIT 1",
+                $post_id
+            ) );
+            if ( $trid ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                $siblings = $wpdb->get_col( $wpdb->prepare(
+                    "SELECT element_id FROM {$wpdb->prefix}icl_translations WHERE trid = %d",
+                    (int) $trid
+                ) );
+                $exclude_ids = array_unique( array_merge( $exclude_ids, array_map( 'intval', $siblings ) ) );
+            }
+        }
+        $exclude_in = implode( ',', $exclude_ids ); // safe: all ints
+
         $dup_title = false;
         if ( $title ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off duplicate check on save; caching this result would give stale data.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off duplicate check; caching would give stale data.
             $dup_title = (bool) $wpdb->get_var(
                 $wpdb->prepare(
                     "SELECT pm.post_id FROM {$wpdb->postmeta} pm
                      INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
                      WHERE pm.meta_key = '_rankbix_seo_title'
                      AND pm.meta_value = %s
-                     AND pm.post_id != %d
+                     AND pm.post_id NOT IN ({$exclude_in})
                      AND p.post_status = 'publish'
                      LIMIT 1",
-                    $title,
-                    $post_id
+                    $title
                 )
             );
         }
 
         $dup_desc = false;
         if ( $desc ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off duplicate check on save; caching this result would give stale data.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off duplicate check; caching would give stale data.
             $dup_desc = (bool) $wpdb->get_var(
                 $wpdb->prepare(
                     "SELECT pm.post_id FROM {$wpdb->postmeta} pm
                      INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
                      WHERE pm.meta_key = '_rankbix_seo_description'
                      AND pm.meta_value = %s
-                     AND pm.post_id != %d
+                     AND pm.post_id NOT IN ({$exclude_in})
                      AND p.post_status = 'publish'
                      LIMIT 1",
-                    $desc,
-                    $post_id
+                    $desc
                 )
             );
         }
@@ -2058,11 +2091,6 @@ class RankBixSEO_Meta {
 
         $score = (int) apply_filters( 'rankbix_seo_post_score', $raw_score, $post_id );
 
-        // Persist score so the post-list filter can query it without requiring a re-save.
-        if ( (int) get_post_meta( $post_id, '_rankbix_seo_score', true ) !== $score ) {
-            update_post_meta( $post_id, '_rankbix_seo_score', $score );
-        }
-
         $color = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $kw ? '#c0392b' : '#bdc3c7' ) );
         $label = $score >= 70 ? 'Good' : ( $score >= 40 ? 'Okay' : ( $kw ? 'Poor' : 'No KW' ) );
 
@@ -2089,7 +2117,7 @@ class RankBixSEO_Meta {
         $tlen      = mb_strlen( $title_l );
         $dlen      = mb_strlen( $desc_l );
 
-        // First paragraph — fall back to first 300 chars when no <p> found (Gutenberg blocks)
+        // First paragraph  -  fall back to first 300 chars when no <p> found (Gutenberg blocks)
         if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $raw, $m ) ) {
             $first_p = mb_strtolower( wp_strip_all_tags( $m[1] ) );
         } else {
@@ -2101,16 +2129,19 @@ class RankBixSEO_Meta {
 
         $checks = [];
 
-        // No-keyword warning check — shown when no focus keyword is set
+        // No-keyword warning check  -  shown when no focus keyword is set
         if ( $kw_l === '' ) {
             $checks[] = [ 'pass' => false, 'text' => __( 'No focus keyword set', 'rankbix-seo' ) ];
         }
 
-        // Keyword checks — only included when a keyword is set (mirrors pro calculate() logic)
+        // Keyword checks  -  only included when a keyword is set (mirrors pro calculate() logic)
         if ( $kw_l !== '' ) {
             $checks[] = [ 'pass' => strpos( $title_l, $kw_l ) !== false,                                    'text' => __( 'Keyword in SEO title', 'rankbix-seo' ) ];
             $checks[] = [ 'pass' => strpos( $desc_l, $kw_l ) !== false,                                     'text' => __( 'Keyword in meta description', 'rankbix-seo' ) ];
-            $checks[] = [ 'pass' => strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false,   'text' => __( 'Keyword in URL slug', 'rankbix-seo' ) ];
+            $is_special_page = ( (int) get_option( 'page_on_front' ) === $post->ID || (int) get_option( 'page_for_posts' ) === $post->ID );
+            if ( ! $is_special_page ) {
+                $checks[] = [ 'pass' => strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false,   'text' => __( 'Keyword in URL slug', 'rankbix-seo' ) ];
+            }
             $checks[] = [ 'pass' => strpos( $content_l, $kw_l ) !== false,                                  'text' => __( 'Keyword in content', 'rankbix-seo' ) ];
             $checks[] = [ 'pass' => strpos( $first_p, $kw_l ) !== false,                                    'text' => __( 'Keyword in first paragraph', 'rankbix-seo' ) ];
         }
@@ -2162,7 +2193,8 @@ class RankBixSEO_Meta {
     public function cornerstone_filter_dropdown(): void {
 		global $typenow;
 
-		if ( ! in_array( $typenow, [ 'post', 'page' ], true ) ) {
+		$enabled_post_types = (array) get_option( 'rankbix_seo_enabled_post_types', array_keys( get_post_types( [ 'public' => true ] ) ) );
+		if ( ! in_array( $typenow, $enabled_post_types, true ) ) {
 			return;
 		}
 
@@ -2268,7 +2300,7 @@ class RankBixSEO_Meta {
             return;
         }
 
-        // All other filters exclude noindexed posts — SEO score is irrelevant for them.
+        // All other filters exclude noindexed posts  -  SEO score is irrelevant for them.
         $meta_query[] = [
             'relation' => 'OR',
             [ 'key' => '_rankbix_seo_noindex', 'compare' => 'NOT EXISTS' ],
@@ -2339,10 +2371,12 @@ class RankBixSEO_Meta {
 
 			// Get posts and pages matching the term
 			$results = get_posts( [
-				'post_type'      => [ 'post', 'page' ],
-				'post_status'    => 'publish',
-				'posts_per_page' => 4,
-				's'              => $term,
+				'post_type'        => [ 'post', 'page' ],
+				'post_status'      => 'publish',
+				'posts_per_page'   => 4,
+				's'                => $term,
+				'lang'             => '',    // Polylang: search across all languages.
+				'suppress_filters' => false, // Keep WP_Query filters but lang='' overrides WPML language scope.
 			] );
 
 			// Filter out already seen IDs in PHP
@@ -2388,7 +2422,7 @@ class RankBixSEO_Meta {
 
     /**
      * Capture the current permalink before any plugin (e.g. Permalink Manager Pro) updates its URI table.
-     * Fires at priority 1 on pre_post_update — before the DB write and before save_post hooks.
+     * Fires at priority 1 on pre_post_update  -  before the DB write and before save_post hooks.
      */
     public function capture_pre_update_permalink( int $post_id, array $data ): void {
         if ( ! rankbix_seo_module( 'redirections' ) ) {
@@ -2412,7 +2446,7 @@ class RankBixSEO_Meta {
 
     /**
      * Auto-create a 301 redirect when a published post's permalink changes.
-     * Runs at priority 9999 on save_post — after third-party permalink plugins update their URI tables,
+     * Runs at priority 9999 on save_post  -  after third-party permalink plugins update their URI tables,
      * so get_permalink() returns the real new URL even when Permalink Manager Pro is active.
      */
     public function maybe_create_slug_redirect( int $post_id, WP_Post $post, bool $update ): void {
@@ -2499,7 +2533,7 @@ class RankBixSEO_Meta {
         echo wp_kses(
             sprintf(
                 /* translators: 1: old URL path, 2: new URL path */
-                __( 'Rank Bix SEO: Permalink changed — a 301 redirect from %1$s to %2$s was created automatically.', 'rankbix-seo' ),
+                __( 'Rank Bix SEO: Permalink changed. A 301 redirect from %1$s to %2$s was created automatically.', 'rankbix-seo' ),
                 '<code>' . esc_html( $data['old'] ) . '</code>',
                 '<code>' . esc_html( $data['new'] ) . '</code>'
             ),

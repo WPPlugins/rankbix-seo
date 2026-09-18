@@ -92,7 +92,7 @@ class RankBixSEO_ImageSEO {
             return $this->generate_alt( $attachment_id );
         }
 
-        // No attachment ID — derive from the URL filename.
+        // No attachment ID  -  derive from the URL filename.
         $filename_match = [];
         if ( preg_match( '/([^\/]+)\.[a-z]{2,5}(?:\?.*)?$/i', $src_url, $filename_match ) ) {
             return $this->clean_filename( $filename_match[1] );
@@ -133,7 +133,7 @@ class RankBixSEO_ImageSEO {
     }
 
     /**
-     * Get the best alt text for an attachment — used when inserting into the editor.
+     * Get the best alt text for an attachment  -  used when inserting into the editor.
      */
     private function get_best_alt( int $attachment_id ): string {
         $alt = (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );

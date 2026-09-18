@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.2
+ * Version:     1.2.3
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.2' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.3' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -53,6 +53,7 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-news-sitemap.php',
     'includes/class-rankbix-seo-duplicate.php',
     'includes/class-rankbix-seo-header-footer.php',
+    'includes/class-rankbix-seo-cookie-bar.php',
     // v1.1 features
     'includes/class-rankbix-seo-indexnow.php',
     'includes/class-rankbix-seo-llms.php',
@@ -133,7 +134,7 @@ function rankbix_pro_module( string $slug, bool $default = true ): bool {
     return array_key_exists( $slug, $cache ) ? (bool) $cache[ $slug ] : $default;
 }
 
-// Auto-load pro features if the pro folder is present — no direct class references.
+// Auto-load pro features if the pro folder is present  -  no direct class references.
 $rankbix_pro_entry = RANKBIX_SEO_DIR . 'pro/class-rankbix-pro-loader.php';
 if ( file_exists( $rankbix_pro_entry ) ) {
     require_once $rankbix_pro_entry;
@@ -184,6 +185,7 @@ final class RankBixSEO {
         if ( rankbix_seo_module( 'broken_links', false ) ) new RankBixSEO_BrokenLinks();
         if ( rankbix_seo_module( 'keyword_analysis' ) )    new RankBixSEO_Keywords();
         if ( rankbix_seo_module( 'header_footer' ) )       new RankBixSEO_HeaderFooter();
+        if ( rankbix_seo_module( 'cookiebar', false ) )     new RankBixSEO_CookieBar();
 
         do_action( 'rankbix_seo_after_init' );
 
@@ -256,7 +258,7 @@ final class RankBixSEO {
             }
         }
 
-        // Module manager defaults — migrate from any existing individual options.
+        // Module manager defaults  -  migrate from any existing individual options.
         $module_defaults = [
             'sitemap'          => (int) get_option( 'rankbix_seo_sitemap_enabled', 1 ),
             'news_sitemap'     => (int) get_option( 'rankbix_seo_sitemap_enabled', 1 ),
@@ -272,6 +274,7 @@ final class RankBixSEO {
             'robots'           => 1,
             'image_audit'      => 1,
             'header_footer'    => 1,
+            'cookiebar'        => 0,
         ];
         if ( false === get_option( 'rankbix_seo_modules' ) ) {
             add_option( 'rankbix_seo_modules', $module_defaults );

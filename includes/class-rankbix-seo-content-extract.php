@@ -95,7 +95,7 @@ class RankBixSEO_ContentExtract {
     }
 
     /* ------------------------------------------------------------------
-     * Extractors — each returns HTML or empty string
+     * Extractors  -  each returns HTML or empty string
      * ------------------------------------------------------------------ */
 
     /**

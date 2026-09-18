@@ -217,7 +217,7 @@ class RankBixSEO_BulkEditor {
             'no_found_rows'          => false,
             'update_post_meta_cache' => true,
             'update_post_term_cache' => false,
-            // Polylang: '' means "all languages" — prevents the plugin from filtering
+            // Polylang: '' means "all languages"  -  prevents the plugin from filtering
             // the query to the current admin language and hiding posts in other languages.
             'lang'                   => '',
         ];
@@ -234,7 +234,7 @@ class RankBixSEO_BulkEditor {
         $total = (int) $query->found_posts;
         $pages = max( 1, (int) ceil( $total / $per_page ) );
 
-        // Coverage counts — cached 10 min per post type + status combination.
+        // Coverage counts  -  cached 10 min per post type + status combination.
         $cov_key  = 'rankbix_bulk_cov_' . md5( $type . serialize( $post_status_query ) );
         $coverage = get_transient( $cov_key );
         if ( $coverage === false ) {
@@ -476,7 +476,7 @@ class RankBixSEO_BulkEditor {
         $dlen      = mb_strlen( $desc_l );
         $words     = str_word_count( $content_l );
 
-        // First paragraph — fall back to first 300 chars when no <p> tag found
+        // First paragraph  -  fall back to first 300 chars when no <p> tag found
         if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $raw, $m ) ) {
             $first_p = mb_strtolower( wp_strip_all_tags( $m[1] ) );
         } else {
@@ -495,7 +495,7 @@ class RankBixSEO_BulkEditor {
             }
         }
 
-        // Count outbound links — same logic as RankBixSEO_Meta::count_outbound_links().
+        // Count outbound links  -  same logic as RankBixSEO_Meta::count_outbound_links().
         $ext_links = 0;
         $home      = home_url();
         foreach ( $href_m[1] ?? [] as $h ) {
@@ -507,12 +507,15 @@ class RankBixSEO_BulkEditor {
         // Checks must match get_score_checks() in class-rankbix-seo-meta.php exactly.
         $checks = [];
         if ( $kw_l === '' ) {
-            $checks[] = false; // No focus keyword set — penalty to match meta class scoring.
+            $checks[] = false; // No focus keyword set  -  penalty to match meta class scoring.
         }
         if ( $kw_l !== '' ) {
             $checks[] = strpos( $title_l, $kw_l ) !== false;
             $checks[] = strpos( $desc_l, $kw_l ) !== false;
-            $checks[] = strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false;
+            $is_special_page = ( (int) get_option( 'page_on_front' ) === $post->ID || (int) get_option( 'page_for_posts' ) === $post->ID );
+            if ( ! $is_special_page ) {
+                $checks[] = strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false;
+            }
             $checks[] = strpos( $content_l, $kw_l ) !== false;
             $checks[] = strpos( $first_p, $kw_l ) !== false;
         }

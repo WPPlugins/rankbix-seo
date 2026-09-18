@@ -366,7 +366,7 @@ class RankBixSEO_DashboardWidget {
 
 .rankbix-dw { padding: 0; }
 
-/* Section layout — mirrors Rank Math sections */
+/* Section layout  -  mirrors Rank Math sections */
 .rankbix-dw-section {
     padding: 12px 14px;
     border-bottom: 1px solid #f0f0f0;
@@ -389,7 +389,7 @@ class RankBixSEO_DashboardWidget {
 }
 .rankbix-dw-section-link:hover { text-decoration: underline; }
 
-/* Metrics grid — 2 columns like Rank Math */
+/* Metrics grid  -  2 columns like Rank Math */
 .rankbix-dw-metrics {
     display: flex; gap: 0;
     border: 1px solid #e5e5e5; border-radius: 4px; overflow: hidden;
@@ -407,7 +407,7 @@ class RankBixSEO_DashboardWidget {
     font-size: 11px; color: #787c82; margin-top: 2px;
 }
 
-/* Coverage + Score rows — Yoast-style list */
+/* Coverage + Score rows  -  Yoast-style list */
 .rankbix-dw-rows {
     margin: 0; padding: 0; list-style: none;
 }

@@ -152,6 +152,8 @@ class RankBixSEO_Icons {
         // --- GSC connected status ---
         'connected' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><polyline points="5,8.5 7,10.5 11,6"/></svg>',
 
+        // --- Cookie / consent ---
+        'cookie' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.5"/><circle cx="5.5" cy="6" r="0.6" fill="currentColor" stroke="none"/><circle cx="9.5" cy="5" r="0.6" fill="currentColor" stroke="none"/><circle cx="6.5" cy="10" r="0.6" fill="currentColor" stroke="none"/><circle cx="10.5" cy="9.5" r="0.6" fill="currentColor" stroke="none"/></svg>',
         // --- Warning / caution triangle ---
         'warning' => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5L14.5 13.5H1.5z"/><line x1="8" y1="6" x2="8" y2="9.5"/><circle cx="8" cy="11.5" r="0.6" fill="currentColor" stroke="none"/></svg>',
     ];

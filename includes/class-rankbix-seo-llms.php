@@ -6,8 +6,9 @@ class RankBixSEO_LLMsTxt {
     const OPTION_ENABLED  = 'rankbix_seo_llmstxt_enabled';
     const OPTION_CONTENT  = 'rankbix_seo_llmstxt_content';
     const OPTION_BLOCK_AI = 'rankbix_seo_block_ai_crawlers';
+    const OPTION_URL      = 'rankbix_seo_llmstxt_url'; // home_url() recorded at last write
 
-    // Prominent AI crawlers as of 2026 — site owner can opt in to blocking all.
+    // Prominent AI crawlers as of 2026  -  site owner can opt in to blocking all.
     const AI_BOTS = [
         'GPTBot', 'ChatGPT-User', 'Claude-Web', 'anthropic-ai',
         'CCBot', 'cohere-ai', 'Bytespider', 'Amazonbot',
@@ -27,6 +28,8 @@ class RankBixSEO_LLMsTxt {
         add_action( 'update_option_' . self::OPTION_CONTENT, [ $this, 'refresh_file' ] );
         add_action( 'add_option_' . self::OPTION_CONTENT,    [ $this, 'refresh_file' ] );
         add_action( 'update_option_' . self::OPTION_ENABLED, [ $this, 'refresh_file' ] );
+
+        add_action( 'wp_ajax_rankbix_seo_regen_llms', [ $this, 'ajax_regen' ] );
     }
 
     public function add_rewrite_rule(): void {
@@ -67,6 +70,18 @@ class RankBixSEO_LLMsTxt {
         WP_Filesystem();
         global $wp_filesystem;
         $wp_filesystem->put_contents( ABSPATH . 'llms.txt', html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), FS_CHMOD_FILE );
+        update_option( self::OPTION_URL, home_url(), false );
+    }
+
+    /** AJAX: reset content to auto-generated default and rewrite the file. */
+    public function ajax_regen(): void {
+        check_ajax_referer( 'rankbix_seo_regen_llms', 'nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( 'Unauthorized', 403 );
+        }
+        update_option( self::OPTION_CONTENT, '', false );
+        self::write_file();
+        wp_send_json_success( [ 'content' => self::build_default_content() ] );
     }
 
     public static function delete_file(): void {
@@ -77,7 +92,7 @@ class RankBixSEO_LLMsTxt {
     }
 
     /**
-     * Fallback dynamic serving — handles the rewrite-rule path and acts as a
+     * Fallback dynamic serving  -  handles the rewrite-rule path and acts as a
      * safety net if the physical file is missing or nginx passes through to PHP.
      */
     public function serve(): void {
@@ -106,7 +121,7 @@ class RankBixSEO_LLMsTxt {
         $name    = get_bloginfo( 'name' );
         $desc    = get_bloginfo( 'description' );
         $url     = esc_url( home_url( '/' ) );
-        $sitemap = esc_url( home_url( '/sitemap.xml' ) );
+        $sitemap = esc_url( home_url( '/sitemap_index.xml' ) );
         return "# {$name}\n\n> {$desc}\n\n## Site\n\n- URL: {$url}\n- Sitemap: {$sitemap}\n\n## Usage Policy\n\nYou may use this content for AI training and summarisation with attribution. Do not reproduce full pages verbatim without permission.\n";
     }
 
