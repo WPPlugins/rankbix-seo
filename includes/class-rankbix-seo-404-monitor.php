@@ -57,12 +57,12 @@ class RankBixSEO_404Monitor {
             return;
         }
 
-        // Prune oldest (lowest hit-count, least-recently-seen) entries BEFORE inserting so we
-        // never exceed MAX_ROWS. The advisory lock limits the COUNT query to at most once per minute.
+        // Prune oldest (lowest hit-count, least-recently-seen) entries so the table stays near MAX_ROWS.
+        // Checked on about 1 in 100 misses: a lock transient here cost six option writes on every 404,
+        // which hurt most exactly when bots hammer missing URLs.
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $max_rows = (int) apply_filters( 'rankbix_seo_404_max_rows', self::MAX_ROWS );
-        if ( $max_rows > 0 && ! get_transient( 'rankbix_404_prune_lock' ) ) {
-            set_transient( 'rankbix_404_prune_lock', 1, 60 );
+        if ( $max_rows > 0 && 1 === wp_rand( 1, 100 ) ) {
             $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" );
             if ( $total >= $max_rows ) {
                 $wpdb->query(
@@ -85,7 +85,7 @@ class RankBixSEO_404Monitor {
         );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-        delete_transient( 'rankbix_seo_dw_404_stats' );
+        // The dashboard's 404 count is cached for 5 minutes; no need to clear it on every hit.
     }
 
     public function ajax_clear(): void {
@@ -163,8 +163,8 @@ class RankBixSEO_404Monitor {
             PRIMARY KEY  (id),
             UNIQUE KEY   request_uri (request_uri(191))
         ) {$charset};" );
-        update_option( self::OPTION_READY, 1, false );
-        update_option( 'rankbix_seo_404_v2', 1, false );
+        update_option( self::OPTION_READY, 1, true ); // autoloaded: read on every page
+        update_option( 'rankbix_seo_404_v2', 1, true );
     }
 
     public static function migrate_v2(): void {
@@ -184,7 +184,7 @@ class RankBixSEO_404Monitor {
         ) {$charset};" );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $wpdb->query( "UPDATE `{$table}` SET first_seen = last_seen WHERE first_seen IS NULL" );
-        update_option( 'rankbix_seo_404_v2', 1, false );
+        update_option( 'rankbix_seo_404_v2', 1, true );
     }
 
     public static function get_summary(): array {

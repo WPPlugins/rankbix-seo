@@ -54,22 +54,8 @@ class Rankbix_SEO_Elementor {
         $post_excerpt = $post ? wp_trim_words( $clean_text, 25, '...' ) : '';
         $post_content = $post ? wp_trim_words( $clean_text, 500, '' ) : '';
 
-        $ai_providers = [
-            'openai' => 'rankbix_seo_openai_key',
-            'claude' => 'rankbix_seo_anthropic_key',
-            'gemini' => 'rankbix_seo_gemini_key',
-            'groq'   => 'rankbix_seo_groq_key',
-            'cohere' => 'rankbix_seo_cohere_key',
-        ];
-        $ai_provider = '';
-        $ai_model    = '';
-        foreach ( $ai_providers as $slug => $opt ) {
-            if ( (string) get_option( $opt, '' ) !== '' ) {
-                $ai_provider = $slug;
-                $ai_model    = (string) get_option( 'rankbix_seo_ai_model_' . $slug, '' );
-                break;
-            }
-        }
+        $ai_provider = RankBixSEO_AI_Client::configured()[0] ?? '';
+        $ai_model    = $ai_provider ? (string) get_option( 'rankbix_seo_ai_model_' . $ai_provider, '' ) : '';
 
         wp_localize_script( 'rankbix-seo-elementor', 'rankbixElementorData', [
             'postId'        => $post_id,

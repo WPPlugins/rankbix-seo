@@ -91,6 +91,7 @@ class RankBixSEO_Meta {
             'postTitle'    => get_the_title( $post ),
             'postContent'  => wp_trim_words( RankBixSEO_ContentExtract::get( $post->ID, $post ), 500, '' ),
             'siteName'     => get_bloginfo( 'name' ),
+            'autoSeo'      => self::auto_seo_editor_data( $post ),
             'hasFocus'     => (bool) get_post_meta( $post->ID, '_rankbix_seo_focus_keyword', true ),
             'initialScore' => (int) get_post_meta( $post->ID, '_rankbix_seo_score', true ),
             'faqCount'     => count( $faq_items ),
@@ -106,88 +107,6 @@ class RankBixSEO_Meta {
                 'cohere' => (string) get_option( 'rankbix_seo_ai_model_cohere', '' ),
             ],
         ] );
-    }
-
-    /**
-     * Discover available models for configured AI providers using saved API keys.
-     * Returns an associative array: [ 'openai' => [ 'gpt-4o', ... ], 'gemini' => [...], 'claude' => [...], 'cohere' => [...] ]
-     * This is a best-effort call and will not throw on failure.
-     *
-     * @return array
-     */
-    private function get_provider_models(): array {
-        $models = [];
-
-        // OpenAI
-        $openai_key = trim( get_option( 'rankbix_seo_openai_key', '' ) );
-        if ( $openai_key ) {
-            $resp = wp_remote_get( 'https://api.openai.com/v1/models', [ 'headers' => [ 'Authorization' => 'Bearer ' . $openai_key ], 'timeout' => 10 ] );
-            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
-                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
-                if ( isset( $body['data'] ) && is_array( $body['data'] ) ) {
-                    $models['openai'] = array_values( array_filter( array_map( function( $m ) { return isset( $m['id'] ) ? (string) $m['id'] : ''; }, $body['data'] ) ) );
-                }
-            }
-        }
-
-        // Anthropic (Claude)
-        $anthropic = trim( get_option( 'rankbix_seo_anthropic_key', '' ) );
-        if ( $anthropic ) {
-            $resp = wp_remote_get( 'https://api.anthropic.com/v1/models', [ 'headers' => [ 'x-api-key' => $anthropic ], 'timeout' => 10 ] );
-            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
-                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
-                if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
-                    $models['claude'] = array_values( array_filter( array_map( function( $m ) { return isset( $m['id'] ) ? (string) $m['id'] : ( isset( $m['name'] ) ? (string) $m['name'] : '' ); }, $body['models'] ) ) );
-                }
-            }
-        }
-
-        // Google Gemini (Generative Language API)
-        $gemini_key = trim( get_option( 'rankbix_seo_gemini_key', '' ) );
-        if ( $gemini_key ) {
-            $resp = wp_remote_get( 'https://generativelanguage.googleapis.com/v1/models', [
-                'timeout' => 10,
-                'headers' => [ 'X-Goog-Api-Key' => $gemini_key ],
-            ] );
-            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
-                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
-                if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
-                    // Strip the "models/" prefix  -  the API returns "models/gemini-2.0-flash"
-                    // but the generate URL already contains "/models/", so using the full name
-                    // doubles it and causes a 404.
-                    $models['gemini'] = array_map( function( $m ) {
-                        $name = isset( $m['name'] ) ? $m['name'] : $m;
-                        return str_replace( 'models/', '', $name );
-                    }, $body['models'] );
-                }
-            }
-        }
-
-        // Groq (OpenAI-compatible models endpoint)
-        $groq = trim( get_option( 'rankbix_seo_groq_key', '' ) );
-        if ( $groq ) {
-            $resp = wp_remote_get( 'https://api.groq.com/openai/v1/models', [ 'headers' => [ 'Authorization' => 'Bearer ' . $groq ], 'timeout' => 10 ] );
-            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
-                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
-                if ( isset( $body['data'] ) && is_array( $body['data'] ) ) {
-                    $models['groq'] = array_map( function( $m ) { return $m['id'] ?? $m; }, $body['data'] );
-                }
-            }
-        }
-
-        // Cohere
-        $cohere = trim( get_option( 'rankbix_seo_cohere_key', '' ) );
-        if ( $cohere ) {
-            $resp = wp_remote_get( 'https://api.cohere.com/v1/models', [ 'headers' => [ 'Authorization' => 'Bearer ' . $cohere ], 'timeout' => 10 ] );
-            if ( ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200 ) {
-                $body = json_decode( wp_remote_retrieve_body( $resp ), true );
-                if ( isset( $body['models'] ) && is_array( $body['models'] ) ) {
-                    $models['cohere'] = array_map( function( $m ) { return $m['name'] ?? $m['id'] ?? $m; }, $body['models'] );
-                }
-            }
-        }
-
-        return $models;
     }
 
     public function register_meta_box(): void {
@@ -213,6 +132,9 @@ class RankBixSEO_Meta {
         $hf_disabled  = get_post_meta( $post->ID, '_rankbix_seo_hf_disable', true );
         $post_url    = get_permalink( $post );
         $post_title  = get_the_title( $post );
+        // Shown (not saved) when the fields are empty: the post type templates, as the front end uses them.
+        $auto_title  = self::auto_title( $post );
+        $auto_desc   = self::auto_description( $post );
 
         $is_wc_product = ( $post->post_type === 'product' ) && function_exists( 'wc_get_product' );
 
@@ -262,7 +184,7 @@ class RankBixSEO_Meta {
             $nofollow_count = count( $nf_m[0] );
         }
 
-        $mb_word_count   = str_word_count( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
+        $mb_word_count   = RankBixSEO_ContentExtract::word_count( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
         $mb_reading_time = max( 1, (int) round( $mb_word_count / 200 ) );
 
         $site_host = wp_parse_url( home_url(), PHP_URL_HOST );
@@ -416,9 +338,9 @@ class RankBixSEO_Meta {
                             </div>
                             <div class="rbs-serp-desktop-body">
                                 <div class="rbs-serp-desktop-text">
-                                    <div class="rbp-serp-title" id="rankbix_seo_prev_title"><?php echo esc_html( $title ?: $post_title ); ?></div>
+                                    <div class="rbp-serp-title" id="rankbix_seo_prev_title"><?php echo esc_html( $title ?: $auto_title ); ?></div>
                                     <div class="rbp-serp-desc-row">
-                                        <span class="rbp-serp-date"><?php echo esc_html( get_the_date( 'M j, Y', $post ) ); ?>  - </span><span id="rankbix_seo_prev_desc"><?php echo esc_html( $desc ); ?></span>
+                                        <span class="rbp-serp-date"><?php echo esc_html( get_the_date( 'M j, Y', $post ) ); ?>  - </span><span id="rankbix_seo_prev_desc"><?php echo esc_html( $desc ?: $auto_desc ); ?></span>
                                     </div>
                                 </div>
                                 <img id="rankbix_seo_prev_img" src="<?php echo esc_url( $og_image_url ); ?>" class="rbs-serp-thumb<?php echo $og_image_url ? '' : ' rankbix-seo-hidden'; ?>" alt="">
@@ -444,9 +366,9 @@ class RankBixSEO_Meta {
                                 </div>
                                 <div class="rbs-serp-mobile-body">
                                     <div class="rbs-serp-mobile-text">
-                                        <div class="rbs-serp-mobile-title" id="rbs_serp_m_title"><?php echo esc_html( $title ?: $post_title ); ?></div>
+                                        <div class="rbs-serp-mobile-title" id="rbs_serp_m_title"><?php echo esc_html( $title ?: $auto_title ); ?></div>
                                         <div class="rbs-serp-mobile-desc">
-                                            <span class="rbp-serp-date"><?php echo esc_html( get_the_date( 'M j, Y', $post ) ); ?> - </span><span id="rbs_serp_m_desc"><?php echo esc_html( $desc ); ?></span>
+                                            <span class="rbp-serp-date"><?php echo esc_html( get_the_date( 'M j, Y', $post ) ); ?> - </span><span id="rbs_serp_m_desc"><?php echo esc_html( $desc ?: $auto_desc ); ?></span>
                                         </div>
                                     </div>
                                     <img id="rbs_serp_m_img" src="<?php echo esc_url( $og_image_url ); ?>" class="rbs-serp-thumb rbs-serp-thumb--mobile<?php echo $og_image_url ? '' : ' rankbix-seo-hidden'; ?>" alt="">
@@ -465,9 +387,9 @@ class RankBixSEO_Meta {
                         <label for="rankbix_seo_title"><?php esc_html_e( 'SEO Title', 'rankbix-seo' ); ?> <small class="rankbix-seo-small-note">(50-60 chars)</small> <span class="rbs-kw-indicator" id="rbs_kw_in_title"></span></label>
                         <input type="text" id="rankbix_seo_title" name="rankbix_seo_title"
                                value="<?php echo esc_attr( $title ); ?>"
-                               placeholder="<?php echo esc_attr( $post_title ); ?>"
+                               placeholder="<?php echo esc_attr( $auto_title ); ?>"
                                maxlength="60"
-                               oninput="rmsCount(this,'rankbix_seo_tc',50,60);rmsLenBar('rbs_title_fill',this.value.length,50,60);document.getElementById('rankbix_seo_prev_title').textContent=this.value||'<?php echo esc_js( $post_title ); ?>';rmsUpdateKwIndicators()">
+                               oninput="rmsCount(this,'rankbix_seo_tc',50,60);rmsLenBar('rbs_title_fill',this.value.length,50,60);rmsUpdateSocialPreviews();rmsUpdateKwIndicators()">
                         <?php
                         $rbs_tlen = mb_strlen( $title );
                         $rbs_tcls = $rbs_tlen > 60 ? 'bad' : ( $rbs_tlen >= 50 ? 'good' : 'warn' );
@@ -484,9 +406,9 @@ class RankBixSEO_Meta {
                     <div class="rankbix-seo-mb-sm">
                         <label for="rankbix_seo_desc"><?php esc_html_e( 'Meta Description', 'rankbix-seo' ); ?> <small class="rankbix-seo-small-note">(120-160 chars)</small> <span class="rbs-kw-indicator" id="rbs_kw_in_desc"></span></label>
                         <textarea id="rankbix_seo_desc" name="rankbix_seo_description"
-                                  placeholder="<?php esc_attr_e( 'Write a compelling meta description...', 'rankbix-seo' ); ?>"
+                                  placeholder="<?php echo esc_attr( $auto_desc ?: __( 'Write a compelling meta description...', 'rankbix-seo' ) ); ?>"
                                   maxlength="160"
-                                  oninput="rmsCount(this,'rankbix_seo_dc',120,160);rmsLenBar('rbs_desc_fill',this.value.length,120,160);document.getElementById('rankbix_seo_prev_desc').textContent=this.value;rmsUpdateKwIndicators()"><?php echo esc_textarea( $desc ); ?></textarea>
+                                  oninput="rmsCount(this,'rankbix_seo_dc',120,160);rmsLenBar('rbs_desc_fill',this.value.length,120,160);rmsUpdateSocialPreviews();rmsUpdateKwIndicators()"><?php echo esc_textarea( $desc ); ?></textarea>
                         <?php
                         $rbs_dlen = mb_strlen( $desc );
                         $rbs_dcls = $rbs_dlen > 160 ? 'bad' : ( $rbs_dlen >= 120 ? 'good' : 'warn' );
@@ -496,6 +418,19 @@ class RankBixSEO_Meta {
                             <div class="rbs-len-track"><div class="rbs-len-fill <?php echo esc_attr( $rbs_dcls ); ?>" id="rbs_desc_fill" style="width:<?php echo esc_attr( $rbs_dpct ); ?>%"></div></div>
                             <div class="rankbix-seo-counter <?php echo esc_attr( $rbs_dcls ); ?>" id="rankbix_seo_dc"><?php echo esc_html( $rbs_dlen ); ?>/160</div>
                         </div>
+                        <p class="rbs-auto-seo-hint"><?php
+                            $rbs_pto      = get_post_type_object( $post->post_type );
+                            $rbs_tpl_link = '<a href="' . esc_url( admin_url( 'admin.php?page=rankbix-seo-settings#general' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Edit templates', 'rankbix-seo' ) . '</a>';
+                            echo wp_kses(
+                                sprintf(
+                                    /* translators: 1: post type name, e.g. Page; 2: "Edit templates" link */
+                                    __( 'Empty fields use the automatic %1$s title and description shown in grey, which update when you rename the post or change the template. %2$s', 'rankbix-seo' ),
+                                    esc_html( $rbs_pto ? $rbs_pto->labels->singular_name : $post->post_type ),
+                                    $rbs_tpl_link
+                                ),
+                                [ 'a' => [ 'href' => [], 'target' => [], 'rel' => [] ] ]
+                            );
+                        ?></p>
                     </div>
 
                     <div class="rbs-fields-divider"></div>
@@ -584,13 +519,8 @@ class RankBixSEO_Meta {
                                 <select id="rankbix_seo_ai_provider_model" onchange="rmsOnProviderChange()" class="rankbix-seo-select">
                                     <option value="">Select AI Provider</option>
                                     <?php
-                                    $has = [
-                                        'claude' => (bool) get_option( 'rankbix_seo_anthropic_key', '' ),
-                                        'openai' => (bool) get_option( 'rankbix_seo_openai_key', '' ),
-                                        'gemini' => (bool) get_option( 'rankbix_seo_gemini_key', '' ),
-                                        'groq'   => (bool) get_option( 'rankbix_seo_groq_key', '' ),
-                                        'cohere' => (bool) get_option( 'rankbix_seo_cohere_key', '' ),
-                                    ];
+                                    $has = array_fill_keys( array_keys( RankBixSEO_AI_Client::providers() ), false );
+                                    foreach ( RankBixSEO_AI_Client::configured() as $rbx_slug ) $has[ $rbx_slug ] = true;
                                     $providers = [
                                         'claude|claude-haiku-4-5'  => [ 'Claude Haiku',     $has['claude'], 'fast/cheap' ],
                                         'claude|claude-sonnet-4-5' => [ 'Claude Sonnet',    $has['claude'], 'balanced' ],
@@ -598,10 +528,13 @@ class RankBixSEO_Meta {
                                         'openai|gpt-4o'            => [ 'GPT-4o',           $has['openai'], 'capable' ],
                                         'gemini|gemini-2.0-flash'  => [ 'Gemini 2.0 Flash', $has['gemini'], 'FREE' ],
                                         'gemini|gemini-2.5-flash'  => [ 'Gemini 2.5 Flash', $has['gemini'], 'FREE' ],
-                                        'groq|llama3-8b-8192'      => [ 'Groq Llama3 8B',  $has['groq'],   'FREE fastest' ],
-                                        'groq|llama3-70b-8192'     => [ 'Groq Llama3 70B', $has['groq'],   'FREE smart' ],
+                                        'groq|llama-3.1-8b-instant' => [ 'Groq Llama 3.1 8B', $has['groq'], 'FREE fastest' ],
+                                        'groq|llama-3.3-70b-versatile' => [ 'Groq Llama 3.3 70B', $has['groq'], 'FREE smart' ],
                                         'cohere|command-r'         => [ 'Cohere Command R', $has['cohere'], 'FREE tier' ],
                                     ];
+                                    if ( $has['custom'] ) {
+                                        $providers[ 'custom|' . RankBixSEO_AI_Client::model( 'custom' ) ] = [ RankBixSEO_AI_Client::model( 'custom' ), true, 'OpenAI-compatible' ];
+                                    }
                                     foreach ( $providers as $val => [ $label, $has_key, $note ] ) {
 										$suffix   = $has_key ? " - $note" : ' - key missing';
 										$disabled = $has_key ? '' : 'disabled';
@@ -623,7 +556,7 @@ class RankBixSEO_Meta {
                             </div>
                         </div>
                         <div id="rankbix_seo_no_key_warn" class="rankbix-seo-ai-warn">
-                            API key not set. <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings#advanced' ) ); ?>" target="_blank" class="rankbix-seo-link-strong">Settings &rarr; Advanced &rarr; AI Keys</a>
+                            API key not set. <a href="<?php echo esc_url( RankBixSEO_AI_Providers::url() ); ?>" target="_blank" class="rankbix-seo-link-strong">Settings &rarr; Tools</a>
                         </div>
                         <div class="rankbix-seo-ai-buttons">
 						<button type="button"
@@ -728,8 +661,8 @@ class RankBixSEO_Meta {
                             </div>
                             <div class="rankbix-seo-social-card-body fb">
                                 <div class="rankbix-seo-social-card-domain"><?php echo esc_html( $site_host ); ?></div>
-                                <div id="rankbix_seo_fb_title" class="rankbix-seo-social-card-title fb"><?php echo esc_html( $title ?: $post_title ); ?></div>
-                                <div id="rankbix_seo_fb_desc" class="rankbix-seo-social-card-desc fb"><?php echo esc_html( $desc ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '...' ) ); ?></div>
+                                <div id="rankbix_seo_fb_title" class="rankbix-seo-social-card-title fb"><?php echo esc_html( $title ?: $auto_title ); ?></div>
+                                <div id="rankbix_seo_fb_desc" class="rankbix-seo-social-card-desc fb"><?php echo esc_html( $desc ?: $auto_desc ); ?></div>
                             </div>
                         </div>
                     </div>
@@ -744,8 +677,8 @@ class RankBixSEO_Meta {
                                 <?php endif; ?>
                             </div>
                             <div class="rankbix-seo-social-card-body tw">
-                                <div id="rankbix_seo_tw_title" class="rankbix-seo-social-card-title tw"><?php echo esc_html( $title ?: $post_title ); ?></div>
-                                <div id="rankbix_seo_tw_desc" class="rankbix-seo-social-card-desc tw"><?php echo esc_html( $desc ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '...' ) ); ?></div>
+                                <div id="rankbix_seo_tw_title" class="rankbix-seo-social-card-title tw"><?php echo esc_html( $title ?: $auto_title ); ?></div>
+                                <div id="rankbix_seo_tw_desc" class="rankbix-seo-social-card-desc tw"><?php echo esc_html( $desc ?: $auto_desc ); ?></div>
                                 <div class="rankbix-seo-social-card-host"><?php echo esc_html( $site_host ); ?></div>
                             </div>
                         </div>
@@ -761,7 +694,7 @@ class RankBixSEO_Meta {
                                 <?php endif; ?>
                             </div>
                             <div class="rankbix-seo-social-card-body li">
-                                <div id="rankbix_seo_li_title" class="rankbix-seo-social-card-title li"><?php echo esc_html( $title ?: $post_title ); ?></div>
+                                <div id="rankbix_seo_li_title" class="rankbix-seo-social-card-title li"><?php echo esc_html( $title ?: $auto_title ); ?></div>
                                 <div class="rankbix-seo-social-card-domain li"><?php echo esc_html( $site_host ); ?></div>
                             </div>
                         </div>
@@ -896,7 +829,7 @@ class RankBixSEO_Meta {
                     </label>
                     <?php if ( class_exists( 'RankBixPro_TOC' ) ) : ?>
                     <div class="rankbix-seo-flex" style="flex-direction:column;gap:4px;margin-top:10px">
-                        <label class="rankbix-seo-small-muted">Exclude headings <span class="rankbix-seo-status-badge active" style="font-size:10px;vertical-align:middle;margin-left:4px">Pro</span></label>
+                        <label class="rankbix-seo-small-muted">Exclude headings <span class="rankbix-seo-badge rankbix-seo-badge--pro"><?php esc_html_e( 'PRO', 'rankbix-seo' ); ?></span></label>
                         <textarea name="rankbix_seo_toc_exclude"
                                   rows="3"
                                   class="rankbix-seo-input-medium"
@@ -1051,6 +984,132 @@ class RankBixSEO_Meta {
         return (string) apply_filters( 'rankbix_seo_title', $title, $sep, $post ?? null );
     }
 
+    /* ---------------------------------------------------------------
+     * Automatic SEO title and description (used when the post's own fields are empty)
+     *
+     * Like Yoast and Rank Math, nothing is saved: the post type template is applied every time, so
+     * renaming a post or editing a template updates every post that has no custom value.
+     * ------------------------------------------------------------- */
+
+    const DEFAULT_TITLE_TPL = '%post_title% %sep% %site_name%';
+    const DEFAULT_DESC_TPL  = '%excerpt%';
+
+    /** Title and description templates for a post type (defaults when not set). */
+    public static function post_type_templates( string $post_type ): array {
+        $title = trim( (string) get_option( 'rankbix_seo_tpl_' . $post_type, '' ) );
+        $desc  = trim( (string) get_option( 'rankbix_seo_desc_tpl_' . $post_type, '' ) );
+        return [
+            'title' => '' !== $title ? $title : self::DEFAULT_TITLE_TPL,
+            'desc'  => '' !== $desc ? $desc : self::DEFAULT_DESC_TPL,
+        ];
+    }
+
+    /**
+     * Values for template variables on a single post. %post_title% / %title% are left out when
+     * $with_title is false so the editor can drop in the title as it is typed.
+     */
+    public static function post_template_vars( WP_Post $post, string $tpl, string $context = 'title', bool $with_title = true ): array {
+        $sitename = get_bloginfo( 'name' );
+        $vars     = [
+            '%sep%'       => (string) get_option( 'rankbix_seo_separator', '–' ),
+            '%site_name%' => $sitename,
+            '%sitename%'  => $sitename,
+            '%year%'      => gmdate( 'Y' ),
+            '%month%'     => gmdate( 'F' ),
+        ];
+        if ( $with_title ) {
+            $vars['%post_title%'] = get_the_title( $post );
+            $vars['%title%']      = $vars['%post_title%'];
+        }
+        // Only look up what the template uses.
+        if ( false !== strpos( $tpl, '%author%' ) )   $vars['%author%']   = (string) get_the_author_meta( 'display_name', $post->post_author );
+        if ( false !== strpos( $tpl, '%category%' ) ) { $c = get_the_category( $post->ID ); $vars['%category%'] = $c ? $c[0]->name : ''; }
+        if ( false !== strpos( $tpl, '%tag%' ) )      { $t = get_the_tags( $post->ID );     $vars['%tag%']      = $t ? $t[0]->name : ''; }
+        if ( false !== strpos( $tpl, '%excerpt%' ) ) {
+            // A description gets a clean ~155 character summary; in a title %excerpt% keeps its old short form.
+            $vars['%excerpt%'] = 'description' === $context
+                ? self::auto_excerpt( $post )
+                : ( has_excerpt( $post ) ? get_the_excerpt( $post ) : wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '' ) );
+        }
+        return $vars;
+    }
+
+    /** Replace variables, drop unknown ones, tidy spaces (same rules as resolve_template()). */
+    public static function apply_template_vars( string $tpl, array $vars ): string {
+        $out = str_replace( array_keys( $vars ), array_values( $vars ), $tpl );
+        $out = (string) preg_replace( '/%[a-z_]+%/', '', $out );
+        return trim( (string) preg_replace( '/\s{2,}/', ' ', $out ) );
+    }
+
+    private static function is_static_front( WP_Post $post ): bool {
+        return 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === $post->ID;
+    }
+
+    /** Template used for a post's automatic title: the homepage title on the static front page, else its post type's. */
+    public static function auto_title_template( WP_Post $post ): string {
+        $home = (string) get_option( 'rankbix_seo_home_title', '' );
+        return self::is_static_front( $post ) && '' !== $home ? $home : self::post_type_templates( $post->post_type )['title'];
+    }
+
+    public static function auto_description_template( WP_Post $post ): string {
+        $home = (string) get_option( 'rankbix_seo_home_description', '' );
+        return self::is_static_front( $post ) && '' !== $home ? $home : self::post_type_templates( $post->post_type )['desc'];
+    }
+
+    /** The SEO title a post gets when its SEO Title field is empty. */
+    public static function auto_title( WP_Post $post ): string {
+        $tpl = self::auto_title_template( $post );
+        return self::apply_template_vars( $tpl, self::post_template_vars( $post, $tpl ) );
+    }
+
+    /** The meta description a post gets when its Meta Description field is empty. */
+    public static function auto_description( WP_Post $post ): string {
+        $tpl = self::auto_description_template( $post );
+        return self::apply_template_vars( $tpl, self::post_template_vars( $post, $tpl, 'description' ) );
+    }
+
+    /** What the editor needs to show the automatic title/description and keep them live as the title is typed. */
+    public static function auto_seo_editor_data( WP_Post $post ): array {
+        $ttpl = self::auto_title_template( $post );
+        $dtpl = self::auto_description_template( $post );
+        return [
+            'titleTpl'  => $ttpl,
+            'titleVars' => self::post_template_vars( $post, $ttpl, 'title', false ),
+            'descTpl'   => $dtpl,
+            'descVars'  => self::post_template_vars( $post, $dtpl, 'description', false ),
+        ];
+    }
+
+    /**
+     * A search-snippet sized summary: the excerpt if there is one, otherwise the opening text of the
+     * content (page builders included), cut at a sentence or word boundary within $max characters.
+     */
+    public static function auto_excerpt( WP_Post $post, int $max = 155 ): string {
+        $text = has_excerpt( $post ) ? (string) $post->post_excerpt : self::plain_text( excerpt_remove_blocks( (string) $post->post_content ) );
+        if ( '' === $text && ! has_excerpt( $post ) ) {
+            // Builders such as Elementor may keep the text outside post_content.
+            $text = self::plain_text( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
+        }
+        $text = self::plain_text( $text );
+        if ( mb_strlen( $text ) <= $max ) return $text;
+        $cut = mb_substr( $text, 0, $max );
+        // End on a full sentence if one finishes late enough; a full stop after a digit ("1.") is a list number, not a sentence end.
+        if ( preg_match( '/^(.{' . (int) ( $max * 0.6 ) . ',}[^\d\s][.!?])\s/us', $cut . ' ', $m ) ) return trim( $m[1] );
+        $space = mb_strrpos( $cut, ' ' );
+        return rtrim( false !== $space ? mb_substr( $cut, 0, $space ) : $cut, " ,;:-" ) . '…';
+    }
+
+    /** HTML to one line of readable text: headings end as sentences, entities and non-breaking spaces decoded. */
+    private static function plain_text( string $html ): string {
+        $html = strip_shortcodes( $html );
+        $html = (string) preg_replace( '#</h[1-6]>#i', '. ', $html );
+        $html = (string) preg_replace( '#<br\s*/?>|</(p|li|div|td|th|blockquote)>#i', ' ', $html );
+        $text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' );
+        $text = str_replace( "\u{00A0}", ' ', $text );
+        $text = (string) preg_replace( '/([?!:.])\s*\.(\s|$)/u', '$1$2', $text ); // "Why?." -> "Why?"
+        return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+    }
+
     public function resolve_template( string $tpl, ?WP_Post $post, string $sep, string $sitename ): string {
         $vars = [
             '%sep%'       => $sep,
@@ -1061,15 +1120,23 @@ class RankBixSEO_Meta {
         ];
 
         if ( $post ) {
-            $cats   = get_the_category( $post->ID );
-            $tags   = get_the_tags( $post->ID );
-            $author = get_the_author_meta( 'display_name', $post->post_author );
             $vars['%post_title%'] = get_the_title( $post );
-            $vars['%title%']      = get_the_title( $post );
-            $vars['%author%']     = $author;
-            $vars['%category%']   = $cats ? $cats[0]->name : '';
-            $vars['%tag%']        = $tags ? $tags[0]->name : '';
-            $vars['%excerpt%']    = has_excerpt( $post ) ? get_the_excerpt( $post ) : wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '' );
+            $vars['%title%']      = $vars['%post_title%'];
+            // Only look up what the template uses: each of these is a database query on a cold cache.
+            if ( false !== strpos( $tpl, '%author%' ) ) {
+                $vars['%author%'] = get_the_author_meta( 'display_name', $post->post_author );
+            }
+            if ( false !== strpos( $tpl, '%category%' ) ) {
+                $cats               = get_the_category( $post->ID );
+                $vars['%category%'] = $cats ? $cats[0]->name : '';
+            }
+            if ( false !== strpos( $tpl, '%tag%' ) ) {
+                $tags          = get_the_tags( $post->ID );
+                $vars['%tag%'] = $tags ? $tags[0]->name : '';
+            }
+            if ( false !== strpos( $tpl, '%excerpt%' ) ) {
+                $vars['%excerpt%'] = has_excerpt( $post ) ? get_the_excerpt( $post ) : wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '' );
+            }
         }
 
         if ( is_tax() || is_category() || is_tag() ) {
@@ -1262,9 +1329,8 @@ class RankBixSEO_Meta {
             } elseif ( is_front_page() && get_option( 'rankbix_seo_home_description', '' ) !== '' ) {
                 $desc = get_option( 'rankbix_seo_home_description' );
             } else {
-                $desc = has_excerpt( $post )
-                    ? get_the_excerpt()
-                    : wp_trim_words( strip_shortcodes( $post->post_content ), 30, '…' );
+                // Post type description template; by default a clean ~155 character summary.
+                $desc = self::auto_description( $post );
             }
         } elseif ( is_home() || is_front_page() ) {
             $saved = get_option( 'rankbix_seo_home_description', '' );
@@ -1416,7 +1482,7 @@ class RankBixSEO_Meta {
         $desc_lc        = mb_strtolower( $desc  ?? (string) get_post_meta( $post_id, '_rankbix_seo_description', true ) );
         $content_html   = RankBixSEO_ContentExtract::get_html( $post_id, $post );
         $content        = mb_strtolower( RankBixSEO_ContentExtract::get( $post_id, $post ) );
-        $word_count     = str_word_count( $content );
+        $word_count     = RankBixSEO_ContentExtract::word_count( $content );
         $home           = home_url();
         $checks         = [];
 
@@ -1477,7 +1543,7 @@ class RankBixSEO_Meta {
     public function ajax_get_provider_models(): void {
         check_ajax_referer( 'rankbix_seo_get_provider_models', 'nonce' );
         if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Unauthorized' );
-        wp_send_json_success( $this->get_provider_models() );
+        wp_send_json_success( RankBixSEO_AI_Client::list_all_models() );
     }
 
     public function ajax_ai_meta(): void {
@@ -1493,7 +1559,7 @@ class RankBixSEO_Meta {
         set_transient( $rate_key, $rate_count + 1, HOUR_IN_SECONDS );
 
         $provider     = sanitize_text_field( wp_unslash( $_POST['provider'] ?? 'gemini' ) );
-        if ( ! in_array( $provider, [ 'openai', 'claude', 'gemini', 'groq', 'cohere' ], true ) ) {
+        if ( ! RankBixSEO_AI_Client::exists( $provider ) ) {
             wp_send_json_error( 'Invalid provider.' );
             return;
         }
@@ -1505,16 +1571,11 @@ class RankBixSEO_Meta {
 		$post_content = sanitize_textarea_field( wp_unslash( $_POST['post_content'] ?? '' ) );
 		$site_name    = sanitize_text_field( wp_unslash( $_POST['site_name']    ?? get_bloginfo( 'name' ) ) );
 
-        $key_map = [
-            'claude' => get_option( 'rankbix_seo_anthropic_key', '' ),
-            'openai' => get_option( 'rankbix_seo_openai_key', '' ),
-            'gemini' => get_option( 'rankbix_seo_gemini_key', '' ),
-            'groq'   => get_option( 'rankbix_seo_groq_key', '' ),
-            'cohere' => get_option( 'rankbix_seo_cohere_key', '' ),
-        ];
-        $api_key = trim( $key_map[ $provider ] ?? '' );
-        if ( ! $api_key ) {
-            wp_send_json_error( ucfirst( $provider ) . ' API key is not set. Go to RankBix SEO > Settings > Advanced > AI Keys.' );
+        if ( ! RankBixSEO_AI_Client::is_configured( $provider ) ) {
+            wp_send_json_error( RankBixSEO_AI_Client::missing_key_error( $provider )->get_error_message() );
+        }
+        if ( ! RankBixSEO_AI_Client::may_send_content() ) {
+            $post_content = '';
         }
 
         $what = 'both an SEO title (strictly under 60 characters) and a meta description (strictly under 160 characters)';
@@ -1544,190 +1605,32 @@ class RankBixSEO_Meta {
             . 'Title: '   . $post_title   . "\n"
             . $kw_line
             . 'Tone: '    . $tone         . "\n"
-            . 'Content: ' . $post_content . "\n\n"
+            . ( '' !== $post_content ? 'Content: ' . $post_content . "\n\n" : "\n" )
             . 'Rules:' . "\n" . $rules;
 
-        $text = '';
+        $schema = [];
+        if ( $type !== 'desc' )  $schema[] = 'title';
+        if ( $type !== 'title' ) $schema[] = 'description';
 
-        if ( $provider === 'claude' ) {
-            if ( ! $model ) $model = 'claude-haiku-4-5-20251001';
-            $resp = wp_remote_post( 'https://api.anthropic.com/v1/messages', [
-                'timeout' => 30,
-                'headers' => [ 'Content-Type' => 'application/json', 'x-api-key' => $api_key, 'anthropic-version' => '2023-06-01' ],
-                'body'    => wp_json_encode( [ 'model' => $model, 'max_tokens' => 400, 'messages' => [ [ 'role' => 'user', 'content' => $prompt ] ] ] ),
-            ] );
-            $body = $this->parse_response( $resp, 'claude' );
-            if ( is_wp_error( $body ) ) {
-                $suggest = $body->get_error_data()['available_models'] ?? $this->get_provider_models()['claude'] ?? [];
-                foreach ( $suggest as $try ) {
-                    if ( $try === $model ) continue;
-                    $resp = wp_remote_post( 'https://api.anthropic.com/v1/messages', [
-                        'timeout' => 30,
-                        'headers' => [ 'Content-Type' => 'application/json', 'x-api-key' => $api_key, 'anthropic-version' => '2023-06-01' ],
-                        'body'    => wp_json_encode( [ 'model' => $try, 'max_tokens' => 400, 'messages' => [ [ 'role' => 'user', 'content' => $prompt ] ] ] ),
-                    ] );
-                    $body = $this->parse_response( $resp, 'claude' );
-                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
-                }
-            }
-            if ( is_wp_error( $body ) ) {
-                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
-            }
-            $text = $body['content'][0]['text'] ?? '';
-
-        } elseif ( $provider === 'openai' ) {
-            if ( ! $model ) $model = 'gpt-4o-mini';
-            $resp = wp_remote_post( 'https://api.openai.com/v1/chat/completions', [
-                'timeout' => 30,
-                'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                'body'    => wp_json_encode( [ 'model' => $model, 'max_tokens' => 400, 'temperature' => 0.7,
-                    'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] ),
-            ] );
-            $body = $this->parse_response( $resp, 'openai' );
-            if ( is_wp_error( $body ) ) {
-                $suggest = $body->get_error_data()['available_models'] ?? $this->get_provider_models()['openai'] ?? [];
-                foreach ( $suggest as $try ) {
-                    if ( $try === $model ) continue;
-                    $resp = wp_remote_post( 'https://api.openai.com/v1/chat/completions', [
-                        'timeout' => 30,
-                        'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                        'body'    => wp_json_encode( [ 'model' => $try, 'max_tokens' => 400, 'temperature' => 0.7,
-                            'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] ),
-                    ] );
-                    $body = $this->parse_response( $resp, 'openai' );
-                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
-                }
-            }
-            if ( is_wp_error( $body ) ) {
-                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
-            }
-            $text = $body['choices'][0]['message']['content'] ?? '';
-
-        } elseif ( $provider === 'gemini' ) {
-            if ( ! $model ) $model = 'gemini-2.0-flash';
-            $gemini_schema_props = [];
-            if ( $type !== 'desc' )  $gemini_schema_props['title']       = [ 'type' => 'STRING' ];
-            if ( $type !== 'title' ) $gemini_schema_props['description'] = [ 'type' => 'STRING' ];
-            $gemini_config = [
-                'maxOutputTokens' => 800,
-                'temperature'     => 0.7,
-                'responseMimeType' => 'application/json',
-                'responseSchema'  => [
-                    'type'       => 'OBJECT',
-                    'properties' => $gemini_schema_props,
-                    'required'   => array_keys( $gemini_schema_props ),
-                ],
-            ];
-            $url  = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode( $model ) . ':generateContent';
-            $resp = wp_remote_post( $url, [
-                'timeout' => 30,
-                'headers' => [ 'Content-Type' => 'application/json', 'X-Goog-Api-Key' => $api_key ],
-                'body'    => wp_json_encode( [ 'contents' => [ [ 'parts' => [ [ 'text' => $prompt ] ] ] ], 'generationConfig' => $gemini_config ] ),
-            ] );
-            $body = $this->parse_response( $resp, 'gemini' );
-            if ( is_wp_error( $body ) ) {
-                $suggest = $body->get_error_data()['available_models'] ?? [];
-                foreach ( $suggest as $try ) {
-                    if ( $try === $model ) continue;
-                    $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode( $try ) . ':generateContent';
-                    $resp = wp_remote_post( $url, [
-                        'timeout' => 30,
-                        'headers' => [ 'Content-Type' => 'application/json', 'X-Goog-Api-Key' => $api_key ],
-                        'body'    => wp_json_encode( [ 'contents' => [ [ 'parts' => [ [ 'text' => $prompt ] ] ] ], 'generationConfig' => $gemini_config ] ),
-                    ] );
-                    $body = $this->parse_response( $resp, 'gemini' );
-                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
-                }
-            }
-            if ( is_wp_error( $body ) ) {
-                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
-            }
-            $text = $body['candidates'][0]['content']['parts'][0]['text'] ?? '';
-
-        } elseif ( $provider === 'groq' ) {
-            if ( ! $model ) $model = 'llama-3.1-8b-instant';
-            $groq_body = fn( $m ) => wp_json_encode( [ 'model' => $m, 'max_tokens' => 800, 'temperature' => 0.7,
-                'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON, no markdown, no explanation.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] );
-            $resp = wp_remote_post( 'https://api.groq.com/openai/v1/chat/completions', [
-                'timeout' => 30,
-                'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                'body'    => $groq_body( $model ),
-            ] );
-            $body = $this->parse_response( $resp, 'groq' );
-            if ( is_wp_error( $body ) ) {
-                $suggest = $body->get_error_data()['available_models'] ?? $this->get_provider_models()['groq'] ?? [];
-                foreach ( $suggest as $try ) {
-                    if ( $try === $model ) continue;
-                    $resp = wp_remote_post( 'https://api.groq.com/openai/v1/chat/completions', [
-                        'timeout' => 30,
-                        'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                        'body'    => $groq_body( $try ),
-                    ] );
-                    $body = $this->parse_response( $resp, 'groq' );
-                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
-                }
-            }
-            if ( is_wp_error( $body ) ) {
-                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
-            }
-            $text = $body['choices'][0]['message']['content'] ?? '';
-
-        } elseif ( $provider === 'cohere' ) {
-            if ( ! $model ) $model = 'command-r';
-            $cohere_body = fn( $m ) => wp_json_encode( [ 'model' => $m, 'max_tokens' => 800,
-                'messages' => [ [ 'role' => 'system', 'content' => 'Return only valid JSON, no markdown, no explanation.' ], [ 'role' => 'user', 'content' => $prompt ] ] ] );
-            $resp = wp_remote_post( 'https://api.cohere.com/v2/chat', [
-                'timeout' => 30,
-                'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                'body'    => $cohere_body( $model ),
-            ] );
-            $body = $this->parse_response( $resp, 'cohere' );
-            if ( is_wp_error( $body ) ) {
-                $suggest = $body->get_error_data()['available_models'] ?? $this->get_provider_models()['cohere'] ?? [];
-                foreach ( $suggest as $try ) {
-                    if ( $try === $model ) continue;
-                    $resp = wp_remote_post( 'https://api.cohere.com/v2/chat', [
-                        'timeout' => 30,
-                        'headers' => [ 'Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $api_key ],
-                        'body'    => $cohere_body( $try ),
-                    ] );
-                    $body = $this->parse_response( $resp, 'cohere' );
-                    if ( ! is_wp_error( $body ) ) { $model = $try; break; }
-                }
-            }
-            if ( is_wp_error( $body ) ) {
-                wp_send_json_error( [ 'message' => $body->get_error_message(), 'available_models' => $body->get_error_data()['available_models'] ?? [] ] );
-            }
-            $text = $body['message']['content'][0]['text'] ?? '';
-        } else {
-            wp_send_json_error( 'Unknown provider.' );
+        $text = RankBixSEO_AI_Client::text( $provider, $prompt, [
+            'model'      => $model,
+            'system'     => 'Return only valid JSON, no markdown, no explanation.',
+            'max_tokens' => 800,
+            'json'       => true,
+            'schema'     => $schema,
+            'fallback'   => true,
+        ] );
+        if ( is_wp_error( $text ) ) {
+            wp_send_json_error( [ 'message' => $text->get_error_message(), 'available_models' => $text->get_error_data()['available_models'] ?? [] ] );
         }
 
-        if ( empty( $text ) ) {
-            wp_send_json_error( 'AI returned empty text. Please try again.' );
-        }
+        $parsed = array_map(
+            static fn( $v ) => sanitize_text_field( is_scalar( $v ) ? (string) $v : '' ),
+            array_intersect_key( RankBixSEO_AI_Client::parse_json( $text, [ 'title', 'description' ] ), array_flip( $schema ) )
+        );
+        $parsed = array_filter( $parsed, 'strlen' );
 
-        // Strip BOM and code fences before attempting parse.
-        $text = ltrim( $text, "\xEF\xBB\xBF" );
-        $text = preg_replace( '/^```(?:json)?\s*/i', '', trim( $text ) );
-        $text = preg_replace( '/\s*```\s*$/i', '', trim( $text ) );
-        $text = trim( $text );
-
-        $parsed = json_decode( $text, true );
-
-        if ( ! is_array( $parsed ) || empty( $parsed ) ) {
-            // json_decode failed  -  likely an unescaped quote or special char inside a string value.
-            // Extract each field individually with a lenient pattern.
-            $parsed = [];
-            if ( preg_match( '/"title"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/us', $text, $m ) ) {
-                $parsed['title'] = wp_strip_all_tags( $m[1] );
-            }
-            if ( preg_match( '/"description"\s*:\s*"((?:[^"\\\\]|\\\\.)*)"/us', $text, $m ) ) {
-                $parsed['description'] = wp_strip_all_tags( $m[1] );
-            }
-        }
-
-        if ( ! is_array( $parsed ) || empty( $parsed ) ) {
+        if ( empty( $parsed ) ) {
             wp_send_json_error( 'Could not parse AI response. Got: ' . esc_html( substr( wp_strip_all_tags( $text ), 0, 200 ) ) );
         }
 
@@ -1744,30 +1647,6 @@ class RankBixSEO_Meta {
         }
 
         wp_send_json_success( $parsed );
-    }
-
-    /**
-     * Parse an HTTP response and return decoded body or WP_Error on failure.
-     * Does NOT send JSON responses  -  caller should handle retries and final JSON responses.
-     *
-     * @param mixed $resp
-     * @param string $provider
-     * @return array|WP_Error
-     */
-    private function parse_response( $resp, string $provider ) {
-        if ( is_wp_error( $resp ) ) {
-            return new WP_Error( 'http_error', ucfirst( $provider ) . ' connection failed: ' . $resp->get_error_message() );
-        }
-        $code = wp_remote_retrieve_response_code( $resp );
-        $raw  = wp_remote_retrieve_body( $resp );
-        $body = json_decode( $raw, true ) ?: [];
-        if ( $code !== 200 ) {
-            $msg = $body['error']['message'] ?? $body['message'] ?? $body['detail'] ?? substr( $raw, 0, 200 );
-            $models = $this->get_provider_models();
-            $suggest = $models[ $provider ] ?? [];
-            return new WP_Error( 'api_' . $code, ucfirst( $provider ) . " Error ($code): $msg", [ 'available_models' => $suggest ] );
-        }
-        return $body;
     }
 
     public function save_meta_box( int $post_id ): void {
@@ -1810,7 +1689,7 @@ class RankBixSEO_Meta {
         }
 
         if ( isset( $_POST['rankbix_seo_maxsnippet'] ) && $_POST['rankbix_seo_maxsnippet'] !== '' ) {
-            update_post_meta( $post_id, '_rankbix_seo_maxsnippet', max( -1, min( 300, (int) wp_unslash( $_POST['rankbix_seo_maxsnippet'] ) ) ) );
+            update_post_meta( $post_id, '_rankbix_seo_maxsnippet', max( -1, min( 300, intval( wp_unslash( $_POST['rankbix_seo_maxsnippet'] ) ) ) ) );
         } else {
             delete_post_meta( $post_id, '_rankbix_seo_maxsnippet' );
         }
@@ -1957,8 +1836,9 @@ class RankBixSEO_Meta {
         if ( function_exists( 'icl_object_id' ) ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
             $trid = $wpdb->get_var( $wpdb->prepare(
-                "SELECT trid FROM {$wpdb->prefix}icl_translations WHERE element_id = %d AND element_type LIKE 'post%%' LIMIT 1",
-                $post_id
+                "SELECT trid FROM {$wpdb->prefix}icl_translations WHERE element_id = %d AND element_type LIKE %s LIMIT 1",
+                $post_id,
+                $wpdb->esc_like( 'post' ) . '%'
             ) );
             if ( $trid ) {
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -1971,6 +1851,7 @@ class RankBixSEO_Meta {
         }
         $exclude_in = implode( ',', $exclude_ids ); // safe: all ints
 
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $exclude_in is a list of intval()'d IDs; the text values go through prepare()
         $dup_title = false;
         if ( $title ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off duplicate check; caching would give stale data.
@@ -2005,6 +1886,7 @@ class RankBixSEO_Meta {
             );
         }
 
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         return [ 'title' => $dup_title, 'desc' => $dup_desc ];
     }
 
@@ -2108,12 +1990,15 @@ class RankBixSEO_Meta {
     }
 
     private function get_score_checks( WP_Post $post, string $title, string $desc, string $kw ): array {
+        // Empty fields fall back to the post type templates on the page, so score those (as Yoast and Rank Math do).
+        if ( '' === trim( $title ) ) $title = self::auto_title( $post );
+        if ( '' === trim( $desc ) )  $desc  = self::auto_description( $post );
         $kw_l      = mb_strtolower( trim( $kw ) );
         $title_l   = mb_strtolower( trim( $title ) );
         $desc_l    = mb_strtolower( trim( $desc ) );
         $raw       = $post->post_content;
         $content_l = mb_strtolower( wp_strip_all_tags( $raw ) );
-        $words     = str_word_count( $content_l );
+        $words     = RankBixSEO_ContentExtract::word_count( $content_l );
         $tlen      = mb_strlen( $title_l );
         $dlen      = mb_strlen( $desc_l );
 
@@ -2140,7 +2025,7 @@ class RankBixSEO_Meta {
             $checks[] = [ 'pass' => strpos( $desc_l, $kw_l ) !== false,                                     'text' => __( 'Keyword in meta description', 'rankbix-seo' ) ];
             $is_special_page = ( (int) get_option( 'page_on_front' ) === $post->ID || (int) get_option( 'page_for_posts' ) === $post->ID );
             if ( ! $is_special_page ) {
-                $checks[] = [ 'pass' => strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false,   'text' => __( 'Keyword in URL slug', 'rankbix-seo' ) ];
+                $checks[] = [ 'pass' => strpos( urldecode( $post->post_name ), str_replace( ' ', '-', $kw_l ) ) !== false,   'text' => __( 'Keyword in URL slug', 'rankbix-seo' ) ];
             }
             $checks[] = [ 'pass' => strpos( $content_l, $kw_l ) !== false,                                  'text' => __( 'Keyword in content', 'rankbix-seo' ) ];
             $checks[] = [ 'pass' => strpos( $first_p, $kw_l ) !== false,                                    'text' => __( 'Keyword in first paragraph', 'rankbix-seo' ) ];
@@ -2355,14 +2240,23 @@ class RankBixSEO_Meta {
 		$post    = get_post( $post_id );
 		$content = $post ? wp_strip_all_tags( $post->post_content ) : '';
 
+		wp_send_json_success( [ 'suggestions' => self::find_link_targets( $content, $kw, [ $post_id ] ) ] );
+	}
+
+	/**
+	 * Published posts and pages worth linking to from the given content, matched by keyword and key phrases.
+	 * Shared by the meta box link finder and AI Content internal links.
+	 */
+	public static function find_link_targets( string $content, string $kw, array $exclude_ids = [], int $max = 8 ): array {
+		$content = wp_strip_all_tags( $content );
 		$search_terms = array_filter( array_unique( array_merge(
 			$kw ? [ $kw ] : [],
-			$this->extract_key_phrases( $content, 3 )
+			self::extract_key_phrases( $content, 3 )
 		) ) );
 
 		$suggestions = [];
-		$seen_ids    = [ $post_id ];
-		$max_suggest = 8;
+		$seen_ids    = array_map( 'intval', $exclude_ids );
+		$max_suggest = $max;
 
 		foreach ( $search_terms as $term ) {
 			if ( count( $suggestions ) >= $max_suggest ) {
@@ -2404,10 +2298,10 @@ class RankBixSEO_Meta {
 			}
 		}
 
-		wp_send_json_success( [ 'suggestions' => $suggestions ] );
+		return $suggestions;
 	}
 
-    private function extract_key_phrases( string $content, int $limit ): array {
+    private static function extract_key_phrases( string $content, int $limit ): array {
         $stop  = [ 'the','and','for','are','but','not','you','all','this','that','with','have','from','they','will','been','has','had','was','were','can','than','then','when','into','more','also','just','your','their','what','about','which','would' ];
         $words = preg_split( '/\s+/', mb_strtolower( wp_strip_all_tags( $content ) ) );
         $freq  = [];
@@ -2508,6 +2402,8 @@ class RankBixSEO_Meta {
             [ '%s', '%s', '%d', '%d', '%s' ]
         );
 
+        delete_transient( 'rankbix_seo_dw_redirect_stats' );
+        delete_transient( 'rankbix_seo_redirect_count' );
         if ( $wpdb->insert_id ) {
             set_transient(
                 'rankbix_slug_redirect_' . get_current_user_id(),
@@ -2521,6 +2417,8 @@ class RankBixSEO_Meta {
      * Show a one-time admin notice after an auto-redirect is created on slug change.
      */
     public function slug_redirect_notice(): void {
+        // The notice follows a post save, so only post screens need to look for it.
+        if ( ! in_array( $GLOBALS['pagenow'] ?? '', [ 'post.php', 'post-new.php', 'edit.php' ], true ) ) return;
         $uid  = get_current_user_id();
         $data = get_transient( 'rankbix_slug_redirect_' . $uid );
         if ( ! $data ) {

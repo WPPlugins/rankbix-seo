@@ -236,6 +236,12 @@ class RankBixSEO_Multilingual {
 
                 // Get accurate lastmod from the translated post if we have its ID.
                 $post_id = ! empty( $alt['post_id'] ) ? (int) $alt['post_id'] : 0;
+                if ( $post_id && get_post_meta( $post_id, '_rankbix_seo_noindex', true ) === '1' ) {
+                    continue;
+                }
+                if ( $post_id && get_post( $post_id ) && ! empty( get_post( $post_id )->post_password ) ) {
+                    continue;
+                }
                 $lastmod = $post_id
                     ? (string) get_the_modified_date( 'Y-m-d', $post_id )
                     : ( $url['lastmod'] ?? '' );

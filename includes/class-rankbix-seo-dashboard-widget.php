@@ -347,7 +347,7 @@ class RankBixSEO_DashboardWidget {
         if ( ! rankbix_seo_module( 'sitemap' ) ) {
             $alerts[] = [
                 'label' => __( 'XML sitemap is disabled', 'rankbix-seo' ),
-                'href'  => admin_url( 'admin.php?page=rankbix-seo-settings#sitemap' ),
+                'href'  => RankBixSEO_Admin::guide_url( 'sitemap' ), // Features toggle, highlighted
             ];
         }
 

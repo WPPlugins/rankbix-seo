@@ -114,7 +114,14 @@ class RankBixSEO_OpenGraph {
         $default_id = get_option( 'rankbix_seo_og_default_image', '' );
         if ( $default_id ) {
             if ( is_numeric( $default_id ) ) {
-                $data = $this->image_data( (int) $default_id );
+                // The site-wide default image is the same on every page: cache its URL and size.
+                $cached = get_transient( 'rankbix_seo_og_default_img' );
+                if ( is_array( $cached ) && (int) ( $cached['id'] ?? 0 ) === (int) $default_id ) {
+                    $data = $cached['data'];
+                } else {
+                    $data = $this->image_data( (int) $default_id );
+                    set_transient( 'rankbix_seo_og_default_img', [ 'id' => (int) $default_id, 'data' => $data ] );
+                }
             } else {
                 $data = [ 'url' => esc_url( $default_id ), 'width' => 1200, 'height' => 630 ];
             }
@@ -126,7 +133,8 @@ class RankBixSEO_OpenGraph {
 
     private function get_first_content_image( string $content ): ?array {
         if ( preg_match( '/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $content, $matches ) ) {
-            $id = attachment_url_to_postid( $matches[1] );
+            // The wp-image-{ID} class WordPress adds avoids attachment_url_to_postid(), a slow unindexed search.
+            $id = preg_match( '/\bwp-image-(\d+)\b/', $matches[0], $id_match ) ? (int) $id_match[1] : attachment_url_to_postid( $matches[1] );
             if ( $id ) return $this->image_data( $id );
             return [ 'url' => esc_url( $matches[1] ), 'width' => 1200, 'height' => 630 ];
         }

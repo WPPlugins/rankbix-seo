@@ -110,7 +110,9 @@
             var el = document.getElementById(f.id);
             if (!el) return;
             if (!kwLower || !f.src) { el.className = 'rbs-kw-indicator'; return; }
-            var found = f.src.value.toLowerCase().indexOf(kwLower) !== -1;
+            // An empty field uses the automatic template value, so check that instead.
+            var val = f.src.value || (window.rmsAutoSeo ? (f.id === 'rbs_kw_in_title' ? rmsAutoSeo.title() : rmsAutoSeo.desc()) : '');
+            var found = val.toLowerCase().indexOf(kwLower) !== -1;
             el.textContent = found ? '✓ Keyword found' : '✗ Keyword missing';
             el.className   = 'rbs-kw-indicator ' + (found ? 'found' : 'missing');
         });
@@ -436,12 +438,59 @@
         el._t = setTimeout(function() { el.style.display = 'none'; }, 3000);
     }
 
+    // Automatic SEO title/description: the post type templates, applied to the title as it is typed.
+    // Mirrors RankBixSEO_Meta::apply_template_vars() so the preview matches the page.
+    window.rmsAutoSeo = (function () {
+        var cfg = d.autoSeo || {};
+        function liveTitle() {
+            try {
+                if (window.wp && wp.data && wp.data.select('core/editor')) {
+                    var t = wp.data.select('core/editor').getEditedPostAttribute('title');
+                    if (typeof t === 'string') return t;
+                }
+            } catch (e) {}
+            var classic = document.getElementById('title');
+            return classic ? classic.value : (d.postTitle || '');
+        }
+        function apply(tpl, vars) {
+            if (!tpl) return '';
+            var out = tpl, t = liveTitle();
+            var all = Object.assign({}, vars || {}, { '%post_title%': t, '%title%': t });
+            Object.keys(all).forEach(function (k) { out = out.split(k).join(all[k] == null ? '' : String(all[k])); });
+            return out.replace(/%[a-z_]+%/g, '').replace(/\s{2,}/g, ' ').trim();
+        }
+        return {
+            title: function () { return apply(cfg.titleTpl, cfg.titleVars) || liveTitle(); },
+            desc:  function () { return apply(cfg.descTpl, cfg.descVars); },
+            refresh: function () {
+                var ti = document.getElementById('rankbix_seo_title');
+                var de = document.getElementById('rankbix_seo_desc');
+                if (ti) ti.placeholder = this.title();
+                if (de && this.desc()) de.placeholder = this.desc();
+                if (window.rmsUpdateSocialPreviews) window.rmsUpdateSocialPreviews();
+            }
+        };
+    })();
+
+    // Keep the grey placeholders and previews in step with the post title.
+    (function () {
+        var last = null;
+        function check() {
+            var t = (function () { try { return wp.data.select('core/editor').getEditedPostAttribute('title'); } catch (e) { var c = document.getElementById('title'); return c ? c.value : null; } })();
+            if (t !== last) { last = t; rmsAutoSeo.refresh(); if (window.rmsUpdateKwIndicators) rmsUpdateKwIndicators(); }
+        }
+        if (window.wp && wp.data && wp.data.subscribe) wp.data.subscribe(check);
+        var classic = document.getElementById('title');
+        if (classic) classic.addEventListener('input', check);
+    })();
+
     // Social preview sync
     window.rmsUpdateSocialPreviews = function() {
         var title = document.getElementById('rankbix_seo_title');
         var desc  = document.getElementById('rankbix_seo_desc');
-        var tv = title ? title.value : d.postTitle;
-        var dv = desc ? desc.value : '';
+        // Empty fields show what the page will really use: the automatic template values.
+        var tv = (title && title.value) ? title.value : rmsAutoSeo.title();
+        var dv = (desc && desc.value) ? desc.value : rmsAutoSeo.desc();
 
         ['rankbix_seo_fb_title', 'rankbix_seo_tw_title', 'rankbix_seo_li_title'].forEach(function(id) {
             var el = document.getElementById(id);

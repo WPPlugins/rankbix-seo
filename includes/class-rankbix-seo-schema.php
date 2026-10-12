@@ -514,7 +514,17 @@ class RankBixSEO_Schema {
             ];
         }
         if ( $rating ) {
-            $schema['aggregateRating'] = [ '@type' => 'AggregateRating', 'ratingValue' => (float) $rating, 'ratingCount' => 1, 'bestRating' => 5 ];
+            $review_count = (int) get_post_meta( $post->ID, '_rankbix_seo_review_count', true );
+            if ( $review_count > 1 ) {
+                $schema['aggregateRating'] = [ '@type' => 'AggregateRating', 'ratingValue' => (float) $rating, 'ratingCount' => $review_count, 'bestRating' => 5 ];
+            } else {
+                // Google requires an author on a Review; the post author wrote it.
+                $schema['review'] = [
+                    '@type'        => 'Review',
+                    'reviewRating' => [ '@type' => 'Rating', 'ratingValue' => (float) $rating, 'bestRating' => 5 ],
+                    'author'       => [ '@type' => 'Person', 'name' => get_the_author_meta( 'display_name', (int) $post->post_author ) ?: get_bloginfo( 'name' ) ],
+                ];
+            }
         }
         return $schema;
     }

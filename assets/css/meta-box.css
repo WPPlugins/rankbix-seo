@@ -672,3 +672,7 @@ button.rankbix-seo-mb-tab svg.rankbix-seo-tab-icon {
 .rankbix-seo-mb .rbs-toc-col-opt.active,
 .rankbix-seo-mb .rbs-toc-col-opt:has(input:checked) { border-color: #2271b1; background: #2271b1; color: #fff; }
 .rankbix-seo-mb .rbs-toc-col-opt:hover:not(.active) { border-color: #999; }
+
+/* Note under the SEO fields about the automatic title/description */
+.rbs-auto-seo-hint { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #646970; }
+.rbs-auto-seo-hint a { white-space: nowrap; }

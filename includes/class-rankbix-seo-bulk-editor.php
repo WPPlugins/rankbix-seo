@@ -9,7 +9,7 @@ class RankBixSEO_BulkEditor {
         add_action( 'admin_menu', [ $this, 'add_menu' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue' ] );
         add_action( 'wp_ajax_rankbix_seo_bulk_save', [ $this, 'ajax_save' ] );
-        add_action( 'save_post', [ $this, 'clear_coverage_transients' ] );
+        add_action( 'save_post', [ $this, 'clear_coverage_transients' ], 10, 2 );
     }
 
     /**
@@ -17,8 +17,12 @@ class RankBixSEO_BulkEditor {
      * The transients are keyed by type+status, so it is simpler to wipe them all
      * than to reconstruct every possible key. They are cheap to rebuild on next load.
      */
-    public function clear_coverage_transients(): void {
+    public function clear_coverage_transients( $post_id = 0, $post = null ): void {
         if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+            return;
+        }
+        // Opening "Add New" creates an auto-draft; revisions are copies. Neither changes coverage.
+        if ( $post_id && ( wp_is_post_revision( $post_id ) || ( $post instanceof WP_Post && 'auto-draft' === $post->post_status ) ) ) {
             return;
         }
         global $wpdb;
@@ -48,13 +52,8 @@ class RankBixSEO_BulkEditor {
         $ai_provider = '';
         $ai_model    = '';
         if ( class_exists( 'RankBixPro_ContentAI' ) ) {
-            foreach ( [ 'openai' => 'rankbix_seo_openai_key', 'claude' => 'rankbix_seo_anthropic_key', 'gemini' => 'rankbix_seo_gemini_key', 'groq' => 'rankbix_seo_groq_key', 'cohere' => 'rankbix_seo_cohere_key' ] as $slug => $opt ) {
-                if ( (string) get_option( $opt, '' ) !== '' ) {
-                    $ai_provider = $slug;
-                    $ai_model    = (string) get_option( 'rankbix_seo_ai_model_' . $slug, '' );
-                    break;
-                }
-            }
+            $ai_provider = RankBixSEO_AI_Client::configured()[0] ?? '';
+            $ai_model    = $ai_provider ? (string) get_option( 'rankbix_seo_ai_model_' . $ai_provider, '' ) : '';
         }
 
         wp_localize_script( 'rankbix-seo-bulk-editor', 'rankbixSeoBulkData', [
@@ -467,6 +466,9 @@ class RankBixSEO_BulkEditor {
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
     private static function quick_score( WP_Post $post, string $title, string $desc, string $kw ): int {
+        // Same fallback as RankBixSEO_Meta::get_score_checks(): empty fields use the post type templates.
+        if ( '' === trim( $title ) ) $title = RankBixSEO_Meta::auto_title( $post );
+        if ( '' === trim( $desc ) )  $desc  = RankBixSEO_Meta::auto_description( $post );
         $kw_l      = mb_strtolower( trim( $kw ) );
         $title_l   = mb_strtolower( trim( $title ) );
         $desc_l    = mb_strtolower( trim( $desc ) );
@@ -474,7 +476,7 @@ class RankBixSEO_BulkEditor {
         $content_l = mb_strtolower( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
         $tlen      = mb_strlen( $title_l );
         $dlen      = mb_strlen( $desc_l );
-        $words     = str_word_count( $content_l );
+        $words     = RankBixSEO_ContentExtract::word_count( $content_l );
 
         // First paragraph  -  fall back to first 300 chars when no <p> tag found
         if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $raw, $m ) ) {

@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.3
+ * Version:     1.2.4
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.3' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.4' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -35,6 +35,12 @@ define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
 $rankbix_seo_modules = [
     'includes/class-rankbix-seo-icons.php',
     'includes/class-rankbix-seo-content-extract.php',
+    'includes/class-rankbix-seo-ai-client.php',
+    'includes/class-rankbix-seo-ai-providers.php',
+    'includes/class-rankbix-seo-ai-content.php',
+    'includes/class-rankbix-seo-ai-jobs.php',
+    'includes/class-rankbix-seo-ai-writer.php',
+    'includes/class-rankbix-seo-ai-generate.php',
     'includes/class-rankbix-seo-blocks.php',
     'includes/class-rankbix-seo-image-audit.php',
     'includes/class-rankbix-seo-meta.php',
@@ -63,6 +69,10 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-multilingual.php',
     'includes/class-rankbix-seo-elementor.php',
 ];
+
+// First, before any module reads a setting: skip the database query for Rank Bix options this site never saved.
+require_once RANKBIX_SEO_DIR . 'includes/class-rankbix-seo-missing-options.php';
+RankBixSEO_Missing_Options::boot();
 
 foreach ( $rankbix_seo_modules as $rankbix_seo_module ) {
     require_once RANKBIX_SEO_DIR . $rankbix_seo_module;
@@ -101,6 +111,19 @@ add_filter( 'wp_kses_allowed_html', function ( array $tags, string $context ): a
  * Reads from the rankbix_seo_modules array option.
  * Second param is the default when the key hasn't been saved yet.
  */
+// Every redirect write clears rankbix_seo_redirect_count; the front-end redirect caches follow it.
+add_action( 'delete_transient_rankbix_seo_redirect_count', static function () {
+    delete_transient( 'rankbix_seo_redirect_index' );
+    delete_transient( 'rankbix_seo_redirects_enabled' ); // older format
+    delete_transient( 'rankbix_pro_redirect_patterns' );
+} );
+
+// The cached default social image follows any change to an attachment.
+foreach ( [ 'edit_attachment', 'delete_attachment', 'wp_update_attachment_metadata' ] as $rankbix_seo_hook ) {
+    add_filter( $rankbix_seo_hook, static function ( $v = null ) { delete_transient( 'rankbix_seo_og_default_img' ); return $v; } );
+}
+unset( $rankbix_seo_hook );
+
 function rankbix_seo_module( string $slug, bool $default = true ): bool {
     static $cache = null;
     if ( null === $cache ) {
@@ -186,13 +209,57 @@ final class RankBixSEO {
         if ( rankbix_seo_module( 'keyword_analysis' ) )    new RankBixSEO_Keywords();
         if ( rankbix_seo_module( 'header_footer' ) )       new RankBixSEO_HeaderFooter();
         if ( rankbix_seo_module( 'cookiebar', false ) )     new RankBixSEO_CookieBar();
+        if ( rankbix_seo_module( 'ai_content', false ) )    new RankBixSEO_AI_Content();
+        if ( is_admin() )                                   RankBixSEO_AI_Providers::init();
 
         do_action( 'rankbix_seo_after_init' );
 
         // Flush rewrite rules once after a version upgrade so new rules take effect
         // without requiring deactivate/reactivate.
         add_action( 'admin_init', [ $this, 'maybe_flush_rewrite_rules' ] );
+        add_action( 'admin_init', [ __CLASS__, 'maybe_autoload_hot_options' ] );
     }
+
+    /**
+     * Options read on every front-end page must exist and be autoloaded, or WordPress runs one
+     * database query per option per page. Older versions saved some as not autoloaded or never saved
+     * the default, so fix that once per site. Defaults match the ones the readers pass to get_option().
+     */
+    public static function maybe_autoload_hot_options(): void {
+        if ( (int) get_option( 'rankbix_seo_options_v', 0 ) >= 3 ) return;
+        global $wpdb;
+        $hot = [
+            'rankbix_seo_redirects_table_ready' => null, // null: only fix autoload, never create
+            'rankbix_seo_404_table_ready'       => null,
+            'rankbix_seo_404_v2'                => null,
+            'rankbix_pro_redir_db_v1'           => null, // Pro: read on every admin page
+            'rankbix_seo_hf_head'               => '',
+            'rankbix_seo_hf_body'               => '',
+            'rankbix_seo_hf_footer'             => '',
+            'rankbix_seo_hf_head_cond'          => 'all',
+            'rankbix_seo_hf_body_cond'          => 'all',
+            'rankbix_seo_hf_footer_cond'        => 'all',
+            'rankbix_seo_cookiebar'             => [],
+            'rankbix_seo_toolbar_score_hidden'  => 0, // admin bar, every page for logged-in users
+        ];
+        $hot = (array) apply_filters( 'rankbix_seo_hot_options', $hot );
+        // Values WordPress 6.0 to 6.6+ treat as autoloaded. Plain SQL keeps this working on WordPress 6.0.
+        $on  = [ 'yes', 'on', 'auto-on', 'auto' ];
+        foreach ( $hot as $name => $default ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+            if ( null === $autoload ) {
+                if ( null !== $default ) add_option( $name, $default, '', true );
+            } elseif ( ! in_array( $autoload, $on, true ) ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time upgrade; caches cleared below
+                $wpdb->update( $wpdb->options, [ 'autoload' => 'yes' ], [ 'option_name' => $name ] );
+                wp_cache_delete( $name, 'options' );
+                wp_cache_delete( 'alloptions', 'options' );
+            }
+        }
+        update_option( 'rankbix_seo_options_v', 3, true );
+    }
+
 
     public function maybe_flush_rewrite_rules(): void {
         if ( get_option( 'rankbix_seo_version' ) !== RANKBIX_SEO_VERSION ) {
@@ -275,6 +342,7 @@ final class RankBixSEO {
             'image_audit'      => 1,
             'header_footer'    => 1,
             'cookiebar'        => 0,
+            'ai_content'       => 0,
         ];
         if ( false === get_option( 'rankbix_seo_modules' ) ) {
             add_option( 'rankbix_seo_modules', $module_defaults );

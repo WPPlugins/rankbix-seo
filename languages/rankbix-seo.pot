@@ -1,226 +1,4033 @@
-# RankBix SEO - Translation Template
-# Copyright (C) 2024 Sumit Singh
-# This file is distributed under the GPL-2.0-or-later license.
-# Author: Sumit Singh <https://profiles.wordpress.org/sumitsingh/>
-#
+# Copyright (C) 2026 Sumit Singh
+# This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: RankBix SEO 1.3.1\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/rankbix-seo\n"
-"POT-Creation-Date: 2024-01-01 00:00:00+00:00\n"
+"Project-Id-Version: Rank Bix SEO 1.2.4\n"
+"Report-Msgid-Bugs-To: https://rankbix.com/support/\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-10-05T14:54:10+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
-"Language-Team: LANGUAGE <LL@li.org>\n"
-"Language: \n"
-"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
-"X-Generator: RankBix SEO\n"
+"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: rankbix-seo\n"
 
-#. Plugin Name
-msgid "RankBix SEO"
+#. Plugin Name of the plugin
+#: rankbix-seo.php
+#: includes/class-rankbix-seo-admin.php:263
+#: includes/class-rankbix-seo-meta.php:117
+msgid "Rank Bix SEO"
 msgstr ""
 
-#. Plugin Description
-msgid "Lightweight SEO plugin for WordPress. Meta tags, sitemaps, Open Graph, schema, breadcrumbs, canonical URLs, robots.txt, redirections and more."
+#. Plugin URI of the plugin
+#: rankbix-seo.php
+msgid "https://rankbix.com/"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
+#. Description of the plugin
+#: rankbix-seo.php
+msgid "Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat."
+msgstr ""
+
+#. Author of the plugin
+#: rankbix-seo.php
+msgid "Sumit Singh"
+msgstr ""
+
+#. Author URI of the plugin
+#: rankbix-seo.php
+msgid "https://profiles.wordpress.org/sumitsingh/"
+msgstr ""
+
+#: includes/class-rankbix-seo-404-monitor.php:104
+#: includes/class-rankbix-seo-admin.php:229
+#: includes/class-rankbix-seo-admin.php:248
+#: includes/class-rankbix-seo-admin.php:1243
+#: includes/class-rankbix-seo-admin.php:1255
+msgid "Permission denied."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:105
+msgid "Quick tour"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:116
+msgid "Welcome to Rank Bix SEO"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:117
+msgid "A 15-second look at where to start. You can replay this any time from the Quick tour button."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:121
+msgid "Start with this checklist"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:122
+msgid "These are the few things every new site needs. Click \"Show me\" on any step and we will take you to the exact setting."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:126
+msgid "Turn features on or off"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:127
+msgid "Redirections, 404 Monitor, Cookie Bar and more are switched on here. Anything you turn off disappears from this menu."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:131
+msgid "Site-wide settings"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:132
+msgid "Title templates, social images, sitemaps and robots.txt. Individual posts have their own SEO box in the editor."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:150
+#: includes/class-rankbix-seo-admin.php:201
+msgid "Save your changes"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:151
+msgid "Click Save Settings. The checklist on the dashboard ticks this step off automatically."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:162
+msgid "Your homepage is a page"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:163
+msgid "Its SEO title is set in the page editor. Click Edit, then fill in SEO Title in the Rank Bix box below the content."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:169
+msgid "Type your homepage title"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:170
+msgid "This is the blue link people click in Google. Aim for 50 to 60 characters and put your main keyword near the start."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:182
+msgid "Pick a default share image"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:183
+msgid "Shown on Facebook, LinkedIn and X when a post has no featured image. Click Choose Image. 1200 x 630 px works best."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:196
+msgid "Switch on XML Sitemap"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:197
+msgid "Flip the toggle so search engines can find every post and page on your site."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:202
+msgid "Click Save Changes to turn the sitemap on."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:211
+msgid "Bring your old SEO data across"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:212
+msgid "Click Preview to see what will be copied, then Import. Nothing is deleted from your old plugin."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:220
+msgid "Setup guide"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:237
+msgid "Could not write robots.txt. Check file-system permissions."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:240
+msgid "robots.txt updated."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:241
+msgid "robots.txt created."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:252
+msgid "File does not exist."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:256
+msgid "Could not delete robots.txt. Check file-system permissions."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:258
+msgid "robots.txt deleted. WordPress will now serve a virtual robots.txt."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:264
+#: includes/class-rankbix-seo-admin.php:398
+#: includes/class-rankbix-seo-admin.php:1112
+#: includes/class-rankbix-seo-admin.php:1332
 msgid "Dashboard"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Settings"
+#: includes/class-rankbix-seo-admin.php:266
+#: includes/class-rankbix-seo-admin.php:450
+#: includes/class-rankbix-seo-admin.php:1115
+#: includes/class-rankbix-seo-admin.php:1826
+#: includes/class-rankbix-seo-admin.php:3925
+msgid "Content Manager"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
+#: includes/class-rankbix-seo-admin.php:268
+#: includes/class-rankbix-seo-admin.php:439
+#: includes/class-rankbix-seo-admin.php:1130
+#: includes/class-rankbix-seo-admin.php:3492
+#: includes/class-rankbix-seo-admin.php:4447
+#: includes/class-rankbix-seo-dashboard-widget.php:80
+#: includes/class-rankbix-seo-dashboard-widget.php:265
 msgid "Redirections"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
+#: includes/class-rankbix-seo-admin.php:271
+#: includes/class-rankbix-seo-admin.php:445
+#: includes/class-rankbix-seo-admin.php:1138
+#: includes/class-rankbix-seo-admin.php:4457
+#: includes/class-rankbix-seo-header-footer.php:211
+#: includes/class-rankbix-seo-meta.php:846
+msgid "Header & Footer"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:274
+#: includes/class-rankbix-seo-admin.php:1126
+#: includes/class-rankbix-seo-admin.php:4459
+#: includes/class-rankbix-seo-ai-content.php:242
+msgid "AI Content"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:277
+#: includes/class-rankbix-seo-admin.php:448
+#: includes/class-rankbix-seo-admin.php:1142
+#: includes/class-rankbix-seo-admin.php:4458
+#: includes/class-rankbix-seo-cookie-bar.php:220
+msgid "Cookie Bar"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:281
+#: includes/class-rankbix-seo-admin.php:295
+#: includes/class-rankbix-seo-admin.php:442
+#: includes/class-rankbix-seo-admin.php:1134
+#: includes/class-rankbix-seo-admin.php:3350
+#: includes/class-rankbix-seo-admin.php:3360
+#: includes/class-rankbix-seo-admin.php:3723
+#: includes/class-rankbix-seo-admin.php:4448
+#: includes/class-rankbix-seo-dashboard-widget.php:85
+#: includes/class-rankbix-seo-dashboard-widget.php:230
+msgid "404 Monitor"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:284
+#: includes/class-rankbix-seo-admin.php:1122
+#: includes/class-rankbix-seo-admin.php:3385
+#: includes/class-rankbix-seo-admin.php:3391
+#: includes/class-rankbix-seo-admin.php:4449
+msgid "Duplicate Page"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:287
+#: includes/class-rankbix-seo-admin.php:1146
+#: includes/class-rankbix-seo-admin.php:4442
+msgid "Features"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:289
+#: includes/class-rankbix-seo-admin.php:399
+#: includes/class-rankbix-seo-admin.php:1054
+#: includes/class-rankbix-seo-admin.php:1152
+#: includes/class-rankbix-seo-admin.php:1842
+#: includes/class-rankbix-seo-admin.php:1873
+#: includes/class-rankbix-seo-dashboard-widget.php:76
+msgid "Settings"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:292
 msgid "Sitemap"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Redirect saved."
+#: includes/class-rankbix-seo-admin.php:296
+msgid "Technical SEO"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Redirect deleted."
+#: includes/class-rankbix-seo-admin.php:427
+#: includes/class-rankbix-seo-admin.php:3454
+#: includes/class-rankbix-seo-duplicate.php:417
+#: includes/class-rankbix-seo-duplicate.php:418
+msgid "Duplicate"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Add New Redirect"
+#: includes/class-rankbix-seo-admin.php:481
+msgid "Mark this page"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Edit Redirect"
+#: includes/class-rankbix-seo-admin.php:487
+msgid "Cornerstone"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Add Redirect"
+#: includes/class-rankbix-seo-admin.php:494
+msgid "NoIndex"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Update Redirect"
+#: includes/class-rankbix-seo-admin.php:501
+msgid "NoFollow"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Active Redirects"
+#: includes/class-rankbix-seo-admin.php:510
+msgid "External Tools"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "301 Permanent"
+#: includes/class-rankbix-seo-admin.php:516
+msgid "Google PageSpeed Insights"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "302 Temporary"
+#: includes/class-rankbix-seo-admin.php:520
+msgid "Google Rich Results Test"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "307 Strict Temp"
+#: includes/class-rankbix-seo-admin.php:524
+msgid "Google Search Console"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "General"
+#: includes/class-rankbix-seo-admin.php:528
+msgid "Facebook Sharing Debugger"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Social"
+#: includes/class-rankbix-seo-admin.php:532
+msgid "Schema Markup Validator"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Advanced"
+#: includes/class-rankbix-seo-admin.php:659
+msgid "Search Engines: Blocked"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Local Business"
+#: includes/class-rankbix-seo-admin.php:660
+msgid "WordPress is set to discourage search engines. Fix in Reading Settings."
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Homepage SEO"
+#: includes/class-rankbix-seo-admin.php:667
+msgid "SEO: Plain Permalinks"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Homepage Title"
+#: includes/class-rankbix-seo-admin.php:668
+msgid "Your permalink structure is set to Plain (?p=123). Use a URL-friendly structure for better SEO."
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Homepage Meta Description"
+#: includes/class-rankbix-seo-admin.php:681
+msgid "SEO: Plugin Conflict"
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
-msgid "Title Separator"
+#. translators: %s: conflicting SEO plugin name
+#: includes/class-rankbix-seo-admin.php:683
+#, php-format
+msgid "%s is also active. Multiple SEO plugins cause duplicate meta tags."
 msgstr ""
 
-#: includes/class-rankbix-seo-admin.php
+#: includes/class-rankbix-seo-admin.php:695
+#: includes/class-rankbix-seo-admin.php:707
+msgid "SEO: No Home Title"
+msgstr ""
+
+#. translators: %s: static front page title
+#: includes/class-rankbix-seo-admin.php:698
+#, php-format
+msgid "Your homepage is a static page (\"%s\") with no SEO title. Edit the page and set it in the SEO meta box."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:708
+msgid "Your homepage SEO title is empty. Set it in Rank Bix SEO → Settings → General."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:715
+msgid "SEO: Sitemap Off"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:716
+msgid "Your XML sitemap is disabled. Enable it so search engines can discover your pages."
+msgstr ""
+
+#. translators: 1: current step number, 2: total steps
+#: includes/class-rankbix-seo-admin.php:1009
+#, php-format
+msgid "%1$d of %2$d"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1010
+msgid "Start tour"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1011
+msgid "Next"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1012
+msgid "Back"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1013
+msgid "Skip tour"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1014
+msgid "Finish"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1015
+msgid "Got it"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1016
+msgid "Close"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1063
+#: includes/class-rankbix-seo-admin.php:1213
+#: includes/class-rankbix-seo-admin.php:1846
+msgid "Documentation"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1064
+msgid "Blog"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1065
+#: includes/class-rankbix-seo-dashboard-widget.php:111
+msgid "Support"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1067
+msgid "Rate Plugin"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1070
+#: includes/class-rankbix-seo-dashboard-widget.php:115
+msgid "Go Pro"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1078
+msgid "Set in wp-config.php"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1118
+#: includes/class-rankbix-seo-admin.php:1834
+#: includes/class-rankbix-seo-admin.php:2083
+#: includes/class-rankbix-seo-admin.php:4456
+#: includes/class-rankbix-seo-image-audit.php:36
+#: includes/class-rankbix-seo-image-audit.php:37
+#: includes/class-rankbix-seo-image-audit.php:185
+msgid "Image SEO"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1166
+#: includes/class-rankbix-seo-admin.php:1852
+#: includes/class-rankbix-seo-ai-content.php:470
+msgid "PRO"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1168
+msgid "FREE"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1176
+#: includes/class-rankbix-seo-admin.php:1177
+#: includes/class-rankbix-seo-admin.php:1178
+msgid "Insights"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1179
+#: includes/class-rankbix-seo-admin.php:1180
+#: includes/class-rankbix-seo-admin.php:1181
+#: includes/class-rankbix-seo-admin.php:1182
+#: includes/class-rankbix-seo-admin.php:1183
+msgid "Content"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1184
+#: includes/class-rankbix-seo-admin.php:1185
+#: includes/class-rankbix-seo-admin.php:1186
+#: includes/class-rankbix-seo-admin.php:1187
+msgid "Technical"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1188
+#: includes/class-rankbix-seo-admin.php:1189
+#: includes/class-rankbix-seo-admin.php:1190
+#: includes/class-rankbix-seo-admin.php:1191
+msgid "Admin"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1249
+msgid "All plugin settings have been reset."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1291
+msgid "All plugin data has been permanently deleted."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1332
+msgid "Site-wide SEO overview, module status, and quick actions."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1349
+#: includes/class-rankbix-seo-sitemap.php:593
+msgid "Posts"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1354
+#: includes/class-rankbix-seo-sitemap.php:573
+msgid "Pages"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1360
+msgid "Redirects"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1367
+msgid "404 Errors"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1374
+msgid "Broken Links"
+msgstr ""
+
+#. translators: %d: number of SEO issues found
+#: includes/class-rankbix-seo-admin.php:1390
+#, php-format
+msgid "%d SEO Issue Found"
+msgid_plural "%d SEO Issues Found"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-rankbix-seo-admin.php:1460
+msgid "Getting Started"
+msgstr ""
+
+#. translators: 1: completed steps count, 2: total steps count
+#: includes/class-rankbix-seo-admin.php:1464
+#, php-format
+msgid "%1$d of %2$d steps complete"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1468
+msgid "Dismiss setup"
+msgstr ""
+
+#. translators: %s: source plugin name e.g. "Yoast SEO"
+#: includes/class-rankbix-seo-admin.php:1487
+#, php-format
+msgid "%s data imported"
+msgstr ""
+
+#. translators: %s: source plugin name e.g. "Yoast SEO"
+#: includes/class-rankbix-seo-admin.php:1492
+#, php-format
+msgid "Import your %s data"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1494
+msgid "Data found"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1498
+msgid "Titles, descriptions, focus keywords and robots settings."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1502
+#: includes/class-rankbix-seo-admin.php:1524
+#: includes/class-rankbix-seo-admin.php:1545
+#: includes/class-rankbix-seo-admin.php:1566
+msgid "Show me"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1514
+msgid "Homepage SEO title set"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1516
+msgid "Set your homepage SEO title"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1520
+msgid "Shown in Google search results for your front page."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1535
+msgid "Default social image set"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1537
+msgid "Set a default social share image"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1541
+msgid "Used as the OG image when posts have no featured image."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1556
+msgid "XML Sitemap active"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1558
+msgid "Enable the XML Sitemap"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1562
+msgid "Helps search engines discover all your content."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1577
+msgid "Sitemap submitted to Google Search Console"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1579
+msgid "Submit your sitemap to Google"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1584
+msgid "Add this URL in Search Console:"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1590
+#: includes/class-rankbix-seo-admin.php:1622
+msgid "Mark done"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1670
+msgid "SEO Scores"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1684
+msgid "Good"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1685
+msgid "Okay"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1686
+msgid "Needs improvement"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1687
+msgid "No focus keyword"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1695
+#: includes/class-rankbix-seo-admin.php:2465
+#: includes/class-rankbix-seo-bulk-editor.php:399
+msgid "View"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1698
+msgid "Showing first 500 posts."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1801
+msgid "Module Status"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1802
+#: includes/class-rankbix-seo-admin.php:4447
+#: includes/class-rankbix-seo-admin.php:4448
+#: includes/class-rankbix-seo-admin.php:4457
+msgid "Manage"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1812
+msgid "On"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1812
+msgid "Off"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1821
+msgid "Quick Actions"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1830
+#: includes/class-rankbix-seo-admin.php:2269
+msgid "View Sitemap"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1838
+msgid "AI Settings"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1853
+msgid "Unlock More Power"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1854
+msgid "Upgrade to Rank Bix SEO Pro for advanced tools built for growing sites."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1856
+msgid "GSC Performance - search traffic and keyword data"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1857
+msgid "Site Audit - crawl issues, thin content, orphan pages"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1858
+msgid "Internal Link Manager - link suggestions and reporting"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1859
+msgid "Rank Tracker - monitor keyword positions over time"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1861
+msgid "Learn More"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1873
+msgid "Configure homepage SEO, social sharing, XML sitemap, and advanced options."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1889
+msgid "Changes apply to all tabs"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:1890
+#: includes/class-rankbix-seo-cookie-bar.php:323
 msgid "Save Settings"
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "SEO"
+#: includes/class-rankbix-seo-admin.php:1947
+msgid "Homepage is a static page"
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "Keywords"
+#: includes/class-rankbix-seo-admin.php:1948
+msgid "SEO title and meta description for your homepage are set directly on the page - not here. Open the page editor and use the SEO meta box."
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "AI Meta"
+#. translators: %s: page or post title
+#: includes/class-rankbix-seo-admin.php:1954
+#, php-format
+msgid "Edit \"%s\""
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "FAQ Schema"
+#: includes/class-rankbix-seo-admin.php:1981
+msgid "Google Preview"
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "Social Preview"
+#: includes/class-rankbix-seo-admin.php:1991
+msgid "No meta description set."
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "Schema"
+#: includes/class-rankbix-seo-admin.php:2055
+msgid "SEO Meta Box - Post Types"
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "Readability"
+#: includes/class-rankbix-seo-admin.php:2056
+msgid "Choose which post types show the Rank Bix SEO meta box in the editor. Uncheck post types you do not need to manage SEO for."
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "SEO Title"
+#: includes/class-rankbix-seo-admin.php:2057
+msgid "Post and Page are always enabled and cannot be disabled."
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "Focus Keyword"
+#: includes/class-rankbix-seo-admin.php:2077
+msgid "(always on)"
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "Meta Description"
+#: includes/class-rankbix-seo-admin.php:2084
+msgid "Templates auto-fill alt and title attributes for newly uploaded images. Available variables:"
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "Canonical URL"
+#: includes/class-rankbix-seo-admin.php:2087
+msgid "Alt text template"
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "No Index"
+#: includes/class-rankbix-seo-admin.php:2090
+#: includes/class-rankbix-seo-admin.php:2097
+msgid "%post_title%"
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "Cornerstone Content"
+#: includes/class-rankbix-seo-admin.php:2091
+msgid "Applied when an image is uploaded. Leave blank to use the cleaned filename."
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-msgid "Generate with AI"
+#: includes/class-rankbix-seo-admin.php:2094
+msgid "Title attribute template"
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-#: includes/class-rankbix-seo-canonical.php
-msgid "Search: %s"
+#: includes/class-rankbix-seo-admin.php:2098
+msgid "Applied to title=\"\" in content. Leave blank to copy from alt text."
 msgstr ""
 
-#: includes/class-rankbix-seo-meta.php
-#: includes/class-rankbix-seo-canonical.php
-msgid "Page Not Found"
+#: includes/class-rankbix-seo-admin.php:2103
+msgid "Admin Toolbar"
 msgstr ""
 
-#: includes/class-rankbix-seo-breadcrumbs.php
-msgid "Search: %s"
+#: includes/class-rankbix-seo-admin.php:2106
+msgid "Show SEO alert badges in the admin toolbar"
 msgstr ""
 
-#: includes/class-rankbix-seo-breadcrumbs.php
-msgid "Page Not Found"
+#: includes/class-rankbix-seo-admin.php:2107
+msgid "Uncheck to hide the red alert badges (e.g. \"No Home Title\", \"Sitemap Off\") from the toolbar. The Rank Bix SEO menu itself is always visible."
 msgstr ""
 
-#: includes/class-rankbix-seo-bulk-editor.php
+#: includes/class-rankbix-seo-admin.php:2111
+msgid "Hide SEO score badge from the admin toolbar"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2112
+msgid "Hides the coloured score pill (e.g. \"13\") shown next to the Rank Bix SEO toolbar menu when viewing or editing a post. Useful on PHP-template sites where the score may not reflect actual frontend output."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2161
+msgid "Social Accounts"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2163
+msgid "Twitter / X Site Handle"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2165
+msgid "Output as twitter:site. Include the @ sign. Identifies your brand on Twitter/X Cards."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2168
+msgid "Facebook App ID"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2170
+msgid "Output as fb:app_id. Required for Facebook Insights and proper Open Graph attribution. Get it from developers.facebook.com."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2174
+msgid "Organization / Person"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2174
+msgid "Knowledge Graph"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2175
+msgid "Output an Organization or Person JSON-LD block on your homepage to power Google's Knowledge Panel for your brand."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2177
+msgid "This site represents a"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2179
+msgid "-- Disabled --"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2180
+msgid "Organization / Brand / Business"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2181
+msgid "Person / Individual / Blogger"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2185
+msgid "Name"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2187
+msgid "Your brand or personal name. Defaults to site name if empty."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2190
+msgid "Logo"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2201
+msgid "No logo set"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2205
+msgid "Choose Logo"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2206
+msgid "Remove"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2209
+msgid "Recommended: at least 112×112px, any format. Used in Google Knowledge Panel."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2212
+msgid "Website URL"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2214
+msgid "Defaults to your site URL if empty."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2217
+msgid "Social Profile URLs"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2219
+msgid "One URL per line - Facebook, Twitter/X, LinkedIn, Instagram, YouTube, etc. Added to the sameAs property of your Knowledge Graph schema."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2248
+msgid "Opening Hours"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2248
+msgid "(one entry per line)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2250
+msgid "Format: "
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2250
+msgid "Days: Mo Tu We Th Fr Sa Su. Follows "
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2264
+msgid "Sitemap Status"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2266
+#: includes/class-rankbix-seo-admin.php:2273
+msgid "Sitemap is"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2266
+msgid "active"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2270
+msgid "Submit to Google Search Console"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2273
+msgid "disabled"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2273
+msgid "Enable the Sitemap module in Features to activate it."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2277
+msgid "What's Included"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2280
+msgid "Homepage"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2281
+msgid "All published posts"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2282
+msgid "All published pages"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2285
+msgid "Category archives"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2286
+msgid "Tag archives"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2287
+msgid "Post images (image sitemap)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2290
+msgid "Posts marked Noindex in the SEO meta box are automatically excluded from the sitemap."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2293
+msgid "Exclude Post Types"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2295
+msgid "Check any post type to remove it entirely from the XML sitemap. Pages and posts are included by default."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2310
+msgid "Sitemap Settings"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2312
+msgid "Sitemap Format"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2315
+msgid "XML only (machine-readable, submit to Google/Bing)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2319
+msgid "HTML only (human-friendly page listing)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2323
+msgid "Both (XML for search engines + HTML for visitors)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2328
+msgid "View XML Sitemap →"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2331
+msgid "View HTML Sitemap →"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2333
+msgid "View News Sitemap →"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2337
+msgid "Shortcode:"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2338
+msgid "paste into any page to show the HTML sitemap there."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2339
+msgid "Options:"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2344
+msgid "Auto-pings Google & Bing on publish."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2354
+msgid "If your sitemap is not working, save your permalink settings again to refresh rewrite rules."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2355
+msgid "Permalink Settings →"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2452
+msgid "A physical robots.txt file was found in your site root. WordPress rules are ignored while the file exists."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2453
+msgid "View file"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2462
+msgid "physical file"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2462
+msgid "virtual"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2469
+msgid "Editor"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2470
+msgid "Tester"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2479
+msgid "Physical file content"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2479
+msgid "WordPress-managed rules"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2480
+msgid "(read-only)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2529
+msgid "your custom rules \\342\\206\\223"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2535
+msgid "Custom rules"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2536
+msgid "(saved in plugin settings)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2549
+msgid "e.g."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2559
+msgid "Regenerate file"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2563
+msgid "Delete file"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2568
+msgid "Generate robots.txt file"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2589
+msgid "Test URL"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2598
+msgid "Matched rule"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2606
+msgid "The tester uses the rules in the editor above, including unsaved changes. Click Save Settings to publish."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2610
+msgid "Rules run top-to-bottom. First match wins. No match means the URL is allowed by default."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2757
+msgid "Allowed"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2758
+msgid "Blocked"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2770
+msgid "No matching rule \\342\\200\\224 allowed by default"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2821
+#: includes/class-rankbix-seo-admin.php:4452
+msgid "LLMs.txt"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2822
+#: includes/class-rankbix-seo-admin.php:3139
+#: includes/class-rankbix-seo-admin.php:3154
+#: includes/class-rankbix-seo-admin.php:3351
+#: includes/class-rankbix-seo-cookie-bar.php:291
+msgid "Active"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2824
+msgid "Serve a /llms.txt file to describe your site to AI systems, and optionally block common AI crawlers in robots.txt."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2828
+msgid "Site URL changed"
+msgstr ""
+
+#. translators: 1: old URL, 2: new URL
+#: includes/class-rankbix-seo-admin.php:2832
+#, php-format
+msgid "The file was last generated for %1$s but this site is now at %2$s. If you are using the auto-generated default, click Regenerate to update it. If you have custom content, review and update any URLs manually."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2837
+#: includes/class-rankbix-seo-admin.php:2893
+#: includes/class-rankbix-seo-admin.php:2896
+msgid "Regenerate"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2843
+msgid "LLMs.txt URL"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2848
+msgid "File exists"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2850
+msgid "File not found. Save settings to generate it."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2855
+msgid "LLMs.txt Content"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2858
+msgid "Leave blank to use the auto-generated default. Use Markdown format."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2859
+#: includes/class-rankbix-seo-ai-content.php:488
+msgid "Reset to default"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2864
+msgid "Preview auto-generated default"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2872
+msgid "Block common AI crawlers via robots.txt (GPTBot, Claude-Web, CCBot, Bytespider, PerplexityBot, etc.)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2881
+msgid "Regenerating..."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2888
+msgid "Regenerated with current URL."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2891
+msgid "Failed. Try saving settings."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2897
+#: includes/class-rankbix-seo-admin.php:3193
+msgid "Request failed."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2906
+msgid "This will clear your custom content and reset to the auto-generated default. Continue?"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2916
+msgid "Auto-noindex Archive Pages"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2917
+msgid "These page types typically contain thin or duplicate content. Noindexing them focuses crawl budget on your real content pages."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2918
+msgid "Search results (?s=)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2919
+msgid "Author archives (/author/name/)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2920
+msgid "Date archives (/2024/01/)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2921
+msgid "Media attachment pages (/attachment/file-name/)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2924
+msgid "Search Snippet Controls"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2925
+msgid "Tell Google how much of your content it may show in search results. Leave blank to use Google's defaults. Set to -1 to allow unlimited."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2928
+msgid "Max Snippet (chars)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2932
+msgid "Max Image Preview"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2935
+msgid "none"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2936
+msgid "standard"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2937
+msgid "large"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2941
+msgid "Max Video Preview (secs)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2945
+msgid "Applied globally via the robots meta tag. Per-post overrides are available in the SEO meta box Advanced tab."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2948
+msgid "Noindex by Post Type"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2949
+msgid "Add a noindex tag to all singular pages of the selected post types."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2959
+msgid "Noindex by Taxonomy"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2960
+msgid "Add a noindex tag to all term archive pages of the selected taxonomies."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2970
+msgid "Auto-noindex Thin Content"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2971
+msgid "Automatically add noindex to blog posts with fewer words than the threshold below. Only applies to posts (not pages, CPTs, or template-driven content). Set to 0 to disable."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:2974
+msgid "minimum words (0 = disabled)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3051
+#: includes/class-rankbix-seo-ai-client.php:51
+msgid "OpenAI-compatible"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3052
+msgid "Any provider"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3057
+msgid "Base URL"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3058
+msgid "API key (leave blank for local servers)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3061
+msgid "Model, e.g. deepseek-chat or llama3.1:8b"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3062
+msgid "Model"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3063
+msgid "Works with OpenRouter, DeepSeek, Mistral, Together, Fireworks, xAI, Perplexity, Ollama and any other service that offers an OpenAI-compatible /chat/completions endpoint. Enter the base URL ending in /v1."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3069
+msgid "Only providers with a key set will appear in the post editor dropdown."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3070
+msgid "Keys are stored in your WordPress database (wp_options) using the same mechanism as all other plugin settings, protected by WordPress authentication. They are never exposed in HTML output or logs. For extra hardening, define them in wp-config.php instead, for example define( \"RANKBIX_SEO_OPENAI_KEY\", \"...\" ). Constants take priority over saved keys."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3075
+msgid "Allow sending post content to AI providers for generation (post title is always sent)."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3076
+msgid "If disabled, only the post title will be sent to the provider when generating AI suggestions. This limits data sent to third parties."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3138
+#: includes/class-rankbix-seo-admin.php:4451
+msgid "IndexNow"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3141
+msgid "Instantly notify Bing, Yandex, and IndexNow-enabled search engines when you publish or update content. No API account required."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3143
+msgid "Your IndexNow Key"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3145
+msgid "Key file:"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3145
+msgid "View key file"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3153
+#: includes/class-rankbix-seo-admin.php:4453
+msgid "Broken Link Checker"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3156
+msgid "Checks external links in published post content via HTTP HEAD requests. Runs via WP-Cron (5 posts per run, twice daily). Stores up to 50 broken links."
+msgstr ""
+
+#. translators: %d: number of broken links
+#: includes/class-rankbix-seo-admin.php:3161
+#, php-format
+msgid "<strong>%d broken link</strong> found."
+msgid_plural "<strong>%d broken links</strong> found."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-rankbix-seo-admin.php:3167
+#: includes/class-rankbix-seo-admin.php:3182
+#: includes/class-rankbix-seo-admin.php:3189
+msgid "Run Scan Now"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3175
+msgid "Scheduling…"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3186
+msgid "Scan failed. Try again."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3203
+msgid "Data Retention on Uninstall"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3206
+msgid "Controls whether your SEO data is deleted when the plugin is uninstalled. By default data is always kept. You must explicitly tick the checkbox below and save to enable deletion."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3211
+msgid "Delete all plugin data on uninstall"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3213
+msgid "Tick this box to permanently remove ALL settings, SEO meta, redirects, 404 logs, schema templates and database tables when the plugin is uninstalled. Leave unticked to keep your data safe (recommended)."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3231
+msgid "Delete on uninstall"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3239
+msgid "Danger Zone"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3240
+msgid "These actions are permanent and cannot be undone. You will need to type a confirmation phrase before proceeding."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3244
+#: includes/class-rankbix-seo-admin.php:3248
+msgid "Reset Settings"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3245
+msgid "Deletes all plugin options and returns settings to their defaults. Post meta and redirections are kept."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3253
+#: includes/class-rankbix-seo-admin.php:3257
+msgid "Delete All Data"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3254
+msgid "Permanently deletes all plugin settings, redirections, 404 logs, SEO post meta, schema templates, and database tables."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3274
+msgid "Display Settings"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3277
+msgid "Separator"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3280
+msgid "Quick pick:"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3285
+msgid "Character shown between breadcrumb items."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3289
+msgid "Home Label"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3291
+msgid "Label for the first (home) crumb. Leave empty to use the site name."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3295
+msgid "Prefix Text"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3296
+msgid "e.g. You are here:"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3297
+msgid "Text displayed before the trail. Leave empty for no prefix."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3301
+msgid "Include archive page in trail"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3302
+msgid "Adds the post type archive link before individual posts. Example: Home &rsaquo; Blog &rsaquo; Category &rsaquo; Post. Works for posts (blog page), WooCommerce products (shop page), and custom post types with archives."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3307
+msgid "Usage"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3308
+msgid "Add the breadcrumb trail to your theme in one of two ways:"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3311
+msgid "PHP function"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3315
+msgid "Shortcode"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3319
+msgid "JSON-LD BreadcrumbList schema is output automatically in the page head on all singular posts, pages, archives, and custom post types. No extra configuration needed."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3353
+msgid "Logs 404 errors to a dedicated table (up to 500 entries). Use the log to spot broken links and create redirects."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3354
+msgid "View 404 Log →"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3361
+msgid "Inactive"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3363
+msgid "Enable the 404 Monitor module in Settings → General to start logging broken page requests."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3385
+msgid "Settings for the one-click page and post duplication feature."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3395
+msgid "User Roles"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3401
+msgid "Only selected roles can access duplicate links."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3405
+msgid "Post Types"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3411
+msgid "Choose where the duplicate link should be available."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3417
+msgid "Clone Link Location"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3420
+msgid "Post list row actions"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3421
+msgid "Post editor publish box"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3422
+msgid "Admin bar on edit screen"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3433
+#: includes/class-rankbix-seo-ai-generate.php:508
+msgid "Status"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3435
+#: includes/class-rankbix-seo-duplicate.php:452
+msgid "Draft"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3435
+#: includes/class-rankbix-seo-bulk-editor.php:279
+#: includes/class-rankbix-seo-duplicate.php:455
+msgid "Published"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3435
+#: includes/class-rankbix-seo-duplicate.php:453
+msgid "Pending Review"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3435
+#: includes/class-rankbix-seo-duplicate.php:454
+msgid "Private"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3439
+msgid "Status assigned to the duplicated content."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3445
+msgid "Redirection"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3447
+msgid "Open edit screen of duplicate"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3448
+msgid "Go back to post list"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3449
+msgid "View duplicated content"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3453
+msgid "Clone Link Title"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3460
+msgid "Post Prefix"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3461
+msgid "Copy of "
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3464
+msgid "Post Suffix"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3465
+msgid " Copy"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3470
+msgid "Editor & Copy Options"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3471
+msgid "Copy custom fields (post meta)"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3473
+msgid "Copy SEO meta data"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3474
+msgid "When disabled (default), SEO title, description, focus keywords, and canonical are not copied to the duplicate. The duplicate is also set to noindex to prevent duplicate-content penalties."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3476
+msgid "Copy categories, tags, and custom taxonomies"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3477
+msgid "Keep original author"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3481
+msgid "Save Duplicate Page Settings"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3492
+msgid "Manage 301/302 redirects to fix broken links and preserve SEO value."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3532
+msgid "Redirect saved."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3535
+msgid "Redirect deleted."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3538
+msgid "Redirect updated."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3540
+msgid "Dismiss"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3641
+msgid "No redirections yet."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3642
+msgid "Add your first redirect using the form above."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3723
+msgid "Track broken links and missing pages on your site."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3760
+msgid "Unique 404 URLs"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3764
+msgid "Total Hits"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3768
+msgid "Active in Last 24h"
+msgstr ""
+
+#. translators: %d: hit count
+#: includes/class-rankbix-seo-admin.php:3777
+#, php-format
+msgid "Top offender · %d hits"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3781
+msgid "Top offender"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3788
+msgid "New 404 URLs Discovered - Last 14 Days"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3814
+msgid "Recent 404 Errors"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3815
+msgid "total"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3819
+msgid "Show"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3825
+msgid "rows"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3827
+msgid "Export CSV"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3828
+msgid "Clear All"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3835
+msgid "No 404 errors recorded yet."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3836
+msgid "Visit a non-existent URL on your site to test logging."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3842
+msgid "URL"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3843
+msgid "Referrer"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3844
+msgid "Hits"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3845
+msgid "Last Seen"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3846
+msgid "Action"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3858
+msgid "+ Redirect"
+msgstr ""
+
+#. translators: 1: showing count 2: total count
+#. translators: 1: number of items shown, 2: total number of items
+#. translators: 1: number of posts currently shown, 2: total number of posts
+#. translators: 1: images on this page, 2: total images
+#: includes/class-rankbix-seo-admin.php:3895
+#: includes/class-rankbix-seo-ai-generate.php:462
+#: includes/class-rankbix-seo-bulk-editor.php:452
+#: includes/class-rankbix-seo-image-audit.php:407
+#, php-format
+msgid "Showing %1$s of %2$s"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3907
+msgid "Clear all 404 log entries?"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3925
+msgid "Bulk-edit SEO fields and import or export SEO data."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:3928
+#: includes/class-rankbix-seo-bulk-editor.php:36
+#: includes/class-rankbix-seo-bulk-editor.php:37
 msgid "Bulk SEO Editor"
 msgstr ""
 
-#: includes/class-rankbix-seo-bulk-editor.php
-msgid "Save All"
+#: includes/class-rankbix-seo-admin.php:3929
+msgid "Import SEO"
 msgstr ""
 
-#: includes/class-rankbix-seo-importer.php
+#: includes/class-rankbix-seo-admin.php:4272
+msgid "Gone"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4442
+msgid "Enable or disable modules to customise your setup."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4446
+msgid "XML Sitemap"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4446
+msgid "Generate an XML sitemap index with sub-sitemaps per post type."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4447
+msgid "Manage 301/302 URL redirects with import/export and hit counts."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4448
+msgid "Log 404 errors to spot broken links and missing pages."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4449
+msgid "Add a Duplicate button to the post list and quick-edit row."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4450
+msgid "Breadcrumbs"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4450
+msgid "Output schema-ready breadcrumb trail via shortcode or PHP function."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4451
+msgid "Instantly ping Bing and Yandex on publish/update."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4452
+msgid "Serve /llms.txt to describe your site to AI systems."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4453
+msgid "Background scan for broken external links in post content."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4454
+#: includes/class-rankbix-seo-meta.php:163
+msgid "Table of Contents"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4454
+msgid "Auto-generate TOC via [rankbix_toc] shortcode or per-post toggle."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4455
+msgid "Robots.txt"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4455
+msgid "Append custom rules to the virtual robots.txt file."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4456
+msgid "Audit and fix missing alt attributes, and manage image SEO templates across your media library."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4457
+#: includes/class-rankbix-seo-header-footer.php:211
+msgid "Inject scripts, styles, and tracking codes into the head, body, or footer of every page."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4458
+msgid "GDPR-compliant cookie consent bar with Google Consent Mode v2 and Matomo integration. Automatically blocks Header & Footer scripts until consent is given."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4458
+#: includes/class-rankbix-seo-admin.php:4459
+#: includes/class-rankbix-seo-admin.php:4471
+msgid "Configure"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4459
+msgid "Connect your own AI provider and set brand voice, article structure, images and prompt defaults for AI-written drafts."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4462
+msgid "Always active (core): Meta Title &amp; Description, Open Graph, Schema / JSON-LD, Image SEO, Bulk SEO Editor."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4466
+msgid "Modules"
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4467
+msgid "Your data is preserved when a module is disabled."
+msgstr ""
+
+#: includes/class-rankbix-seo-admin.php:4490
+msgid "Save Changes"
+msgstr ""
+
+#. translators: %s: AI provider name
+#: includes/class-rankbix-seo-ai-client.php:125
+#, php-format
+msgid "%s is not set up. Add an API key in Rank Bix SEO > Settings > Tools."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-client.php:152
+#: includes/class-rankbix-seo-ai-providers.php:91
+msgid "Unknown AI provider."
+msgstr ""
+
+#. translators: %s: AI provider name
+#: includes/class-rankbix-seo-ai-client.php:199
+#, php-format
+msgid "%s does not support image input."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-client.php:222
+msgid "Could not read the image."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-client.php:246
+msgid "This provider does not support image input."
+msgstr ""
+
+#. translators: %s: AI provider name
+#: includes/class-rankbix-seo-ai-client.php:272
+#, php-format
+msgid "%s cannot generate images."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-client.php:293
+msgid "OpenAI returned no image. Please try again."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-client.php:311
+msgid "Gemini returned no image. Please try again."
+msgstr ""
+
+#. translators: %s: Gemini block reason code
+#: includes/class-rankbix-seo-ai-client.php:489
+#, php-format
+msgid "Gemini blocked the request (%s)."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-client.php:490
+msgid "Gemini returned no answer. Please try again."
+msgstr ""
+
+#. translators: %s: Gemini finish reason code
+#: includes/class-rankbix-seo-ai-client.php:495
+#, php-format
+msgid "Gemini stopped early (%s). Please try again."
+msgstr ""
+
+#. translators: 1: provider name, 2: error message
+#: includes/class-rankbix-seo-ai-client.php:523
+#, php-format
+msgid "%1$s connection failed: %2$s"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-client.php:556
+msgid "Gemini image generation is not included in the free tier. Enable billing on your Google AI Studio project, or choose OpenAI for images in Content defaults."
+msgstr ""
+
+#. translators: %s: model id
+#: includes/class-rankbix-seo-ai-client.php:559
+#, php-format
+msgid "Your plan has no quota for %s. Enable billing with the provider, or choose a different model or provider."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-client.php:560
+msgid "this model"
+msgstr ""
+
+#. translators: %s: model id
+#: includes/class-rankbix-seo-ai-client.php:566
+#, php-format
+msgid "Rate limit reached for %s."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-client.php:567
+msgid "Rate limit reached."
+msgstr ""
+
+#. translators: %s: provider name
+#: includes/class-rankbix-seo-ai-client.php:585
+#, php-format
+msgid "%s returned an empty answer. Please try again."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:24
+msgid "Post title"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:25
+msgid "Focus keyword"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:26
+msgid "Word count"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:27
+#: includes/class-rankbix-seo-ai-generate.php:327
+msgid "Category"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:28
+#: includes/class-rankbix-seo-ai-content.php:383
+msgid "Language"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:29
+#: includes/class-rankbix-seo-ai-content.php:375
+msgid "Tone"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:30
+msgid "Audience"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:31
+msgid "About the business"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:32
+msgid "Site name"
+msgstr ""
+
+#. translators: %s: city
+#: includes/class-rankbix-seo-ai-content.php:68
+#, php-format
+msgid "Based in %s."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:81
+msgid "Clean, modern editorial photo with natural light. No text in the image."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:113
+msgid "choose the best fit from the site categories"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:115
+msgid "write a compelling title for the focus keyword"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:121
+msgid "the site's readers"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:152
+#: includes/class-rankbix-seo-bulk-editor.php:64
+#: includes/class-rankbix-seo-image-audit.php:442
+msgid "Saving…"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:153
+#: includes/class-rankbix-seo-cookie-bar.php:324
+#: includes/class-rankbix-seo-image-audit.php:446
+msgid "Saved"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:154
+msgid "Could not save. Please try again."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:155
+msgid "Replace your template with the default?"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:222
+msgid "How to Choose the Right Running Shoes"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:222
+msgid "running shoes"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:233
+#: includes/class-rankbix-seo-ai-generate.php:314
+msgid "Generate"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:234
+msgid "History & logs"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:235
+msgid "Content defaults"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:236
+msgid "Connection test"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:243
+msgid "Write SEO-ready drafts with your own AI key, one at a time or on a schedule."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:247
+msgid "AI Content sections"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:273
+msgid "Rank Bix Pro: the full content workflow"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:274
+msgid "Free writes SEO-ready AI drafts with FAQ schema in your brand voice. Pro takes it from topic ideas to review to scheduled publishing."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:276
+msgid "Internal links to your existing posts, added automatically"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:277
+msgid "Review and approval, then scheduled publishing"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:278
+msgid "Topic ideas in bulk, with keywords you already cover marked"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:279
+msgid "Refresh old posts safely, reviewed before anything changes"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:280
+msgid "Your own writing prompt with one-click tokens"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:283
+msgid "See Rank Bix Pro"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:297
+msgid "Connect an AI provider first"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:298
+msgid "Rank Bix uses your own API key, so you only pay your provider for what you generate. Gemini and Groq both have free tiers."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:299
+#: includes/class-rankbix-seo-ai-providers.php:30
+msgid "Add an API key"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:304
+msgid "Content defaults sections"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:307
+msgid "AI providers"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:308
+msgid "Which AI does the work"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:311
+#: includes/class-rankbix-seo-ai-generate.php:365
+msgid "Writing"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:313
+msgid "First available provider"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:320
+#: includes/class-rankbix-seo-ai-content.php:431
+#: includes/class-rankbix-seo-ai-content.php:432
+#: includes/class-rankbix-seo-ai-generate.php:369
+msgid "Images"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:322
+#: includes/class-rankbix-seo-ai-generate.php:73
+#: includes/class-rankbix-seo-ai-generate.php:265
+msgid "No images"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:328
+msgid "Add an OpenAI or Gemini key in Settings > Tools to create featured and inline images."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:331
+msgid "Gemini image models are not part of the free tier. They need billing enabled on your Google AI Studio project."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:335
+msgid "Maximum AI posts per day"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:337
+msgid "Protects your API bill. Queued posts over the limit move to the next day. 0 means no limit."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:340
+msgid "When a provider is busy or out of quota"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:342
+msgid "Switch to another connected provider (recommended)"
+msgstr ""
+
+#. translators: %s: provider name
+#: includes/class-rankbix-seo-ai-content.php:346
+#, php-format
+msgid "Switch to %s"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:349
+msgid "Wait and retry the same provider"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:352
+msgid "Add a second API key in Settings > Tools so Rank Bix can keep writing when one provider hits its free-tier limit."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:353
+msgid "Free tiers have low per-minute limits. With a backup, Rank Bix keeps writing and waits for the busy provider to recover. Each switch is shown in the log."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:358
+msgid "Brand"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:359
+msgid "Your brand"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:360
+msgid "Pre-filled from your site and Local Business settings. The more specific this is, the less generic every post sounds."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:363
+msgid "Business or site name"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:367
+msgid "Who you write for"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:368
+msgid "e.g. small business owners"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:371
+msgid "What you do"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:387
+msgid "Words, claims or topics to avoid"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:388
+msgid "e.g. competitor names, medical claims, the word \"cheap\""
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:393
+#: includes/class-rankbix-seo-ai-content.php:394
+msgid "Article"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:397
+msgid "Target length (words)"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:401
+msgid "H2 sections"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:405
+msgid "FAQ questions"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:407
+msgid "Saved as FAQ schema. 0 turns FAQs off."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:410
+msgid "Default category"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:417
+msgid "Let AI choose from existing"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:422
+msgid "Cite one trusted external source (each suggested link is checked to exist before it is added)"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:425
+msgid "Generated posts are always saved as drafts so you can review them before publishing."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:435
+msgid "Create a featured image"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:438
+msgid "Images inside the post"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:441
+#: includes/class-rankbix-seo-ai-generate.php:369
+msgid "None"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:444
+msgid "Placed between sections. Alt text includes the focus keyword."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:447
+msgid "Image model"
+msgstr ""
+
+#. translators: 1: provider name, 2: default image model
+#: includes/class-rankbix-seo-ai-content.php:451
+#, php-format
+msgid "%1$s: %2$s"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:455
+msgid "Leave blank to use the default model of your image provider."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:458
+msgid "Image style"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:460
+msgid "Each image is one paid request to your image provider."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:467
+#: includes/class-rankbix-seo-ai-content.php:469
+msgid "Writing prompt"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:474
+msgid "Edit how the AI is briefed. Click a token to insert it. Structure, FAQs and the output format are added automatically, so you cannot break them here."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:475
+msgid "This is the brief sent to the AI, filled with your settings above. Upgrade to Pro to write your own."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:478
+msgid "Insert token"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:486
+msgid "Preview full prompt"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:495
+msgid "Save content defaults"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-content.php:497
+msgid "Unsaved changes"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:36
+#: includes/class-rankbix-seo-image-audit.php:487
+msgid "Starting…"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:37
+msgid "Draft ready"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:38
+msgid "Generation stopped"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:39
+#: includes/class-rankbix-seo-ai-generate.php:478
+msgid "Cancelled"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:40
+msgid "Lost connection to the server. The job keeps running in the background; check History & logs."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:41
+#: includes/class-rankbix-seo-ai-generate.php:233
+msgid "Enter a focus keyword first."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:42
+msgid "Thinking of titles…"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:43
+msgid "Something went wrong. Please try again."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:44
+msgid "Delete this log entry? The generated post, if any, is kept."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:45
+msgid "SEO score"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:46
+#: includes/class-rankbix-seo-ai-generate.php:553
+msgid "Edit draft"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:47
+msgid "No log entries yet."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:48
+msgid "Saved as a draft in Posts. Review it, then publish when you are happy."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:51
+msgid "Sent for review"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:51
+msgid "Saved as Pending review in Posts. Approve it from History & logs or edit it first."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:52
+msgid "Post scheduled"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:52
+msgid "Scheduled to publish automatically. You can still edit it before it goes live."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:53
+msgid "Post published"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:53
+msgid "The post is live on your site."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:55
+#: includes/class-rankbix-seo-ai-generate.php:553
+msgid "Edit post"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:56
+#: includes/class-rankbix-seo-ai-generate.php:380
+msgid "You can leave this page. Unfinished work continues in the background and appears in History & logs."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:57
+msgid "Write another"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:58
+msgid "Saved without:"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:59
+msgid "Running…"
+msgstr ""
+
+#. translators: 1: number of posts, 2: number of images
+#: includes/class-rankbix-seo-ai-generate.php:61
+#, php-format
+msgid "Creates %1$d posts and up to %2$d images (%2$d paid image requests)."
+msgstr ""
+
+#. translators: %d: number of posts
+#: includes/class-rankbix-seo-ai-generate.php:63
+#, php-format
+msgid "Creates %d posts, no images."
+msgstr ""
+
+#. translators: %d: daily limit
+#: includes/class-rankbix-seo-ai-generate.php:65
+#, php-format
+msgid "At most %d per day because of your daily limit."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:66
+#: includes/class-rankbix-seo-ai-generate.php:555
+msgid "Retry"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:67
+msgid "View queue"
+msgstr ""
+
+#. translators: %s: number of words
+#: includes/class-rankbix-seo-ai-generate.php:69
+#: includes/class-rankbix-seo-ai-generate.php:255
+#, php-format
+msgid "About %s words"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:70
+msgid "1 image, with alt text that includes the keyword"
+msgstr ""
+
+#. translators: %d: number of images
+#: includes/class-rankbix-seo-ai-generate.php:72
+#, php-format
+msgid "%d images, with alt text that includes the keyword"
+msgstr ""
+
+#. translators: %d: number of AI requests
+#: includes/class-rankbix-seo-ai-generate.php:75
+#, php-format
+msgid "About %d"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:76
+msgid "Working…"
+msgstr ""
+
+#. translators: %s: list of dates
+#: includes/class-rankbix-seo-ai-generate.php:78
+#, php-format
+msgid "Posts will be written: %s"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:79
+msgid "and so on"
+msgstr ""
+
+#. translators: %d: number of posts
+#: includes/class-rankbix-seo-ai-generate.php:96
+#, php-format
+msgid "%d queued post is overdue"
+msgid_plural "%d queued posts are overdue"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-rankbix-seo-ai-generate.php:98
+msgid "The queue runs with WordPress cron, which needs site visits to trigger it. It may be disabled or blocked on this server. Run the queue now, and ask your host to set up a real server cron for on-time drafts."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:99
+msgid "Run the queue now"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:106
+msgid "You are not allowed to do this."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:125
+#: includes/class-rankbix-seo-ai-generate.php:236
+msgid "No AI provider is set up. Add an API key in Settings > Tools first."
+msgstr ""
+
+#. translators: %d: maximum number of active jobs
+#: includes/class-rankbix-seo-ai-generate.php:129
+#, php-format
+msgid "There are already %d posts waiting or in progress. Let some finish first."
+msgstr ""
+
+#. translators: %d: daily limit
+#: includes/class-rankbix-seo-ai-generate.php:141
+#, php-format
+msgid "You have reached today's limit of %d AI posts. Raise it in Content defaults, or add this post to the queue and it will be written tomorrow."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:147
+msgid "Enter a focus keyword."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:150
+msgid "Could not create the job."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:180
+msgid "Add at least one focus keyword, one per line."
+msgstr ""
+
+#. translators: %d: number of posts queued
+#: includes/class-rankbix-seo-ai-generate.php:183
+#, php-format
+msgid "%d post added to the queue."
+msgid_plural "%d posts added to the queue."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-rankbix-seo-ai-generate.php:189
+#: includes/class-rankbix-seo-ai-generate.php:196
+msgid "Job not found."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:202
+msgid "This job has already finished."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:207
+msgid "Only stopped or cancelled jobs can be retried."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:217
+msgid "Cancel the job before deleting it."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:245
+msgid "The AI did not return any titles. Please try again."
+msgstr ""
+
+#. translators: %d: number of sections
+#: includes/class-rankbix-seo-ai-generate.php:256
+#, php-format
+msgid "%d section with an H2 heading"
+msgid_plural "%d sections with H2 headings"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of FAQs
+#: includes/class-rankbix-seo-ai-generate.php:259
+#, php-format
+msgid "%d FAQ, saved as FAQ schema"
+msgid_plural "%d FAQs, saved as FAQ schema"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of images
+#: includes/class-rankbix-seo-ai-generate.php:264
+#, php-format
+msgid "%d image, with alt text that includes the keyword"
+msgid_plural "%d images, with alt text that includes the keyword"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-rankbix-seo-ai-generate.php:267
+msgid "Cites one trusted source, checked to exist"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:270
+msgid "Saved as a draft for you to review"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:311
+msgid "What should the post be about?"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:313
+msgid "Focus keyword, e.g. how to start a blog"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:316
+msgid "The phrase you want to rank for. The draft is saved to Posts with its SEO title, description, focus keyword and FAQ schema filled in."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:319
+msgid "Title (optional)"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:320
+msgid "Title (optional). Leave blank and the AI writes one"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:321
+msgid "Suggest titles"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:323
+msgid "Title ideas"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:325
+msgid "Options for this post"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:335
+msgid "Let AI choose"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:340
+msgid "Length"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:342
+msgid "words"
+msgstr ""
+
+#. translators: %d: number of images
+#: includes/class-rankbix-seo-ai-generate.php:349
+#: includes/class-rankbix-seo-ai-writer.php:316
+#, php-format
+msgid "%d image"
+msgid_plural "%d images"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of images
+#: includes/class-rankbix-seo-ai-generate.php:349
+msgid "No image provider"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:352
+msgid "More options"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:358
+msgid "This post will"
+msgstr ""
+
+#. translators: %s: provider name
+#: includes/class-rankbix-seo-ai-generate.php:367
+#, php-format
+msgid "Backup: %s"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:370
+msgid "AI requests"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:372
+msgid "Change content defaults"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:379
+msgid "Generating…"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:382
+#: includes/class-rankbix-seo-ai-generate.php:556
+msgid "Cancel"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:388
+msgid "Detailed log"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:396
+msgid "Queue several posts"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:397
+msgid "Add one focus keyword per line and Rank Bix writes the drafts in the background, one at a time on your schedule."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:400
+msgid "One post per line: focus keyword | optional title"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:401
+msgid ""
+"how to start a blog\n"
+"best email marketing tools | 10 Best Email Marketing Tools for Small Businesses"
+msgstr ""
+
+#. translators: %d: maximum lines
+#: includes/class-rankbix-seo-ai-generate.php:404
+#, php-format
+msgid "Format: focus keyword | optional title. Up to %d lines. Category, length and images use the options above."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:408
+msgid "Start"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:412
+msgid "One every"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:414
+msgid "15 minutes"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:414
+msgid "hour"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:414
+msgid "6 hours"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:414
+msgid "12 hours"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:414
+msgid "day"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:414
+msgid "week"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:419
+msgid "Add to queue"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:426
+msgid "The queue runs with WordPress cron, which is triggered by site visits. On low-traffic sites, set up a real server cron for on-time drafts."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:478
+msgid "All"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:478
+msgid "Queued"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:478
+msgid "In progress"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:478
+msgid "Done"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:478
+msgid "Stopped"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:484
+msgid "Filter by status"
+msgstr ""
+
+#. translators: %s: date and time
+#: includes/class-rankbix-seo-ai-generate.php:495
+#, php-format
+msgid "Next background run: %s"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:502
+msgid "No AI posts yet. Generated and queued posts appear here with a full log of every step."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:507
+#: includes/class-rankbix-seo-bulk-editor.php:373
+msgid "Post"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:509
+msgid "Progress"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:510
+msgid "When"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:511
+#: includes/class-rankbix-seo-image-audit.php:298
+msgid "Actions"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:535
+msgid "Done with warnings"
+msgstr ""
+
+#. translators: %d: number of skipped steps
+#: includes/class-rankbix-seo-ai-generate.php:540
+#, php-format
+msgid "%d skipped"
+msgid_plural "%d skipped"
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-rankbix-seo-ai-generate.php:544
+#: includes/class-rankbix-seo-ai-writer.php:695
+msgid "Scheduled"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:554
+msgid "Log"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-generate.php:557
+msgid "Delete"
+msgstr ""
+
+#. translators: %d: daily limit
+#: includes/class-rankbix-seo-ai-jobs.php:198
+#, php-format
+msgid "Daily limit of %d AI post reached. Moved to tomorrow."
+msgid_plural "Daily limit of %d AI posts reached. Moved to tomorrow."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: seconds, 2: attempt number, 3: max attempts
+#: includes/class-rankbix-seo-ai-jobs.php:237
+#, php-format
+msgid "Waiting %1$ds, then retrying (attempt %2$d of %3$d)."
+msgstr ""
+
+#. translators: 1: attempt number, 2: max attempts
+#: includes/class-rankbix-seo-ai-jobs.php:239
+#, php-format
+msgid "Retrying (attempt %1$d of %2$d)."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-jobs.php:278
+msgid "Cancelled while a step was running. That step finished, but nothing more will run."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:28
+msgid "No AI provider is set up yet"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:29
+msgid "Add an API key in Settings > Tools. Rank Bix uses your own key, so you only pay your provider for what you generate. Gemini and Groq both have free tiers."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:48
+msgid "Testing…"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:49
+msgid "Request failed. Check your connection and try again."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:56
+msgid "Connected providers"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:57
+msgid "Test that each key and model works before generating content."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:59
+msgid "Manage API keys"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:70
+msgid "Key in wp-config.php"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:73
+msgid "Can create images"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-providers.php:76
+msgid "Test connection"
+msgstr ""
+
+#. translators: 1: model id, 2: response time in seconds
+#: includes/class-rankbix-seo-ai-providers.php:97
+#, php-format
+msgid "Connected. %1$s answered in %2$ss."
+msgstr ""
+
+#. translators: %s: model id that is no longer available
+#: includes/class-rankbix-seo-ai-providers.php:100
+#, php-format
+msgid "%s is no longer available, so Rank Bix will use this model instead."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:48
+msgid "Plan the outline, SEO title, description and FAQs"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:49
+msgid "Write the introduction"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:50
+msgid "Write the conclusion"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:51
+msgid "Save the post and check the SEO score"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:52
+msgid "Cite a trusted external source"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:53
+msgid "Create the featured image"
+msgstr ""
+
+#. translators: 1: section number, 2: total sections, 3: section heading
+#: includes/class-rankbix-seo-ai-writer.php:56
+#, php-format
+msgid "Write section %1$d of %2$d: %3$s"
+msgstr ""
+
+#. translators: %s: section heading
+#: includes/class-rankbix-seo-ai-writer.php:60
+#, php-format
+msgid "Create an image for \"%s\""
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:137
+msgid "no quota"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:138
+msgid "rate limit"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:139
+msgid "overloaded"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:140
+msgid "connection failed"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:141
+msgid "error"
+msgstr ""
+
+#. translators: 1: chosen provider, 2: reason, 3: provider used instead
+#: includes/class-rankbix-seo-ai-writer.php:148
+#, php-format
+msgid "%1$s was unavailable (%2$s), so %3$s handled this step."
+msgstr ""
+
+#. translators: 1: chosen provider, 2: provider used instead
+#: includes/class-rankbix-seo-ai-writer.php:153
+#, php-format
+msgid "%1$s is resting after an earlier error, so %2$s handled this step."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:163
+msgid "No AI provider is set up. Add an API key in Settings > Tools."
+msgstr ""
+
+#. translators: 1: provider name, 2: error
+#: includes/class-rankbix-seo-ai-writer.php:182
+#, php-format
+msgid "Backup %1$s could not be used: %2$s"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:247
+msgid "The AI returned an incomplete plan."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:267
+msgid "Frequently asked questions"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:268
+msgid "Conclusion"
+msgstr ""
+
+#. translators: 1: post title, 2: sections, 3: FAQs, 4: images
+#: includes/class-rankbix-seo-ai-writer.php:309
+#, php-format
+msgid "Planned \"%1$s\": %2$s, %3$s, %4$s."
+msgstr ""
+
+#. translators: %d: number of sections
+#: includes/class-rankbix-seo-ai-writer.php:312
+#, php-format
+msgid "%d section"
+msgid_plural "%d sections"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of FAQs
+#: includes/class-rankbix-seo-ai-writer.php:314
+#, php-format
+msgid "%d FAQ"
+msgid_plural "%d FAQs"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: website host name
+#: includes/class-rankbix-seo-ai-writer.php:407
+#, php-format
+msgid "Cited a source on %s (checked that the page exists)."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:409
+msgid "No suggested source could be verified, so none was added."
+msgstr ""
+
+#. translators: %s: list of post titles
+#: includes/class-rankbix-seo-ai-writer.php:435
+#, php-format
+msgid "This focus keyword is already used by: %s. Two posts targeting the same keyword can compete with each other in search."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:462
+#: includes/class-rankbix-seo-ai-writer.php:494
+msgid "The AI answer was too short."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:521
+msgid "Skipped: no image provider is set up."
+msgstr ""
+
+#. translators: %d: attachment ID
+#: includes/class-rankbix-seo-ai-writer.php:563
+#, php-format
+msgid "Image saved to the Media Library (ID %d)."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:574
+msgid "Could not write the image to a temporary file."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:578
+msgid "The image provider did not return a valid image."
+msgstr ""
+
+#. translators: %s: step description
+#: includes/class-rankbix-seo-ai-writer.php:675
+#, php-format
+msgid "%s: the image is no longer in the Media Library, so the post was saved without it."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:678
+msgid "Image removed from the Media Library before the post was saved."
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:693
+msgid "Draft saved"
+msgstr ""
+
+#: includes/class-rankbix-seo-ai-writer.php:694
+msgid "Saved for review"
+msgstr ""
+
+#. translators: 1: what happened, 2: post ID, 3: SEO score
+#: includes/class-rankbix-seo-ai-writer.php:698
+#, php-format
+msgid "%1$s (ID %2$d). SEO score %3$d/100."
+msgstr ""
+
+#: includes/class-rankbix-seo-breadcrumbs.php:104
+#: includes/class-rankbix-seo-breadcrumbs.php:142
+msgid "Untitled"
+msgstr ""
+
+#. translators: %s: search query.
+#: includes/class-rankbix-seo-breadcrumbs.php:179
+#: includes/class-rankbix-seo-meta.php:943
+#, php-format
+msgid "Search: %s"
+msgstr ""
+
+#: includes/class-rankbix-seo-breadcrumbs.php:182
+#: includes/class-rankbix-seo-meta.php:945
+msgid "Page Not Found"
+msgstr ""
+
+#: includes/class-rankbix-seo-breadcrumbs.php:241
+msgid "Breadcrumb"
+msgstr ""
+
+#: includes/class-rankbix-seo-broken-links.php:97
+msgid "Rescan scheduled. Check back in a minute."
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:65
+#: includes/class-rankbix-seo-bulk-editor.php:352
+msgid "Save All Changes"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:77
+#: includes/class-rankbix-seo-importer.php:109
+#: includes/class-rankbix-seo-importer.php:116
+msgid "Unauthorized"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:86
+msgid "No data"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:151
+msgid "Nonce verification failed"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:261
+msgid "Built for large sites: this editor works in paginated batches, so it stays fast even when you have thousands of posts, pages, products, or custom post types."
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:277
+msgid "Search title or content…"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:279
+msgid "Any status"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:279
+msgid "Drafts"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:279
+msgid "Pending"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:284
+msgid "All SEO states"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:285
+#: includes/class-rankbix-seo-dashboard-widget.php:189
+msgid "Missing SEO title"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:286
+msgid "Missing meta description"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:287
+msgid "Missing focus keyword"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:288
+msgid "Noindexed posts"
+msgstr ""
+
+#. translators: %d: number of rows per page
+#: includes/class-rankbix-seo-bulk-editor.php:297
+#, php-format
+msgid "%d rows"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:306
+msgid "Apply Filters"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:307
+msgid "Reset"
+msgstr ""
+
+#. translators: %s: post type name (e.g. "Posts")
+#: includes/class-rankbix-seo-bulk-editor.php:315
+#, php-format
+msgid "SEO Coverage: %s"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:316
+msgid "total posts"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:320
+#: includes/class-rankbix-seo-bulk-editor.php:374
+#: includes/class-rankbix-seo-meta.php:383
+#: includes/class-rankbix-seo-meta.php:1776
+msgid "SEO Title"
+msgstr ""
+
+#. translators: %s: number of posts missing SEO title
+#. translators: %s: number of posts missing meta description
+#: includes/class-rankbix-seo-bulk-editor.php:329
+#: includes/class-rankbix-seo-bulk-editor.php:343
+#, php-format
+msgid "Fix %s missing"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:334
+#: includes/class-rankbix-seo-bulk-editor.php:375
+#: includes/class-rankbix-seo-meta.php:403
+msgid "Meta Description"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:353
+msgid "Undo Changes"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:356
+msgid "Generate SEO for selected"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:359
+msgid "items"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:359
+msgid "Page"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:359
+msgid "of"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:365
+msgid "No items found for the selected filters."
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:376
+#: includes/class-rankbix-seo-meta.php:264
+msgid "Focus Keyword"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:377
+msgid "Score"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:378
+msgid "Noindex"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:400
+msgid "Edit"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:416
+msgid "Write a meta description…"
+msgstr ""
+
+#: includes/class-rankbix-seo-bulk-editor.php:424
+msgid "focus keyword"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:12
+msgid "We use cookies to analyse site traffic and improve your experience. By clicking Accept, you consent to our use of analytics cookies."
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:13
+msgid "Accept All"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:14
+msgid "Reject All"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:75
+msgid "Manage Preferences"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:100
+msgid "Cookie consent"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:221
+msgid "Manage user consent for GDPR. Customise the cookie bar and integrate with Google Consent Mode v2 and Matomo."
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:227
+msgid "Cookie Bar Settings"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:230
+msgid "Bar position"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:234
+msgid "Bottom"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:239
+msgid "Top"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:244
+msgid "Message"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:248
+msgid "Accept button label"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:252
+msgid "Reject button label"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:256
+msgid "Remember consent for"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:259
+msgid "days"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:266
+msgid "Integrations"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:269
+msgid "Google Consent Mode v2"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:273
+msgid "Enable GCM v2"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:275
+msgid "Injects consent defaults before any GA4 script loads. Consent state updates automatically when the visitor accepts or rejects. Requires GA4 added via Header & Footer or another snippet in the page head."
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:279
+msgid "Matomo"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:283
+msgid "Enable Matomo consent"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:285
+msgid "Calls requireConsent() before Matomo loads. Grants or forgets consent automatically when the visitor responds."
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:289
+msgid "Script blocking"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:292
+msgid "Scripts added via Header & Footer are automatically blocked until the visitor consents. No extra configuration needed."
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:299
+msgid "Appearance"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:302
+msgid "Bar background"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:306
+msgid "Text color"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:310
+msgid "Accept button background"
+msgstr ""
+
+#: includes/class-rankbix-seo-cookie-bar.php:314
+msgid "Accept button text color"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:25
+msgid "Rank Bix SEO Overview"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:46
+msgid "SEO health looks good. No critical issues found."
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:49
+msgid "Issues to fix:"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:89
+msgid "Bulk SEO"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:108
+msgid "Docs"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:177
+msgid "SEO Coverage"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:178
+msgid "Bulk SEO →"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:183
+msgid "Posts with SEO title set"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:195
+msgid "Posts without a focus keyphrase"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:231
+#: includes/class-rankbix-seo-dashboard-widget.php:266
+msgid "View →"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:236
+msgid "Log Count"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:240
+msgid "URL Hits"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:271
+msgid "Redirection Count"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:275
+msgid "Redirection Hits"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:293
+msgid "Search engines are blocked"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:300
+msgid "Plain permalinks hurt SEO"
+msgstr ""
+
+#. translators: %s: conflicting plugin name
+#: includes/class-rankbix-seo-dashboard-widget.php:318
+#, php-format
+msgid "%s is also active (duplicate meta tags)"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:342
+msgid "Homepage SEO title is not set"
+msgstr ""
+
+#: includes/class-rankbix-seo-dashboard-widget.php:349
+msgid "XML sitemap is disabled"
+msgstr ""
+
+#: includes/class-rankbix-seo-duplicate.php:85
+msgid "Duplicate this item"
+msgstr ""
+
+#: includes/class-rankbix-seo-duplicate.php:148
+msgid "You are not allowed to duplicate this item."
+msgstr ""
+
+#. translators: %s: edit URL of the new draft
+#: includes/class-rankbix-seo-duplicate.php:334
+#, php-format
+msgid "Post duplicated. <a href=\"%s\">Edit the new draft &rarr;</a>"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:26
+msgid "All pages"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:27
+msgid "Homepage only"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:28
+msgid "All singular pages (posts, pages, CPTs)"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:29
+msgid "Blog posts only"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:30
+msgid "Pages only"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:220
+msgid "Scripts in Header"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:221
+msgid "Printed inside the <code>&lt;head&gt;</code> tag."
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:228
+msgid "Scripts in Body"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:229
+msgid "Printed immediately after the opening <code>&lt;body&gt;</code> tag. Requires a theme that calls <code>wp_body_open()</code>."
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:236
+msgid "Scripts in Footer"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:237
+msgid "Printed before the closing <code>&lt;/body&gt;</code> tag."
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:248
+msgid "Apply to:"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:266
+msgid "Only HTML is accepted. PHP is not executed. Use "
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:271
+#: includes/class-rankbix-seo-image-audit.php:369
+#: includes/class-rankbix-seo-image-audit.php:457
+msgid "Save"
+msgstr ""
+
+#: includes/class-rankbix-seo-header-footer.php:273
+msgid "Fix syntax errors before saving."
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:185
+msgid "Audit and fix missing alt attributes across your media library."
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:195
+msgid "Alt Audit"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:220
+msgid "Total Images"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:224
+msgid "Missing Alt Text"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:228
+msgid "Have Alt Text"
+msgstr ""
+
+#. translators: %d: count
+#: includes/class-rankbix-seo-image-audit.php:245
+#, php-format
+msgid "Missing Alt (%d)"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:246
+msgid "All Images"
+msgstr ""
+
+#. translators: %d: count
+#: includes/class-rankbix-seo-image-audit.php:249
+#, php-format
+msgid "Has Alt (%d)"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:263
+msgid "Auto-fill All Missing"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:280
+msgid "All images have alt text!"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:282
+msgid "Great job! Your media library is fully optimised."
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:284
+msgid "No images found."
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:294
+msgid "Image"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:295
+msgid "File"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:296
+msgid "Used in"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:297
+msgid "Alt Text"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:334
+msgid "Missing"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:334
+msgid "OK"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:356
+msgid "Enter alt text…"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:361
+msgid " chars"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:363
+msgid "Ideal: 50–125"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:372
+#: includes/class-rankbix-seo-image-audit.php:478
+msgid "Suggest"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:460
+msgid "Error"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:472
+msgid "…"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:485
+msgid "Auto-fill alt text for all images that are currently missing it. Continue?"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:486
+msgid "Filling…"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:495
+msgid "Error during processing."
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:500
+msgid "Done!"
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:502
+msgid "images updated. Reload to see the results."
+msgstr ""
+
+#: includes/class-rankbix-seo-image-audit.php:505
+msgid "processed…"
+msgstr ""
+
+#: includes/class-rankbix-seo-importer.php:18
+#: includes/class-rankbix-seo-importer.php:19
 msgid "Import SEO Data"
 msgstr ""
 
-#: includes/class-rankbix-seo-importer.php
-msgid "Import from Yoast SEO"
+#: includes/class-rankbix-seo-importer.php:50
+msgid "Yoast SEO"
 msgstr ""
 
-#: includes/class-rankbix-seo-importer.php
-msgid "Import from Rank Math"
+#: includes/class-rankbix-seo-importer.php:65
+msgid "Rank Math"
 msgstr ""
 
-#: includes/class-rankbix-seo-importer.php
-msgid "Import from All in One SEO"
+#: includes/class-rankbix-seo-importer.php:83
+msgid "All in One SEO"
 msgstr ""
 
-#: includes/class-rankbix-seo-404tracker.php
-msgid "404 Error Log"
+#: includes/class-rankbix-seo-importer.php:98
+msgid "SEOPress"
 msgstr ""
 
-#: includes/class-rankbix-seo-404tracker.php
-msgid "Clear Log"
+#: includes/class-rankbix-seo-importer.php:412
+msgid "No importable data found"
+msgstr ""
+
+#: includes/class-rankbix-seo-importer.php:413
+msgid "Yoast SEO, Rank Math, All in One SEO, or SEOPress post meta was not detected in your database."
+msgstr ""
+
+#: includes/class-rankbix-seo-importer.php:422
+msgid "posts with SEO data found"
+msgstr ""
+
+#: includes/class-rankbix-seo-importer.php:425
+msgid "Imports:"
+msgstr ""
+
+#: includes/class-rankbix-seo-importer.php:429
+msgid "Overwrite existing RankBix SEO data"
+msgstr ""
+
+#: includes/class-rankbix-seo-importer.php:432
+msgid "Preview"
+msgstr ""
+
+#. translators: %s: plugin name e.g. "Yoast SEO"
+#: includes/class-rankbix-seo-importer.php:436
+#, php-format
+msgid "Import from %s"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:200
+msgid "Duplicate SEO title - another published page uses the same title. Unique titles help search engines understand which page to rank."
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:203
+msgid "Duplicate meta description - another published page uses the same description. Unique descriptions improve click-through rates."
+msgstr ""
+
+#. translators: 1: word count, 2: threshold
+#: includes/class-rankbix-seo-meta.php:221
+#, php-format
+msgid "Auto-noindex active - %1$d words detected, below your %2$d-word threshold. Add more content or adjust the threshold in Settings → Robots & Indexing to remove noindex."
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:268
+msgid "Enter your focus keyword..."
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:272
+msgid "Analyze"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:304
+msgid "Search Preview"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:405
+msgid "Write a compelling meta description..."
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:422
+msgid "Canonical URL"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:479
+msgid "SEO Analysis"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:484
+msgid "Loading…"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:486
+msgid "Enter a focus keyword above to see analysis"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:550
+msgid "Generate Title + Description"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:558
+msgid "Title Only"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:566
+msgid "Description Only"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:590
+msgid "Question"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:595
+msgid "e.g. What is RankBix SEO?"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:598
+msgid "Write a clear, helpful answer..."
+msgstr ""
+
+#. translators: %d: step number
+#: includes/class-rankbix-seo-meta.php:743
+#, php-format
+msgid "Step %d"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:753
+msgid "Step name"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:758
+msgid "Describe this step..."
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:849
+msgid "Disable head/footer code injection on this post"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:851
+msgid "Use this for landing pages or pages with their own tracking setup."
+msgstr ""
+
+#. translators: %s: search query.
+#: includes/class-rankbix-seo-meta.php:1207
+#, php-format
+msgid "Search results for: %s"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1777
+msgid "SEO Desc"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1796
+msgid "Set title"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1805
+msgid "Set description"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1874
+msgid "No focus keyword set"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1879
+msgid "Keyword in SEO title"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1880
+msgid "Keyword in meta description"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1883
+msgid "Keyword in URL slug"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1885
+msgid "Keyword in content"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1886
+msgid "Keyword in first paragraph"
+msgstr ""
+
+#. translators: %d: number of words in the post content
+#: includes/class-rankbix-seo-meta.php:1890
+#, php-format
+msgid "Content length: %d words"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1891
+msgid "Images have alt text"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1892
+msgid "Featured image set"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1893
+msgid "Has internal links"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:1894
+msgid "Has outbound (external) links"
+msgstr ""
+
+#. translators: %d: number of characters in the SEO title
+#: includes/class-rankbix-seo-meta.php:1896
+#, php-format
+msgid "Title length: %d chars (50–60)"
+msgstr ""
+
+#. translators: %d: number of characters in the meta description
+#: includes/class-rankbix-seo-meta.php:1898
+#, php-format
+msgid "Description: %d chars (120–160)"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:2016
+msgid "All SEO Scores"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:2017
+msgid "SEO: Good"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:2018
+msgid "SEO: Okay"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:2019
+msgid "SEO: Poor"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:2020
+msgid "SEO: No focus keyword"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:2021
+msgid "SEO: Noindexed"
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:2255
+msgid "Auto-created: slug change"
+msgstr ""
+
+#. translators: 1: old URL path, 2: new URL path
+#: includes/class-rankbix-seo-meta.php:2289
+#, php-format
+msgid "Rank Bix SEO: Permalink changed. A 301 redirect from %1$s to %2$s was created automatically."
+msgstr ""
+
+#: includes/class-rankbix-seo-meta.php:2295
+msgid "View Redirections"
+msgstr ""
+
+#: includes/class-rankbix-seo-sitemap.php:473
+#: includes/class-rankbix-seo-sitemap.php:496
+msgid "HTML Sitemap"
+msgstr ""
+
+#: includes/class-rankbix-seo-sitemap.php:606
+msgid "Categories"
+msgstr ""
+
+#: includes/class-rankbix-seo-sitemap.php:617
+msgid "Tags"
+msgstr ""
+
+#: includes/class-rankbix-seo-sitemap.php:619
+msgid "posts"
+msgstr ""
+
+#: includes/blocks/faq-block.js:22
+#: includes/blocks/faq-block.js:61
+msgid "FAQ Schema"
+msgstr ""
+
+#: includes/blocks/faq-block.js:23
+msgid "Add FAQs that automatically generate FAQPage schema for Google rich results."
+msgstr ""
+
+#: includes/blocks/faq-block.js:64
+msgid "Generates FAQPage rich result"
+msgstr ""
+
+#: includes/blocks/faq-block.js:76
+msgid "Remove question"
+msgstr ""
+
+#: includes/blocks/faq-block.js:83
+msgid "Question…"
+msgstr ""
+
+#: includes/blocks/faq-block.js:91
+msgid "Answer…"
+msgstr ""
+
+#: includes/blocks/faq-block.js:100
+msgid "Add Question"
+msgstr ""
+
+#: includes/blocks/howto-block.js:24
+#: includes/blocks/howto-block.js:72
+msgid "HowTo Schema"
+msgstr ""
+
+#: includes/blocks/howto-block.js:25
+msgid "Add step-by-step instructions that generate HowTo schema for Google rich results."
+msgstr ""
+
+#: includes/blocks/howto-block.js:75
+msgid "Generates HowTo rich result"
+msgstr ""
+
+#: includes/blocks/howto-block.js:80
+msgid "How-To Title"
+msgstr ""
+
+#: includes/blocks/howto-block.js:83
+msgid "e.g. How to bake sourdough bread"
+msgstr ""
+
+#: includes/blocks/howto-block.js:90
+msgid "Total Time (ISO 8601)"
+msgstr ""
+
+#: includes/blocks/howto-block.js:108
+msgid "Remove step"
+msgstr ""
+
+#: includes/blocks/howto-block.js:114
+msgid "Step name (short)"
+msgstr ""
+
+#: includes/blocks/howto-block.js:121
+msgid "Step description…"
+msgstr ""
+
+#: includes/blocks/howto-block.js:131
+msgid "Add Step"
 msgstr ""

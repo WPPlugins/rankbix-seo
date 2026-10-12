@@ -27,10 +27,6 @@
 .rankbix-seo-score-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 3px; }
 
 .rankbix-seo-cpt-filter { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
-.rankbix-seo-cpt-btn { padding: 5px 12px; border-radius: 3px; font-size: 12px; text-decoration: none; border: 1px solid #ddd; background: #fff; color: #555; }
-.rankbix-seo-cpt-btn.active { background: var(--wp-rankbix-seo-color); color: #fff; border-color: var(--wp-rankbix-seo-color); }
-.rankbix-seo-cpt-btn:hover { border-color: var(--wp-rankbix-seo-color); color: var(--wp-rankbix-seo-color); }
-.rankbix-seo-cpt-btn.active:hover { background: #005fcb; color: #fff; }
 
 .rankbix-seo-bulk-toolbar {
     background: #fff;

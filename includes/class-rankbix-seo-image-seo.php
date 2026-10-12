@@ -44,15 +44,31 @@ class RankBixSEO_ImageSEO {
         $attrs = $matches[1];
         $tag   = $matches[0];
 
-        // Resolve attachment ID once so we don't call attachment_url_to_postid() twice.
+        $src_match = [];
+        preg_match( '/src=["\']([^"\']+)["\']/', $tag, $src_match );
+
+        // Most images already have alt and title, so check first and do no lookup at all for them.
+        $needs_alt   = ! preg_match( '/alt=["\'].+["\']/', $attrs ); // same check as before, so output does not change
+        $needs_title = ! preg_match( '/\btitle=/i', $attrs );
+        $title_tpl   = $needs_title ? (string) get_option( 'rankbix_seo_img_title_template', '' ) : '';
+        if ( ! $needs_alt && ! $needs_title ) return $tag;
+
+        // Resolve the attachment ID only when it is needed. WordPress adds a wp-image-{ID} class to
+        // inserted images, which costs nothing to read; attachment_url_to_postid() searches postmeta by
+        // value (no index), so it is the fallback and its result is cached for the rest of the request.
         $attachment_id = 0;
-        $src_match     = [];
-        if ( preg_match( '/src=["\']([^"\']+)["\']/', $tag, $src_match ) ) {
-            $attachment_id = (int) attachment_url_to_postid( $src_match[1] );
+        if ( $needs_alt || '' !== $title_tpl ) {
+            if ( preg_match( '/\bwp-image-(\d+)\b/', $attrs, $id_match ) ) {
+                $attachment_id = (int) $id_match[1];
+            } elseif ( ! empty( $src_match[1] ) && self::is_upload_url( $src_match[1] ) ) {
+                static $by_url = [];
+                if ( ! isset( $by_url[ $src_match[1] ] ) ) $by_url[ $src_match[1] ] = (int) attachment_url_to_postid( $src_match[1] );
+                $attachment_id = $by_url[ $src_match[1] ];
+            }
         }
 
         // --- alt ---
-        if ( ! preg_match( '/alt=["\'].+["\']/', $attrs ) ) {
+        if ( $needs_alt ) {
             $alt = $this->resolve_alt( $attachment_id, $src_match[1] ?? '' );
             if ( $alt ) {
                 $tag = preg_replace( '/alt=["\']["\']/', '', $tag );
@@ -61,9 +77,8 @@ class RankBixSEO_ImageSEO {
         }
 
         // --- title ---
-        if ( ! preg_match( '/\btitle=/i', $attrs ) ) {
+        if ( $needs_title ) {
             $title_val = '';
-            $title_tpl = (string) get_option( 'rankbix_seo_img_title_template', '' );
             if ( $title_tpl && $attachment_id ) {
                 $att = get_post( $attachment_id );
                 $title_val = $att ? $this->apply_template( $title_tpl, $att ) : '';
@@ -79,6 +94,17 @@ class RankBixSEO_ImageSEO {
         }
 
         return $tag;
+    }
+
+    /** Only files in the uploads folder can be media library items, so other images skip the lookup. */
+    private static function is_upload_url( string $url ): bool {
+        static $base = null;
+        if ( null === $base ) {
+            $dir  = wp_get_upload_dir();
+            $base = (string) wp_parse_url( $dir['baseurl'], PHP_URL_PATH );
+        }
+        $path = (string) wp_parse_url( $url, PHP_URL_PATH );
+        return '' !== $base && 0 === strpos( $path, $base );
     }
 
     /**

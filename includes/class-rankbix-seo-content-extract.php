@@ -45,6 +45,17 @@ class RankBixSEO_ContentExtract {
      * @param WP_Post|null $post    Optional WP_Post to avoid a re-fetch.
      * @return string
      */
+    public static function word_count( string $text ): int {
+        $text = wp_strip_all_tags( $text );
+        // str_word_count() only understands English letters, so Hindi, Arabic, Russian and similar text counted as ~0.
+        if ( preg_match( '/[\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}]/u', $text ) ) {
+            // Scripts written without spaces: roughly 2 characters per word.
+            return (int) ceil( preg_match_all( '/[\p{L}\p{N}]/u', $text ) / 2 );
+        }
+        // Words in any script, keeping contractions like "don't" as one word and skipping bare numbers, as before.
+        return (int) preg_match_all( "/[\p{L}\p{M}]+(?:['\x{2019}][\p{L}\p{M}]+)*/u", $text );
+    }
+
     public static function get( int $post_id, \WP_Post $post = null ): string {
         return wp_strip_all_tags( self::get_html( $post_id, $post ) );
     }

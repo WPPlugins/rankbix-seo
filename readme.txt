@@ -2,14 +2,14 @@
 Contributors: sumitsingh
 Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.1.3
 Requires PHP: 7.4
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
 
-Lightweight WordPress SEO plugin - meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, and more.
+Lightweight WordPress SEO plugin - meta tags, AI posts and meta, XML sitemaps, schema, redirections, 404 monitoring, and more.
 
 == Description ==
 
@@ -25,7 +25,19 @@ Most SEO plugins are either too bloated, too complex, or lock essential features
 
 = Multi-AI Meta Generator =
 
-Generate SEO titles and meta descriptions using your own API keys - no middleman markup. Choose from **OpenAI (GPT-4o)**, **Claude (Anthropic)**, **Google Gemini**, **Groq**, or **Cohere**. Generate one post at a time or run bulk generation across hundreds of posts in minutes.
+Generate SEO titles and meta descriptions using your own API keys - no middleman markup. Choose from **OpenAI (GPT-4o)**, **Claude (Anthropic)**, **Google Gemini**, **Groq**, **Cohere**, or any **OpenAI-compatible** service (OpenRouter, DeepSeek, Ollama and more). Generate one post at a time or run bulk generation across hundreds of posts in minutes.
+
+= AI Content - Write SEO-Ready Blog Posts =
+
+A new module that writes complete draft posts with your own AI key, one at a time or on a schedule. Turn it on in **Features**, then open **Rank Bix > AI Content**. It uses the same API keys as the AI Meta Generator, so nothing is entered twice.
+
+* **Generate** - Enter a focus keyword (optionally a title, or click Suggest titles). Rank Bix plans the outline, SEO title, meta description, slug, tags, category and FAQs, writes each section, creates featured and inline images, and saves a draft with native blocks, Rank Bix SEO fields, FAQ schema and an SEO score
+* **Queue** - Add up to 50 keywords and get one draft every 15 minutes up to once a week, written in the background with WordPress cron
+* **History & logs** - Every post has a step-by-step log with timings and the model used. Filter by status and retry stopped posts from where they stopped
+* **Content defaults** - Brand, audience, tone, language, words to avoid, article length, sections, FAQs, category, images and one checked trusted source link
+* **Connection test** - Check each AI provider with one click
+* **No timeouts** - Each part of a post is its own small request, so long posts work on any hosting
+* **Safe by default** - Posts are saved as drafts, a daily limit protects your API bill, and if one provider is rate limited or out of quota another connected provider takes over
 
 = Live SEO Score and Keyword Analysis =
 
@@ -100,6 +112,7 @@ See exactly how your page will look in Google search results before you publish.
 * **WooCommerce SEO** - Enhanced product schema, OG tags, and breadcrumbs
 * **Multi-location** - Schema-rich location pages for multi-location businesses
 * **AI Alt Text Generator** - Bulk AI-generated image alt text
+* **AI Content Pro** - Internal links, review and scheduled publishing, topic ideas, refresh old posts, and an editable writing prompt (uses your own AI API key)
 * **Advanced Redirections, .htaccess Editor, Video Sitemap, and more**
 
 = Translations =
@@ -145,11 +158,11 @@ Yes. You need at least one API key from a supported AI provider. AI features do 
 
 = Is any data sent to AI providers automatically? =
 
-No. Data is only sent when you configure an AI provider API key and manually click an AI generation button in the post editor.
+No. Data is only sent when you configure an AI provider API key and click an AI generation button, or when posts you added to the AI Content queue are written at the times you chose.
 
 = What data is sent to AI providers? =
 
-When you click an AI generation button, Rank Bix SEO sends the post title and optionally a plain-text excerpt of the post content to the selected provider. You can disable sending post content in **Settings → Advanced → AI Keys → Allow sending post content**. When disabled, only the post title is sent.
+When you click an AI generation button, Rank Bix SEO sends the post title and optionally a plain-text excerpt of the post content to the selected provider. You can stop sending post content with **Settings → Tools → Allow sending post content to AI providers**. When it is off, only the post title is sent. AI Content sends your focus keyword, title, brand details and Content defaults, and never sends existing post content.
 
 = Can I stop the plugin from pinging search engines? =
 
@@ -213,6 +226,66 @@ LLMs.txt is an emerging standard that tells AI crawlers - such as those used by 
 
 Basic multisite compatibility is included. Each subsite manages its own SEO settings, sitemap, and redirects independently. Network-level management across all subsites is on the Pro roadmap.
 
+= What is AI Content and how do I turn it on? =
+
+AI Content writes complete draft blog posts with your own AI key. Go to **Rank Bix > Features**, turn on **AI Content**, then open **Rank Bix > AI Content**. Enter a focus keyword and click **Generate**, or add several keywords to the queue. It is off by default, so nothing changes on your site until you turn it on.
+
+= Do I need a separate API key for AI Content? =
+
+No. AI Content uses the same keys as the AI Meta Generator, saved in **Settings > Tools > AI Meta Generator - API Keys** (or as constants in `wp-config.php`). Use the **Connection test** tab to check each key in one click. Writing works with OpenAI, Claude, Gemini, Groq, Cohere or any OpenAI-compatible service. Images need an OpenAI or Gemini key that has image access.
+
+= How much does AI Content cost? =
+
+Rank Bix adds no charge or markup. You pay your AI provider directly at their normal rate. Before you start, the **This post will** panel and the queue show roughly how many AI requests a post or queue will make, including paid image requests. A **Maximum AI posts per day** setting (default 20) protects your bill.
+
+= What happens if I have no AI API key? =
+
+Nothing breaks and no data is sent anywhere. The AI Content tabs that need a key (Generate, Connection test) show a "No AI provider is set up yet" card with an **Add an API key** button that opens Settings > Tools. History & logs and Content defaults still work, so you can set everything up first. If a key is removed while posts are queued, those posts stop with a clear message in their log instead of retrying, and **Retry** continues them once a key is added. The rest of Rank Bix SEO works as normal without any AI key.
+
+= Can I use a free AI API key? =
+
+Yes, but free keys have limits, so expect fewer posts and often no images:
+
+* **Text** - Free tiers (for example Gemini, Groq, Cohere trial keys or free OpenRouter models) allow only a small number of requests per minute and per day. One post takes about 8 to 12 requests, so a free key may manage only a few posts a day, and long posts or a busy queue can hit the limit part way through.
+* **Images** - Most free keys cannot create images at all (a free Gemini key usually has an image quota of 0). Images need an OpenAI or Gemini key with billing turned on.
+* **Paid-only providers** - OpenAI and Claude API keys need credit on your account, even when you also use their free chat apps.
+
+AI Content is built to cope with this. It waits as long as the provider asks before retrying, switches to another connected provider when one is limited, skips images without losing the post, and keeps text and image limits separate so an image problem never stops the writing. For the best results with a free key, turn images off under **Content defaults > Images**, set the queue to one post every hour or more, and keep **Maximum AI posts per day** low. Limits are set by each provider and change over time, so check your provider's own page for current numbers.
+
+= Will AI Content publish posts without my review? =
+
+No. In the free version every post is saved as a draft for you to check and publish yourself.
+
+= Will long posts time out on shared hosting? =
+
+No. Each part of a post (plan, intro, each section, conclusion, images, save) runs as its own short request, so even long posts stay well inside normal server time limits.
+
+= How does the queue work? Do I need a server cron? =
+
+Add up to 50 keywords, a start time and an interval, and Rank Bix writes one post per interval in the background with WordPress cron. WordPress cron runs when someone visits your site, so on low-traffic sites posts can run late. For on-time posts, set up a real server cron. If posts are overdue, History & logs shows a warning and a **Run the queue now** button.
+
+= Will queued posts run if nobody visits my site? =
+
+Not on time. The queue uses WordPress cron, which only runs when someone loads a page on your site: a visitor, a search engine bot, or you opening the admin. Nothing is lost if your site is quiet. Overdue posts wait in the queue and are written, in order, on the next visit, still within your daily limit. History & logs warns you when queued posts are overdue and has a **Run the queue now** button.
+
+To run the queue on time without visitors, set up a real server cron job that calls WordPress every few minutes, for example:
+
+`*/5 * * * * curl -s https://example.com/wp-cron.php?doing_wp_cron > /dev/null`
+
+Many hosts let you add this in their control panel. On managed hosts such as WP Engine, where you cannot add cron jobs yourself, ask your host's support to run WordPress cron from the server.
+
+= Why did a post stop, or why is there no image? =
+
+Open **History & logs** and click **Log** on that post to see each step and the exact error. The most common causes are an invalid API key, a rate limit or an empty quota. Many free AI keys (for example a free Gemini key) have no image quota, so the image step is skipped and the post is still saved without images. When another connected provider is available, AI Content switches to it automatically. Click **Retry** to continue a stopped post from the step where it stopped.
+
+= Can AI Content write in my language? =
+
+Yes. Set the language under **Content defaults > Brand**. It defaults to your site language, and posts are written, counted and scored correctly in any script, including Hindi, Arabic and Russian.
+
+= Is AI-written content bad for SEO? =
+
+Search engines judge content by how helpful it is, not by how it was written. AI Content gives you a well-structured draft with SEO fields, FAQ schema and a checked source link. Always review the draft and add your own experience, examples and facts before publishing. Publishing large numbers of unreviewed AI posts can be treated as spam.
+
 = Does Rank Bix SEO work with multilingual sites? =
 
 Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of a post or page has its own SEO title, meta description, focus keyword, and OG image. The XML sitemap includes all language variants automatically. The plugin interface itself is translation-ready and available in English, Hindi, Korean, and Brazilian Portuguese, with more languages added via [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/rankbix-seo/).
@@ -235,6 +308,49 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Changelog ==
 
+= 1.2.4 =
+
+**New Features**
+
+* **New module: AI Content** - Write complete, SEO-ready draft posts with your own AI key, one at a time or on a schedule. Find it under Rank Bix > AI Content after turning it on in Features (it is off by default). It has four tabs: Generate, History & logs, Content defaults and Connection test. It uses the API keys you already set in Settings > Tools, so nothing is entered twice and existing keys keep working. The Connection test tab lists each provider with a key, the model it will use and a Test connection button. If a provider has retired the default model, Rank Bix switches to a working model from your account and tells you which one. The Content defaults tab sets which AI writes, which creates images and the image model, your brand (name, what you do, audience, tone, language, words to avoid, pre-filled from your site and Local Business details), article length, number of H2 sections, FAQ count (saved as FAQ schema), default category, and featured and inline images with an image style. A Preview full prompt button shows exactly what will be sent to the AI.
+* **AI post generation** - AI Content now writes complete draft posts. Enter a focus keyword (and optionally a title, or click Suggest titles) and Rank Bix plans the outline, SEO title, meta description, slug, tags, category and FAQs, writes each section, creates the featured and inline images, then saves a draft with native blocks, the Rank Bix SEO fields, FAQ schema and an SEO score. Each part runs as its own small request, so long posts never hit server timeouts, and live progress shows every step.
+* **AI content queue** - Queue up to 50 keywords at a time and Rank Bix creates one draft per interval (every 15 minutes up to once a week) in the background with WordPress cron. Posts are always saved as drafts for review.
+* **History & logs** - Every generated post has a step-by-step log with timings and the model used. Failed steps retry automatically, failed images are skipped without losing the post, and stopped jobs can be retried from where they stopped.
+* **AI Content safeguards** - A new "Maximum AI posts per day" setting (default 20) protects your API bill; queued posts over the limit move to the next day. The queue shows how many drafts and paid image requests it will create before you add it. If WordPress cron is not running, History & logs warns about overdue posts and offers a Run the queue now button. Images from stopped jobs are cleaned up after 7 days, and finished job logs after 90 days.
+* **AI provider fallback** - When the writing or image provider is rate limited, out of quota or overloaded, AI Content switches to another connected provider for that step and logs the switch. Rate limits and overloads now wait as long as the provider asks before retrying.
+* **Getting Started checklist** - A new dashboard card for fresh installs. It detects existing Yoast, Rank Math, AIOSEO or SEOPress data and prompts an import, then checks the homepage SEO title, default social image, XML sitemap and Search Console submission. Steps tick off automatically as they are completed, with a progress bar and a dismiss option.
+* **"Show me" setup guides** - Each Getting Started step has a "Show me" button that opens the right settings page, switches to the right tab and highlights the exact field to fill in, with a short tip on what to enter and where to save.
+* **Quick tour** - A four-stop welcome tour opens once for each admin on their first dashboard visit, pointing out the checklist, Features and Settings. It can be replayed any time from the "Quick tour" button on the dashboard.
+
+**Improvements**
+
+* **Automatic SEO titles and descriptions per post type** - Each post type now has a meta description template next to its title template (Settings > General > Title & Description Templates). Posts with an empty SEO Title or Meta Description use them automatically, and like Yoast and Rank Math nothing is saved, so renaming a post or changing a template updates every post that has no custom value. The default description is now a clean summary of up to 155 characters that ends on a full sentence or word (it used to be 30 words, often over Google's limit). The post editor shows the automatic title and description in grey in the fields and in the search and social previews, updating live as you edit the post title, and the SEO score now checks them too.
+* **Near-zero queries on visitor pages** - Rank Bix now remembers which of its settings a site has never saved and tells WordPress up front, so reading them costs no database query (a setting drops off that list the moment it is saved). Normal redirect lookups, the default social image and the location schema are also cached. On our test sites a Rank Bix homepage now runs 1 to 4 database queries, search pages none, and a 404 page only the 404 log entry.
+* **Lighter 404 logging** - Logging a missing URL no longer rewrites cache entries on every hit, which mattered most when bots request many missing URLs.
+* **No wasted cache rebuilds** - Opening "Add New", saving drafts and autosaves no longer clear the sitemap, SEO score and Bulk Editor caches. Only changes to published content clear the sitemap.
+* **Faster front end** - Rank Bix now runs far fewer database queries on every page view (on our test site the homepage went from 51 to 9 Rank Bix queries, single posts from 17 to 6, sitemaps from 4 to 1). Image SEO no longer searches the media library for images that already have alt and title text, sites with no redirects run no redirect query, the redirect lookup and its trailing-slash fallback are one query, and settings read on every page are now loaded with WordPress's other settings instead of one query each. Page output is unchanged.
+* **Lighter admin** - The redirects table check no longer runs on every admin page, and the slug-change notice only looks for its data on post screens.
+* **Sitemap self-repair** - If another plugin or a settings change clears WordPress's rewrite rules while Rank Bix is not loaded, sitemap_index.xml stopped working until the next update. Rank Bix now notices this on the next admin visit and restores the rules.
+* **OpenAI-compatible AI provider** - A new option in Settings > Tools > AI Meta Generator - API Keys connects any service with an OpenAI-compatible API, including OpenRouter, DeepSeek, Mistral, Together, Fireworks, xAI, Perplexity and local Ollama. Enter a base URL, an optional key and a model name.
+* **API keys in wp-config.php** - AI keys can now be defined as constants (for example `RANKBIX_SEO_OPENAI_KEY`), which take priority over keys saved in the database.
+* **Faster, more reliable AI calls** - All AI features now share one connection layer. A wrong API key fails straight away instead of retrying several models, model lists are cached for six hours instead of fetched on every editor visit, and retired default Groq models were replaced.
+* **AI posts built to score 80+** - The SEO title is fitted to the right length with the focus keyword near the start, the URL slug is built from the keyword, and a new "Cite one trusted external source" option adds one outbound link that is checked to exist before it is added.
+* **Modern AI Content screens** - Generate now has one composer with option chips and a live "This post will" summary. The progress timeline shows how long each step took. The queue card previews the publish dates and the number of AI requests before you add it. Content defaults has a side menu and an unsaved-changes bar.
+* **History & logs filters and pages** - Filter jobs by All, Queued, In progress, Done, Stopped or Cancelled, each with a count, 20 per page. Row buttons (Edit draft or Edit post, Log, Retry, Delete) share one design, and an open log is highlighted together with its row.
+* **Separate text and image limits** - When an image provider runs out of quota (for example a free Gemini key with no image quota), only images pause and the text keeps being written. The log says exactly what to fix.
+
+
+**Bug Fixes**
+
+* Fixed SEO scores, keyword density, content length and reading time being wrong for non-English content (for example Hindi, Arabic or Russian). Words are now counted correctly in every script.
+* Fixed the "Focus keyword in URL slug" check failing for keywords and slugs written in non-Latin scripts.
+* Fixed the AI meta generator sending post content even when "Allow sending post content to AI providers" was turned off.
+* Fixed the "SEO: Sitemap Off" toolbar alert and the dashboard widget alert linking to the Sitemap settings tab, which cannot turn the sitemap back on. They now open Features with the XML Sitemap toggle highlighted.
+* Fixed PHP warnings ("Undefined array key 5") written to the error log on every visit to the Features page.
+* Fixed the redirect count on the dashboard not updating after a CSV import or an automatic slug-change redirect.
+* Fixed "Delete all data on uninstall" leaving many Rank Bix settings behind (per post type and taxonomy noindex, breadcrumb and TOC styles, licence details and scan results). Every Rank Bix option and cached value is now removed when this option is ticked. Nothing changes when it is not ticked.
+* Fixed noindex and password-protected posts appearing in the multilingual (hreflang) sitemap.
+* Fixed Product schema with a single star rating being output as an aggregate rating from 1 review, which Google can flag as invalid. It is now a Review with the post author, as Google requires.
 = 1.2.3 =
 
 **Compatibility**
@@ -294,7 +410,7 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 * **New sidebar navigation** - All plugin screens now share a persistent left-hand sidebar, giving you one-click access to Dashboard, Settings, Image SEO, Redirections, 404 Monitor, Schema Templates, Rank Tracker, and all other modules from any page
 * **Dashboard SEO Scores widget** - A new SEO Scores card on the dashboard shows a Good / OK / Poor breakdown of your published content, with a post-type switcher (Posts, Pages, and any custom post types) and direct View links that open the post list pre-filtered by score band
-* **Settings tabs reorganised** - Image SEO moved from the Advanced tab to General (where always-on core features live); AI Meta Generator API keys and model preferences moved from Advanced to Tools; 404 Monitor removed from Settings entirely (free) — access it directly via the sidebar link
+* **Settings tabs reorganised** - Image SEO moved from the Advanced tab to General (where always-on core features live); AI Meta Generator API keys and model preferences moved from Advanced to Tools; 404 Monitor removed from Settings entirely (free) - access it directly via the sidebar link
 * **Image SEO template fix** - The %filename% variable now correctly resolves the original upload filename on newly uploaded images (previously fell back to the post title due to a WordPress hook timing issue where `_wp_attached_file` meta is written after `add_attachment` fires)
 
 = 1.1.15 =
@@ -363,6 +479,9 @@ For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelo
 
 == Upgrade Notice ==
 
+= 1.2.4 =
+Recommended update. New AI Content module writes SEO-ready draft posts with your own AI key, one at a time or on a schedule. Also adds a Getting Started checklist, a welcome tour, an OpenAI-compatible provider option and much faster page loads.
+
 = 1.2.3 =
 Recommended update. Adds Cookie Bar (GDPR cookie consent with Google Consent Mode v2 and Matomo), SEOPress importer, Header & Footer code injector with conditional injection and per-post disable, WordPress 7.1 compatibility, and toolbar improvements.
 
@@ -370,7 +489,7 @@ Recommended update. Adds Cookie Bar (GDPR cookie consent with Google Consent Mod
 Recommended update. New Header & Footer code injector module - inject Google Analytics, Tag Manager, cookie banners, and any custom scripts or styles into the head, body, or footer of every page. CodeMirror editor with live syntax validation.
 
 = 1.2.1 =
-Recommended update. New SEO meta box with live score ring, keyword density chip, keyword-in-field indicators, visual length bars, content stats strip, SERP preview with device toggle, featured image in preview, SEO Title and Description columns in posts list, and TOC theming via CSS custom properties.
+Recommended update. New SEO meta box with a live score ring, keyword checks, length bars, content stats and a desktop/mobile SERP preview, plus SEO Title and Description columns in the posts list.
 
 = 1.2.0 =
 Major update. New persistent sidebar navigation, dashboard SEO Scores widget with post-type filtering, reorganised Settings tabs, and a fix for the %filename% Image SEO template variable on new uploads.
@@ -431,48 +550,65 @@ Initial release.
 
 Rank Bix SEO optionally connects to third-party AI services and search engine ping endpoints.
 
-No data is sent to AI providers unless you configure an API key and manually click an AI generation button. Search engine pings can be disabled in settings.
+No data is sent to AI providers unless you configure an API key and use an AI feature, or queue posts in AI Content. Search engine pings can be disabled in settings.
 
 = AI Providers =
 
-The following services are contacted only when you have configured the corresponding API key in **Rank Bix SEO → Settings → Advanced → AI Keys** and clicked an AI generation button in the post editor.
+Rank Bix SEO never contacts an AI service unless you add that provider's API key in **Rank Bix SEO > Settings > Tools > AI Meta Generator - API Keys** (or define it in wp-config.php). You pay your provider directly; Rank Bix SEO receives nothing.
 
-When triggered, Rank Bix SEO sends the post title, site name, tone preference, and optionally a plain-text excerpt of the post content. You can disable sending post content in the same settings screen.
+An AI provider is contacted only when:
+
+* you click an AI button in the post editor, Elementor panel or Bulk Editor (AI meta titles and descriptions),
+* you click Test connection, Suggest titles or Generate now in **AI Content**, or add posts to the AI Content queue, which then runs in the background with WP-Cron at the times you chose,
+* you open the AI Content connection test or post editor AI tab, which requests the list of models available to your key.
+
+What is sent:
+
+* **AI meta generator:** post title, site name, tone and focus keyword. A plain-text excerpt of the post content is included only while "Allow sending post content to AI providers" is ticked in Settings > Tools.
+* **AI Content (post generation):** the focus keyword and optional title you enter, your AI Content brand settings (business name, what you do, audience, tone, language and words to avoid), the names of your categories and most-used tags, and the article outline written in earlier steps. Existing post content is not sent.
+* **AI images:** a short text description of the image and your image style setting. The generated image is saved to your Media Library.
+
+Nothing else is sent: no user data, no visitor data and no passwords.
 
 **OpenAI**
 
-* Endpoint: `https://api.openai.com/v1/chat/completions` for generation and `https://api.openai.com/v1/models` for model list
-* Data sent: post title, optional post content excerpt, site name, and tone preference
-* Terms of Service: https://openai.com/policies/terms-of-use
+* Endpoints: `https://api.openai.com/v1/chat/completions` (text), `https://api.openai.com/v1/images/generations` (images), `https://api.openai.com/v1/models` (model list)
+* Terms of Use: https://openai.com/policies/terms-of-use
 * Privacy Policy: https://openai.com/policies/privacy-policy
 
 **Anthropic / Claude**
 
-* Endpoint: `https://api.anthropic.com/v1/messages` for generation and `https://api.anthropic.com/v1/models` for model list
-* Data sent: post title, optional post content excerpt, site name, and tone preference
-* Terms of Service: https://www.anthropic.com/legal/aup
+* Endpoints: `https://api.anthropic.com/v1/messages` (text), `https://api.anthropic.com/v1/models` (model list)
+* Terms and Usage Policy: https://www.anthropic.com/legal/aup
 * Privacy Policy: https://www.anthropic.com/legal/privacy
 
 **Google Gemini / Generative Language API**
 
-* Endpoint: `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` for generation and `https://generativelanguage.googleapis.com/v1/models` for model list
-* Data sent: post title, optional post content excerpt, site name, and tone preference
+* Endpoints: `https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` (text and images), `https://generativelanguage.googleapis.com/v1beta/models` (model list)
 * Terms of Service: https://ai.google.dev/terms
 * Privacy Policy: https://policies.google.com/privacy
 
 **Groq**
 
-* Endpoint: `https://api.groq.com/openai/v1/chat/completions` for generation
-* Data sent: post title, optional post content excerpt, site name, and tone preference
-* Terms of Service: https://groq.com/terms-of-use/
+* Endpoints: `https://api.groq.com/openai/v1/chat/completions` (text), `https://api.groq.com/openai/v1/models` (model list)
+* Terms of Use: https://groq.com/terms-of-use/
 * Privacy Policy: https://groq.com/privacy-policy/
 
 **Cohere**
 
-* Endpoint: `https://api.cohere.com/v1/chat` for generation and `https://api.cohere.com/v1/models` for model list
-* Data sent: post title, optional post content excerpt, site name, and tone preference
-* Terms of Service: https://cohere.com/terms-of-use
+* Endpoints: `https://api.cohere.com/v2/chat` (text), `https://api.cohere.com/v1/models` (model list)
+* Terms of Use: https://cohere.com/terms-of-use
 * Privacy Policy: https://cohere.com/privacy
+
+**OpenAI-compatible provider (optional)**
+
+* Endpoints: `{your base URL}/chat/completions` and `{your base URL}/models`, where the base URL is the one you enter in Settings > Tools (for example OpenRouter, DeepSeek, Mistral, Together, xAI or a local Ollama server). Rank Bix SEO does not choose this service.
+* The same data listed above is sent to that service. Its terms and privacy policy are those of the provider you choose.
+
+**Source link check (AI Content)**
+
+* When "Cite one trusted external source" is on (Content defaults > Article), the AI suggests up to 3 source pages for each generated post. Before a link is added, Rank Bix SEO sends a HEAD request (or a small GET if HEAD is refused) to each suggested https URL to confirm the page exists. Only the request itself is sent: no post content, user data or cookies. Turn the option off to stop these checks.
+* Destinations: the third-party pages the AI suggested. Rank Bix SEO does not choose or control them.
 
 = Search Engine Pings =
 

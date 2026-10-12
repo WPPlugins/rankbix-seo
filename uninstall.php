@@ -48,6 +48,12 @@ $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_seo_redirects" );
 delete_option( 'rankbix_seo_redirects_table_ready' );
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_seo_404_log" );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_seo_ai_jobs" );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_pro_audit_issues" );
+wp_clear_scheduled_hook( 'rankbix_seo_ai_run_queue' );
+wp_clear_scheduled_hook( 'rankbix_seo_ai_maintenance' );
 delete_option( 'rankbix_seo_404_table_ready' );
 
 /**
@@ -84,6 +90,8 @@ $rankbix_seo_all_options = array(
     'rankbix_seo_gemini_key',
     'rankbix_seo_groq_key',
     'rankbix_seo_cohere_key',
+    'rankbix_seo_custom_ai_key',
+    'rankbix_seo_custom_ai_url',
     // AI preferences
     'rankbix_seo_ai_send_content',
     'rankbix_seo_ai_model_openai',
@@ -91,6 +99,9 @@ $rankbix_seo_all_options = array(
     'rankbix_seo_ai_model_gemini',
     'rankbix_seo_ai_model_groq',
     'rankbix_seo_ai_model_cohere',
+    'rankbix_seo_ai_model_custom',
+    'rankbix_seo_ai_content',
+    'rankbix_seo_ai_jobs_db',
     // Webmaster verification
     'rankbix_seo_verify_google',
     'rankbix_seo_verify_bing',
@@ -167,8 +178,9 @@ foreach ( $rankbix_seo_tpl_options as $rankbix_seo_tpl_option ) {
     delete_option( $rankbix_seo_tpl_option );
 }
 
-// Delete dynamic per-post-type Image SEO Pro template options.
-foreach ( [ 'rankbix_pro_img_alt_tpl_%', 'rankbix_pro_img_title_tpl_%' ] as $rankbix_seo_img_like ) {
+// Delete every remaining Rank Bix option and transient. The list above misses options added over time
+// (per post type / taxonomy noindex, TOC colours, licence, scan results), so sweep by prefix too.
+foreach ( [ 'rankbix\_seo\_%', 'rankbix\_pro\_%', 'rankbix\_rt\_%', '\_transient\_rankbix%', '\_transient\_timeout\_rankbix%', 'rankbix_pro_img_alt_tpl_%', 'rankbix_pro_img_title_tpl_%', '_transient_rankbix_seo_ai_models_%', '_transient_timeout_rankbix_seo_ai_models_%', '_transient_rankbix_seo_ai_default_%', '_transient_timeout_rankbix_seo_ai_default_%' ] as $rankbix_seo_img_like ) {
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
     $rankbix_seo_img_opts = $wpdb->get_col(
         $wpdb->prepare(

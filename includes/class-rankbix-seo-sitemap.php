@@ -9,12 +9,13 @@ class RankBixSEO_Sitemap {
     public function __construct() {
         add_filter( 'wp_sitemaps_enabled', '__return_false' );
         add_action( 'init',               [ $this, 'add_rewrite_rules' ] );
+        add_action( 'admin_init',         [ $this, 'maybe_restore_rewrite_rules' ] );
         add_filter( 'query_vars',         [ $this, 'add_query_vars' ] );
         add_action( 'template_redirect',  [ $this, 'serve_sitemap' ] );
         add_filter( 'redirect_canonical', [ $this, 'disable_canonical_redirect' ], 10, 2 );
         add_action( 'transition_post_status', [ $this, 'ping_on_publish' ], 10, 3 );
-        add_action( 'save_post',           [ $this, 'bust_sitemap_cache' ] );
-        add_action( 'delete_post',         [ $this, 'bust_sitemap_cache' ] );
+        add_action( 'save_post',           [ $this, 'bust_on_save' ], 10, 2 );
+        add_action( 'delete_post',         [ $this, 'bust_on_save' ], 10, 2 ); // same rule: only a published post matters
         add_action( 'edited_term',         [ $this, 'bust_sitemap_cache' ] );
         add_action( 'transition_post_status', [ $this, 'bust_on_unpublish' ], 10, 2 );
         add_filter( 'robots_txt',          [ $this, 'add_to_robots' ], 10, 2 );
@@ -48,6 +49,17 @@ class RankBixSEO_Sitemap {
         }
     }
 
+    /**
+     * Only a saved published post changes the sitemap. Opening "Add New" creates an auto-draft and
+     * autosaves fire save_post too; rebuilding every sitemap for those was wasted work.
+     * Unpublishing is handled by bust_on_unpublish().
+     */
+    public function bust_on_save( $post_id, $post = null ): void {
+        if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) return;
+        if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status ) return;
+        $this->bust_sitemap_cache();
+    }
+
     public function bust_sitemap_cache(): void {
         delete_transient( 'rankbix_seo_sitemap_xml' );
         delete_transient( 'rankbix_seo_sitemap_index_xml' );
@@ -68,6 +80,19 @@ class RankBixSEO_Sitemap {
         add_rewrite_rule( '^sitemap\\.xml/?$',                'index.php?rankbix_seo_sitemap=xml',                                     'top' );
         add_rewrite_rule( '^([a-z0-9_-]+)-sitemap\\.xml/?$', 'index.php?rankbix_seo_sitemap=sub&rankbix_seo_sitemap_type=$matches[1]', 'top' );
         add_rewrite_rule( '^html-sitemap/?$',                 'index.php?rankbix_seo_sitemap=html',                                    'top' );
+    }
+
+    /**
+     * If something flushed the rewrite rules while Rank Bix was not loaded (another plugin, a module
+     * toggle, a CLI command), sitemap_index.xml stops working until the next plugin update. Notice that
+     * and flush once. The check reads the already-loaded rules option, so it costs nothing.
+     */
+    public function maybe_restore_rewrite_rules(): void {
+        $rules = get_option( 'rewrite_rules' );
+        if ( ! is_array( $rules ) || isset( $rules['^sitemap_index\\.xml/?$'] ) ) return;
+        if ( get_transient( 'rankbix_seo_rules_restored' ) ) return;
+        set_transient( 'rankbix_seo_rules_restored', 1, HOUR_IN_SECONDS );
+        flush_rewrite_rules( false );
     }
 
     public function add_query_vars( array $vars ): array {
@@ -285,6 +310,8 @@ class RankBixSEO_Sitemap {
             $count = wp_count_posts( $pt );
             if ( empty( $count->publish ) ) continue;
 
+            // suppress_filters stays true on purpose: lastmod must not depend on the visitor's language or other query filters.
+            // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters
             $last    = get_posts( [ 'post_type' => $pt, 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 1, 'orderby' => 'modified', 'order' => 'DESC', 'suppress_filters' => true ] );
             $lastmod = ! empty( $last ) ? get_the_modified_date( 'c', $last[0] ) : gmdate( 'c' );
 

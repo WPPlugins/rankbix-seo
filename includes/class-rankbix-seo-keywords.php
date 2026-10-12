@@ -36,7 +36,7 @@ class RankBixSEO_Keywords {
             'text' => 'Keyword in URL slug',
         ];
 
-        $word_count = str_word_count( $content );
+        $word_count = RankBixSEO_ContentExtract::word_count( $content );
         $results[]  = [
             'pass' => $word_count >= 300,
             'text' => "Content length ($word_count words, aim for 300+)",
