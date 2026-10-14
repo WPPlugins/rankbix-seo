@@ -1,6 +1,6 @@
 <?php
 /**
- * Gutenberg block registration for FAQ Schema and HowTo Schema blocks.
+ * Gutenberg block registration: FAQ Schema, HowTo Schema, Breadcrumbs and Table of Contents.
  *
  * Both blocks use save: () => null (dynamic) so the render is always
  * controlled by PHP.  Schema data is injected automatically by
@@ -55,6 +55,38 @@ class RankBixSEO_Blocks {
             $ver
         );
 
+        // Breadcrumbs and Table of Contents blocks reuse the shortcodes, so they exist only while that module is on.
+        $site_blocks = array_filter( [
+            'breadcrumbs' => rankbix_seo_module( 'breadcrumbs' ),
+            'toc'         => rankbix_seo_module( 'toc' ),
+        ] );
+        if ( $site_blocks ) {
+            wp_register_script(
+                'rankbix-seo-site-blocks',
+                $url . 'site-blocks.js',
+                [ 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-i18n' ],
+                $ver,
+                false
+            );
+            wp_add_inline_script( 'rankbix-seo-site-blocks', 'window.rankbixSeoBlocks = ' . wp_json_encode( array_keys( $site_blocks ) ) . ';', 'before' );
+        }
+        if ( isset( $site_blocks['breadcrumbs'] ) ) {
+            register_block_type( 'rankbix-seo/breadcrumbs', [
+                'editor_script'   => 'rankbix-seo-site-blocks',
+                'editor_style'    => 'rankbix-seo-blocks-editor',
+                'render_callback' => [ $this, 'render_breadcrumbs' ],
+                'supports'        => [ 'html' => false, 'multiple' => false ],
+            ] );
+        }
+        if ( isset( $site_blocks['toc'] ) ) {
+            register_block_type( 'rankbix-seo/toc', [
+                'editor_script'   => 'rankbix-seo-site-blocks',
+                'editor_style'    => 'rankbix-seo-blocks-editor',
+                'render_callback' => [ $this, 'render_toc' ],
+                'supports'        => [ 'html' => false, 'multiple' => false ],
+            ] );
+        }
+
         register_block_type( 'rankbix-seo/faq', [
             'editor_script'   => 'rankbix-seo-faq-block',
             'editor_style'    => 'rankbix-seo-blocks-editor',
@@ -101,6 +133,20 @@ class RankBixSEO_Blocks {
     /* ------------------------------------------------------------------
      * Render callbacks  -  output clean semantic HTML on the frontend
      * ------------------------------------------------------------------ */
+
+    /** Same output as [rankbix_seo_breadcrumbs]. Works in block theme templates too. */
+    public function render_breadcrumbs(): string {
+        if ( ! shortcode_exists( 'rankbix_seo_breadcrumbs' ) ) return '';
+        $html = do_shortcode( '[rankbix_seo_breadcrumbs]' );
+        return '' === trim( $html ) ? '' : '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>';
+    }
+
+    /** Same output as [rankbix_seo_toc], using the post's Table of Contents settings. */
+    public function render_toc(): string {
+        if ( ! is_singular() || ! shortcode_exists( 'rankbix_seo_toc' ) ) return '';
+        $html = do_shortcode( '[rankbix_seo_toc]' );
+        return '' === trim( $html ) ? '' : '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>';
+    }
 
     /** @param array<string,mixed> $attrs */
     public function render_faq( array $attrs ): string {

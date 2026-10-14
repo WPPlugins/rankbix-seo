@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.4
+ * Version:     1.2.5
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.4' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.5' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -68,6 +68,7 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-dashboard-widget.php',
     'includes/class-rankbix-seo-multilingual.php',
     'includes/class-rankbix-seo-elementor.php',
+    'includes/class-rankbix-seo-settings-transfer.php',
 ];
 
 // First, before any module reads a setting: skip the database query for Rank Bix options this site never saved.
@@ -211,6 +212,7 @@ final class RankBixSEO {
         if ( rankbix_seo_module( 'cookiebar', false ) )     new RankBixSEO_CookieBar();
         if ( rankbix_seo_module( 'ai_content', false ) )    new RankBixSEO_AI_Content();
         if ( is_admin() )                                   RankBixSEO_AI_Providers::init();
+        if ( is_admin() )                                   RankBixSEO_Settings_Transfer::init();
 
         do_action( 'rankbix_seo_after_init' );
 

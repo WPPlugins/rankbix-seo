@@ -786,7 +786,7 @@ class RankBixSEO_Admin {
             'rankbix_seo_sitemap_enabled', 'rankbix_seo_sitemap_format', 'rankbix_seo_keyword_analysis',
             'rankbix_seo_img_alt_template', 'rankbix_seo_img_title_template',
             'rankbix_seo_twitter_site', 'rankbix_seo_fb_app_id',
-            'rankbix_seo_noindex_author', 'rankbix_seo_noindex_date', 'rankbix_seo_noindex_attachment',
+            'rankbix_seo_noindex_author', 'rankbix_seo_noindex_date', 'rankbix_seo_noindex_attachment', 'rankbix_seo_attachment_redirect', 'rankbix_seo_rss_source_link',
             'rankbix_seo_max_snippet', 'rankbix_seo_max_image_preview', 'rankbix_seo_max_video_preview',
             'rankbix_seo_org_type', 'rankbix_seo_org_name', 'rankbix_seo_org_url',
         ];
@@ -1893,6 +1893,7 @@ class RankBixSEO_Admin {
                 <?php submit_button( __( 'Save Settings', 'rankbix-seo' ), 'primary large', 'submit', false ); ?>
             </div>
         </form>
+        <?php RankBixSEO_Settings_Transfer::render_form(); ?>
         <?php do_action( 'rankbix_seo_settings_tab_panels' ); ?>
         <?php self::footer();
     }
@@ -2418,6 +2419,13 @@ class RankBixSEO_Admin {
                     </div>
                 </div>
             </div>
+            <div class="rankbix-seo-card">
+                <h3><?php esc_html_e( 'RSS Feed', 'rankbix-seo' ); ?></h3>
+                <p class="rankbix-seo-note"><?php esc_html_e( 'Some sites copy posts automatically from RSS feeds. A short line at the end of each feed item means those copies link back to your original post, so search engines can tell which one came first.', 'rankbix-seo' ); ?></p>
+                <div class="rankbix-seo-field">
+                    <label class="rankbix-seo-check-row"><input type="hidden" name="rankbix_seo_rss_source_link" value="0"><input type="checkbox" name="rankbix_seo_rss_source_link" value="1" <?php checked( get_option( 'rankbix_seo_rss_source_link', 0 ), '1' ); ?>> <?php esc_html_e( 'Add "The post ... appeared first on ..." with links to the end of each RSS item', 'rankbix-seo' ); ?></label>
+                </div>
+            </div>
         </div>
         <?php
     }
@@ -2931,6 +2939,11 @@ class RankBixSEO_Admin {
                     <label class="rankbix-seo-check-row"><input type="hidden" name="rankbix_seo_noindex_attachment" value="0"><input type="checkbox" name="rankbix_seo_noindex_attachment" value="1" <?php checked( get_option( 'rankbix_seo_noindex_attachment', 1 ), '1' ); ?>> <?php esc_html_e( 'Media attachment pages (/attachment/file-name/)', 'rankbix-seo' ); ?></label>
                 </div>
                 <div class="rankbix-seo-field">
+                    <label><strong><?php esc_html_e( 'Attachment Pages', 'rankbix-seo' ); ?></strong></label>
+                    <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'WordPress gives every uploaded image its own page with nothing on it but the image. Redirecting removes these thin pages from search and sends the visit to the content.', 'rankbix-seo' ); ?></div>
+                    <label class="rankbix-seo-check-row"><input type="hidden" name="rankbix_seo_attachment_redirect" value="0"><input type="checkbox" name="rankbix_seo_attachment_redirect" value="1" <?php checked( get_option( 'rankbix_seo_attachment_redirect', 0 ), '1' ); ?>> <?php esc_html_e( 'Redirect attachment pages to the post they belong to, or to the file when there is no post (301)', 'rankbix-seo' ); ?></label>
+                </div>
+                <div class="rankbix-seo-field">
                     <label><strong><?php esc_html_e( 'Search Snippet Controls', 'rankbix-seo' ); ?></strong></label>
                     <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'Tell Google how much of your content it may show in search results. Leave blank to use Google\'s defaults. Set to -1 to allow unlimited.', 'rankbix-seo' ); ?></div>
                     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
@@ -3243,6 +3256,8 @@ class RankBixSEO_Admin {
                     </div>
                 </div>
             </div>
+
+            <?php RankBixSEO_Settings_Transfer::render_card(); ?>
 
             <?php if ( class_exists( 'RankBixPro_Loader' ) ) : ?>
             <div class="rankbix-seo-card rbp-danger-zone">

@@ -2,9 +2,9 @@
 Contributors: sumitsingh
 Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
-Tested up to: 7.1.3
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.4
+Stable tag: 1.2.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -54,7 +54,7 @@ See exactly how your page will look in Google search results before you publish.
 * XML Sitemap with sitemap index and per post-type sub-sitemaps
 * Google News Sitemap
 * HTML Sitemap shortcode
-* Auto-ping search engines on publish via IndexNow
+* Auto-ping search engines on publish via IndexNow, plus bulk submit from the post list
 
 **Schema / Structured Data**
 
@@ -85,7 +85,11 @@ See exactly how your page will look in Google search results before you publish.
 * Canonical URLs
 * Robots.txt editor and URL tester
 * LLMs.txt for AI crawlers
-* Breadcrumbs shortcode and template function
+* Breadcrumbs block, shortcode and template function
+* Table of Contents block and shortcode
+* Redirect attachment pages to their post or file
+* Original source link in RSS feeds
+* Export and import all settings between sites
 * Header & Footer code injector - inject scripts, styles, and tracking codes into the head, body, or footer of every page
 * Cookie Bar - GDPR-compliant cookie consent with Google Consent Mode v2 and Matomo integration
 * Import from Yoast SEO, Rank Math, All in One SEO, and SEOPress
@@ -308,6 +312,21 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Changelog ==
 
+= 1.2.5 =
+
+**New Features**
+
+* **Export and import settings** - Settings > Tools has a new card that downloads all your Rank Bix settings as one file and imports them on another site. Useful for agencies setting up many sites, for moving a site, or for a backup before big changes. API keys, licence keys, your logo and default image choices, and scan results are never included. Header and footer code is only imported by users who are allowed to add raw HTML.
+* **Redirect attachment pages** - A new option in Settings > Robots & Indexing sends attachment pages (the page WordPress makes for every uploaded image) to the post the image belongs to, or to the file itself when it has no post, with a 301 redirect. This removes thousands of thin pages from search on older sites. Off by default.
+* **Breadcrumbs and Table of Contents blocks** - Both are now blocks in the editor, next to the FAQ and HowTo blocks, so they work in block themes and Full Site Editing templates without shortcodes. They use your existing breadcrumb settings and each post's Table of Contents settings, and only appear when that module is on.
+* **Bulk submit to IndexNow** - Select posts or pages in the list, choose Submit to IndexNow from Bulk actions, and all published items go to Bing, Yandex and other IndexNow search engines in one request. Handy after a migration or a big content update. Drafts and password-protected posts are skipped.
+* **Original source link in RSS** - A new option in Settings > Advanced adds "The post ... appeared first on ..." with links to the end of each RSS item, so sites that copy your feed link back to your original post. Off by default.
+
+**Improvements**
+
+* The Table of Contents no longer adds a second automatic table when the post already has a Table of Contents block, and its stylesheet now loads for the block too.
+* Page-by-page IndexNow pings work as before and still never slow down saving a post.
+
 = 1.2.4 =
 
 **New Features**
@@ -336,7 +355,8 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 * **Faster, more reliable AI calls** - All AI features now share one connection layer. A wrong API key fails straight away instead of retrying several models, model lists are cached for six hours instead of fetched on every editor visit, and retired default Groq models were replaced.
 * **AI posts built to score 80+** - The SEO title is fitted to the right length with the focus keyword near the start, the URL slug is built from the keyword, and a new "Cite one trusted external source" option adds one outbound link that is checked to exist before it is added.
 * **Modern AI Content screens** - Generate now has one composer with option chips and a live "This post will" summary. The progress timeline shows how long each step took. The queue card previews the publish dates and the number of AI requests before you add it. Content defaults has a side menu and an unsaved-changes bar.
-* **History & logs filters and pages** - Filter jobs by All, Queued, In progress, Done, Stopped or Cancelled, each with a count, 20 per page. Row buttons (Edit draft or Edit post, Log, Retry, Delete) share one design, and an open log is highlighted together with its row.
+* **History & logs filters and pages** - Filter jobs by All, Queued, In progress, Done, Stopped or Cancelled, each with a count, 20 per page. Row buttons (Edit draft or Edit post, Log, Retry, Delete) share one design, and an open log is highlighted together with its row. The When column shows when each post was written, or when a queued post is due, and each row follows the post's real status, so a published post offers Edit post instead of Edit draft.
+* **Clearer check messages** - The long sentences, transition words and keyword density checks in the post editor now use plainer wording.
 * **Separate text and image limits** - When an image provider runs out of quota (for example a free Gemini key with no image quota), only images pause and the text keeps being written. The log says exactly what to fix.
 
 
@@ -404,80 +424,12 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 * **Focus Keyword column removed from posts list** - The Focus Keyword column has been removed from the posts/pages list table to reduce clutter. The keyword is still used internally for all score and analysis calculations.
 * **TOC theming via CSS custom properties** - The Table of Contents block now uses CSS custom properties (`--toc-max-width`, `--toc-title-size`, `--toc-item-size`) for its layout and sizing, making site-level theme overrides simpler without needing to target deeply nested selectors.
 
-= 1.2.0 =
-
-**New: Complete UI Redesign with Sidebar Navigation**
-
-* **New sidebar navigation** - All plugin screens now share a persistent left-hand sidebar, giving you one-click access to Dashboard, Settings, Image SEO, Redirections, 404 Monitor, Schema Templates, Rank Tracker, and all other modules from any page
-* **Dashboard SEO Scores widget** - A new SEO Scores card on the dashboard shows a Good / OK / Poor breakdown of your published content, with a post-type switcher (Posts, Pages, and any custom post types) and direct View links that open the post list pre-filtered by score band
-* **Settings tabs reorganised** - Image SEO moved from the Advanced tab to General (where always-on core features live); AI Meta Generator API keys and model preferences moved from Advanced to Tools; 404 Monitor removed from Settings entirely (free) - access it directly via the sidebar link
-* **Image SEO template fix** - The %filename% variable now correctly resolves the original upload filename on newly uploaded images (previously fell back to the post title due to a WordPress hook timing issue where `_wp_attached_file` meta is written after `add_attachment` fires)
-
-= 1.1.15 =
-* Added: Sitemap post-type exclusions - choose which post types to include or exclude from your XML sitemap
-* Added: Split archive noindex controls - separately control noindex for author archives, date archives, and media attachment pages
-* Added: Organization / Person Knowledge Graph schema - output JSON-LD on your homepage to power Google Knowledge Panels
-* Added: Global robots snippet controls - set max-snippet, max-image-preview, and max-video-preview directives site-wide
-* Added: Facebook App ID and Twitter/X site handle settings for Open Graph and Twitter Cards
-* Fixed: Duplicate redirect entries when the same source URL is saved more than once
-* Fixed: Auto-created redirects causing double-prefix URLs on subdirectory installs
-* Fixed: Bulk delete on Redirections page returning "No IDs provided" error
-* Fixed: 404 Monitor prune lock now set before the COUNT query to prevent excessive database queries
-* Fixed: Pagination offset computed before page clamp, causing empty results on out-of-range page numbers
-
-= 1.1.14 =
-
-**New Features**
-
-* **Breadcrumbs module - complete rewrite** - The breadcrumb trail builder has been rebuilt from the ground up as a shared static method (`build_trail()`) used by both the visual renderer and JSON-LD schema output, ensuring they never drift out of sync. The trail now handles WooCommerce products (shop page + deepest product category ancestors), standard blog posts (blog archive page + category ancestors), hierarchical pages (all page ancestors), custom post types (archive link + first hierarchical taxonomy path), taxonomy archives (term ancestors for nested categories/tags), date archives (year, month, day with linked parent levels), search results, 404 pages, and author archives. All breadcrumb links include `aria-current="page"` on the final item for accessibility and Google compliance.
-* **Breadcrumbs - dedicated Settings tab** - A new Breadcrumbs tab appears in Settings when the module is active. It is automatically hidden when the module is disabled and the settings page redirects to General. The tab provides Display Settings (separator field with quick-pick buttons for common characters, home label, prefix text, include archive page toggle) and a Usage card with the PHP function and shortcode reference.
-
-**Improvements**
-
-* **Settings - Robots & Indexing tab reordered** - The robots.txt editor and LLMs.txt cards now appear at the top of the tab, with the noindex settings card below. Files that are actively served take visual priority over indexing directives.
-* **Features page - Configure links** - All modules on the Features page now show a Configure link pointing directly to their relevant settings section: Breadcrumbs to `#breadcrumbs`, IndexNow to `#tools`, LLMs.txt to `#robots`, Robots to `#robots`. Modules with no dedicated settings section show an Active badge only.
-* **Tools tab - IndexNow key file link** - The "Key file served at: /hash.txt" label has been replaced with "Key file: View key file" to avoid repeating the key hash that is already shown above.
-* **Bulk Editor - private posts excluded** - Private posts and non-navigable post types (Elementor templates, JetEngine templates, etc.) are now excluded from all Bulk Editor queries, the post count, the status dropdown, and the Average SEO Score calculation.
-* **Breadcrumb CSS - CSS custom properties** - Frontend styles now use CSS custom properties (`--rbs-bc-link`, `--rbs-bc-current`, `--rbs-bc-sep-color`, `--rbs-bc-size`) with defaults, making Pro style overrides possible without modifying the stylesheet. Font size unified to 16px (14px on mobile). Elementor kit override compatibility added via `!important` on color and font-size declarations.
-* **Meta title - archive pages** - Post type archives, date archives (year/month/day), and author archives now generate proper titles. Previously post type archive pages fell through to the `else` branch returning only the site name.
-* **Meta title - template variable resolution** - `%post_title%` in a taxonomy title template now resolves to the term title instead of showing literally when called without a post object. All remaining unresolved `%variable%` placeholders are automatically stripped after replacement so they never appear in the browser tab.
-* **Meta description - archive and search pages** - Meta descriptions are now generated for post type archives (using the post type description), author archives (using the author bio), and search result pages (a "Search results for: query" string). Previously these pages output no description at all.
-
-**Bug Fixes**
-
-* **Error with Yoast SEO** - `RankBixSEO_TOC::add_heading_ids()` and `maybe_auto_insert()` declared a strict `string` type on the `$content` parameter. Yoast SEO calls `get_the_excerpt()` internally which triggers the `the_content` filter with `null`, causing a fatal TypeError. Both methods now accept `?string` (nullable) and return early safely.
-* **Title template `%post_title%` not replaced on archives** - When a taxonomy title template was saved containing `%post_title%`, it was passed through `resolve_template()` with a null post object, leaving the placeholder literal in the browser title.
-* **Post type archives showing only site name** - `get_title()` had no `is_post_type_archive()` branch, so post type archive pages returned only `get_bloginfo('name')` instead of the archive title.
-* **Dashboard widget - false homepage title alert on static front page** - The "Homepage SEO title is not set" alert in the dashboard widget checked only the global `rankbix_seo_home_title` option. When WordPress is configured to use a static page as the front page, the SEO title lives in the page's own post meta (`_rankbix_seo_title`), not the global option. The widget now checks post meta for static front pages, suppressing the alert when the title is set on the page itself. The alert link also now points directly to the page editor rather than General settings.
-
-= 1.1.13 =
-
-**New Features**
-
-* **Elementor SEO panel** - A dedicated SEO tab now appears in the Elementor editor sidebar alongside the Elements and Globals tabs. The panel includes a live Google SERP preview card (showing the post's OG image or featured image thumbnail, URL breadcrumb, title, and description - all updating in real time as you type), an SEO Title field, a Meta Description field, a Focus Keyword field, and an Advanced tab with Canonical URL, Robots directives (noindex, nofollow, noarchive, nosnippet), and a Cornerstone Content flag. All fields save automatically when you click Elementor's own Update button - no separate save action needed. The panel is hidden for Elementor template post types (elementor_library, landing pages, floating buttons) where per-post SEO data is not applicable. If an AI provider key is configured in Settings, a Generate button appears next to the SEO Title and Meta Description fields to produce AI-written copy using the post title, content, and focus keyword.
-* **Bulk Editor - AI generation** - A "Generate SEO for selected" button appears in the Bulk Editor toolbar when one or more rows are checked. Clicking it processes each selected row in sequence, filling any empty SEO Title, Meta Description, and Focus Keyword fields. If an AI provider key is configured it generates copy using the post title and cleaned page content; otherwise it derives values from the post title and first paragraph. Existing field values are never overwritten. Each processed row pulses blue while in progress, turns green when filled by AI, or yellow when filled from page content, so progress is visible throughout.
-
-**Improvements**
-
-* **Character count colour logic** - The character progress bar and counter on SEO Title (optimal 30-60 chars) and Meta Description (optimal 120-160 chars) fields now use three distinct states: yellow when the text is too short to be effective, green when it is within the recommended range, and red when it exceeds the limit. Previously the bar turned green as soon as any character was entered, making it impossible to tell whether the length was actually useful.
-* **Homepage SEO - static front page notice** - When WordPress is configured to use a static page as the front page (Settings > Reading), the Homepage SEO section in the plugin's General settings now displays a notice explaining that the page's SEO fields should be edited directly on that page, with a button to open it for editing. Only the Title Separator field remains visible in this state, as it applies site-wide rather than to the front page specifically.
-* **Bulk Editor - per-page 30-row option** - The rows-per-page selector now includes a 30-row option alongside the existing 20, 50, 100, and 200 options. The default is 20 rows per page.
-* **AI content cleaning** - Shortcodes and excess whitespace are stripped from post content before it is sent to an AI provider or used for content-based fallback generation. This prevents raw shortcode tags such as `[pfc id="62"]` from appearing in generated copy.
-* **WordPress core sitemap suppressed** - When the Rank Bix SEO sitemap module is active, WordPress's built-in sitemap (`/wp-sitemap.xml`) is now automatically disabled. Having two sitemaps active at once causes duplicate URLs and confuses search engine crawlers. If the sitemap module is turned off, the WordPress default comes back as normal.
-
-**Bug Fixes**
-
-* **Noindex checkbox out of sync between tabs** - The meta box has a "Noindex this page" checkbox on the SEO tab and a separate noindex checkbox in the Robots grid on the Advanced tab. Both write to the same meta key but were independent in the UI - unchecking one while the other (on a hidden tab) remained checked meant the meta was saved as noindex even though the user had explicitly unchecked it. Both checkboxes now sync instantly when either is changed.
-
-= 1.1.12 =
-
-**Bug Fixes**
-
-* **Duplicate Page - page builder CSS regeneration** - When duplicating a page built with Elementor, Beaver Builder, Bricks, Oxygen, or Divi, the builder's cached CSS (tied to the original post ID) was copied to the duplicate. The builder then skipped regeneration and served stale or mismatched styles on the new post. The CSS cache meta keys (`_elementor_css`, `_fl_builder_cache_ver`, `_bricks_page_styles`, `ct_css_style`, `_et_pb_css`) are now excluded from the duplicate copy, forcing each builder to generate clean, post-ID-correct CSS on first open.
-
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.5 =
+Recommended update. Export and import your settings between sites, redirect thin attachment pages, Breadcrumbs and Table of Contents blocks, bulk IndexNow submit and an RSS source link.
 
 = 1.2.4 =
 Recommended update. New AI Content module writes SEO-ready draft posts with your own AI key, one at a time or on a schedule. Also adds a Getting Started checklist, a welcome tour, an OpenAI-compatible provider option and much faster page loads.

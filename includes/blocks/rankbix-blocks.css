@@ -308,3 +308,9 @@
 }
 
 .rankbix-seo-howto-step-desc p:last-child { margin-bottom: 0; }
+
+/* Editor placeholders for the Breadcrumbs and Table of Contents blocks */
+.rbx-site-block { border: 1px dashed #c3cfe2; border-radius: 6px; padding: 12px 14px; background: #f8faff; font-size: 13px; line-height: 1.5; }
+.rbx-site-block-title { font-weight: 600; color: #1e293b; }
+.rbx-site-block-sample { margin-top: 6px; color: #016AEA; }
+.rbx-site-block-note { margin-top: 6px; color: #64748b; }

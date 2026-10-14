@@ -15,7 +15,7 @@ class RankBixSEO_TOC {
         $post = get_queried_object();
         if ( ! $post instanceof WP_Post ) return;
         $auto      = get_post_meta( $post->ID, '_rankbix_seo_toc_enabled', true ) === '1';
-        $shortcode = has_shortcode( $post->post_content, 'rankbix_seo_toc' );
+        $shortcode = has_shortcode( $post->post_content, 'rankbix_seo_toc' ) || has_block( 'rankbix-seo/toc', $post );
         if ( $auto || $shortcode ) {
             $collapsible = get_post_meta( $post->ID, '_rankbix_seo_toc_collapsible', true ) === '1';
             add_action( 'wp_enqueue_scripts', function () use ( $collapsible ) {
@@ -71,7 +71,7 @@ class RankBixSEO_TOC {
         global $post;
         if ( ! $post ) return $content;
         if ( get_post_meta( $post->ID, '_rankbix_seo_toc_enabled', true ) !== '1' ) return $content;
-        if ( has_shortcode( $content, 'rankbix_seo_toc' ) ) return $content;
+        if ( has_shortcode( $content, 'rankbix_seo_toc' ) || has_block( 'rankbix-seo/toc', $post ) ) return $content;
         $title = get_post_meta( $post->ID, '_rankbix_seo_toc_title', true ) ?: 'Table of Contents';
         $cols  = (int) ( get_post_meta( $post->ID, '_rankbix_seo_toc_columns', true ) ?: 1 );
         $coll  = get_post_meta( $post->ID, '_rankbix_seo_toc_collapsible', true ) === '1';

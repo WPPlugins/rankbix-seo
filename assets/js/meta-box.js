@@ -858,14 +858,14 @@
         var checks = [
             { pass: flesch >= 60,      type: 'reading_ease',       text: 'Reading ease score: ' + flesch + ' (' + grade + ')',                                                         examples: [] },
             { pass: avgWords <= 20,    type: 'avg_sentence_length', text: 'Average sentence length: ' + Math.round(avgWords) + ' words' + (avgWords > 20 ? ' (aim for under 20)' : ''), examples: [] },
-            { pass: longSents === 0,   type: 'long_sentences',      text: 'Long sentences (>20 words): ' + longSents + (longSents > 0 ? ' found' : ' — good'),                          examples: longSentExamples },
+            { pass: longSents === 0,   type: 'long_sentences',      text: 'Long sentences (>20 words): ' + longSents + (longSents > 0 ? ' found' : ' (good)'),                          examples: longSentExamples },
             { pass: passiveCount <= 2, type: 'passive_voice',       text: 'Passive voice: ' + passiveCount + ' instances' + (passiveCount > 2 ? ' (try to reduce)' : ''),               examples: passiveExamples },
-            { pass: transitWords >= 3, type: 'transition_words',    text: 'Transition words: ' + transitWords + (transitWords < 3 ? ' (add more for flow)' : ' — good'),               examples: [] },
+            { pass: transitWords >= 3, type: 'transition_words',    text: 'Transition words: ' + transitWords + (transitWords < 3 ? ' (add more for flow)' : ' (good)'),               examples: [] },
         ];
 
         if (kwDensity !== null) {
             var density = parseFloat(kwDensity);
-            checks.push({ pass: density >= 0.5 && density <= 2.5, type: 'keyword_density', text: 'Keyword density: ' + kwDensity + '%' + (density < 0.5 ? ' (too low)' : (density > 2.5 ? ' (too high — keyword stuffing risk)' : ' — good')), examples: [] });
+            checks.push({ pass: density >= 0.5 && density <= 2.5, type: 'keyword_density', text: 'Keyword density: ' + kwDensity + '%' + (density < 0.5 ? ' (too low)' : (density > 2.5 ? ' (too high, risk of keyword stuffing)' : ' (good)')), examples: [] });
         }
 
         if (checksEl) {

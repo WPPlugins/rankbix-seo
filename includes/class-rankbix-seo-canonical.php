@@ -6,6 +6,62 @@ class RankBixSEO_Canonical {
     public function __construct() {
         remove_action( 'wp_head', 'rel_canonical' );
         add_action( 'wp_head', [ $this, 'output_canonical' ], 2 );
+        add_action( 'template_redirect', [ $this, 'maybe_redirect_attachment' ], 1 );
+        add_filter( 'the_content_feed', [ $this, 'add_feed_source_link' ] );
+        add_filter( 'the_excerpt_rss',  [ $this, 'add_feed_source_link' ] );
+    }
+
+    /**
+     * Sites that copy posts from the RSS feed copy this line too, so the copy links back to the original.
+     * Only runs inside feeds, and only when the setting is on.
+     */
+    public function add_feed_source_link( $content ) {
+        if ( ! is_feed() || ! get_option( 'rankbix_seo_rss_source_link', 0 ) ) return $content;
+        $post = get_post();
+        if ( ! $post instanceof WP_Post ) return $content;
+        $line = sprintf(
+            /* translators: 1: link to the post, 2: link to the site */
+            __( 'The post %1$s appeared first on %2$s.', 'rankbix-seo' ),
+            '<a href="' . esc_url( get_permalink( $post ) ) . '">' . esc_html( get_the_title( $post ) ) . '</a>',
+            '<a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html( get_bloginfo( 'name' ) ) . '</a>'
+        );
+        /**
+         * Filter the "appeared first on" line added to RSS items. Return an empty string to add nothing.
+         *
+         * @param string  $line HTML line.
+         * @param WP_Post $post The post in the feed.
+         */
+        $line = (string) apply_filters( 'rankbix_seo_rss_source_link', $line, $post );
+        return '' === $line ? $content : $content . '<p>' . $line . '</p>';
+    }
+
+    /**
+     * Attachment pages are thin pages with one image. When the setting is on, send visitors and
+     * search engines to the post the file belongs to, or to the file itself when it has no published parent.
+     */
+    public function maybe_redirect_attachment(): void {
+        if ( ! is_attachment() || ! get_option( 'rankbix_seo_attachment_redirect', 0 ) ) return;
+        $attachment = get_queried_object();
+        if ( ! $attachment instanceof WP_Post ) return;
+
+        $parent = $attachment->post_parent ? get_post( $attachment->post_parent ) : null;
+        if ( $parent instanceof WP_Post && 'publish' === $parent->post_status && ! post_password_required( $parent ) ) {
+            $url = get_permalink( $parent );
+        } else {
+            $url = wp_get_attachment_url( $attachment->ID );
+        }
+        /**
+         * Filter where an attachment page redirects to. Return an empty string to keep the page.
+         *
+         * @param string|false $url        Target URL.
+         * @param WP_Post      $attachment The attachment.
+         */
+        $url = apply_filters( 'rankbix_seo_attachment_redirect_url', $url, $attachment );
+        if ( $url ) {
+            // Not wp_safe_redirect(): media is often served from a CDN or offload host, which it would refuse.
+            wp_redirect( $url, 301, 'Rank Bix SEO' ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- URL comes from WordPress (permalink or attachment URL)
+            exit;
+        }
     }
 
     public function output_canonical(): void {
