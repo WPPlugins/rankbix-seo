@@ -2109,3 +2109,125 @@
 /* Settings > General: title + description template per post type */
 .rbs-tpl-pair .rbs-tpl-sub { display: block; margin: 8px 0 4px; font-size: 11px; font-weight: 600; color: #646970; text-transform: uppercase; letter-spacing: .04em; }
 .rbs-tpl-pair .rankbix-seo-field-label-strong + .rbs-tpl-sub { margin-top: 2px; }
+
+/* ── Dashboard: top section (score + what to fix next) ─────────── */
+.rbs-hero { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); padding: 0; overflow: hidden; margin-top: 8px; }
+.rbs-hero-score { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 20px; border-right: 1px solid #e5e7eb; background: linear-gradient(180deg, #f7f9fc, #fff); text-align: center; }
+.rbs-ring { position: relative; width: 152px; height: 152px; }
+.rbs-ring svg { display: block; transform: rotate(-90deg); }
+.rbs-ring-track { fill: none; stroke: #e5e7eb; stroke-width: 12; }
+.rbs-ring-fill { fill: none; stroke-width: 12; stroke-linecap: round; stroke: #94a3b8; }
+.rbs-ring--good .rbs-ring-fill { stroke: #16a34a; }
+.rbs-ring--ok   .rbs-ring-fill { stroke: #d97706; }
+.rbs-ring--poor .rbs-ring-fill { stroke: #dc2626; }
+.rbs-ring-val { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.rbs-ring-num { font-size: 42px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: #1d2327; font-variant-numeric: tabular-nums; }
+.rbs-ring-of { font-size: 11.5px; color: #646970; margin-top: 2px; }
+.rbs-trend { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+.rbs-trend--up   { background: #e8f6ee; color: #15803d; }
+.rbs-trend--down { background: #fbeaea; color: #b32d2e; }
+.rbs-hero-spark { display: block; max-width: 100%; height: auto; }
+.rbs-spark-area { fill: #016AEA; opacity: .1; }
+.rbs-spark-line { fill: none; stroke: #016AEA; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.rbs-spark-dot  { fill: #016AEA; }
+.rbs-hero-caption { margin: 0; font-size: 12px; color: #646970; line-height: 1.5; }
+.rbs-hero-caption a { white-space: nowrap; }
+.rbs-hero-fixes { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rbs-hero-lede { margin: 0 0 2px; font-size: 16px; font-weight: 600; color: #1d2327; line-height: 1.35; }
+.rbs-fix { display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 12px 10px 0; border: 1px solid #eef1f6; border-radius: 10px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.rbs-fix:hover { border-color: #c9d7ef; box-shadow: 0 2px 8px rgba(16, 24, 40, .06); }
+.rbs-fix-bar { align-self: stretch; border-radius: 10px 0 0 10px; background: #016AEA; }
+.rbs-fix--high .rbs-fix-bar { background: #dc2626; }
+.rbs-fix--mid  .rbs-fix-bar { background: #d97706; }
+.rbs-fix-body strong { display: block; font-size: 13px; color: #1d2327; }
+.rbs-fix-body span { display: block; font-size: 12px; color: #646970; margin-top: 1px; }
+.rbs-fix-cta.button { white-space: nowrap; }
+.rbs-fix-more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: #016AEA; padding: 2px 0 6px; }
+.rbs-fix-more[open] { display: flex; flex-direction: column; gap: 10px; }
+.rbs-hero-clear { display: flex; gap: 14px; align-items: center; color: #16a34a; height: 100%; }
+.rbs-hero-clear p { margin: 2px 0 0; color: #646970; font-size: 13px; }
+@media (max-width: 960px) {
+    .rbs-hero { grid-template-columns: minmax(0, 1fr); }
+    .rbs-hero-score { border-right: 0; border-bottom: 1px solid #e5e7eb; }
+}
+@media (max-width: 600px) {
+    .rbs-fix { grid-template-columns: 4px minmax(0, 1fr); }
+    .rbs-fix-cta.button { grid-column: 2; justify-self: start; }
+}
+
+/* ── Dashboard: compact stats ───────────────────────────────────── */
+.rbs-dash-stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); text-align: left; margin-top: 0; }
+.rbs-dash-stat { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 14px 16px; border-top-width: 1px; border-left: 3px solid var(--rbs-accent, #016AEA); }
+.rbs-dash-stat-icon { grid-row: 1 / span 2; width: 36px; height: 36px; border-radius: 10px; margin: 0; }
+.rbs-dash-stat-svg { width: 17px; height: 17px; }
+.rbs-dash-stat-num { font-size: 22px; margin: 0; color: #1d2327; font-variant-numeric: tabular-nums; }
+.rbs-dash-stat--warn .rbs-dash-stat-num { color: #b45309; }
+.rbs-dash-stat-lbl { font-size: 10.5px; }
+.rbs-dash-stat--link:hover { transform: none; box-shadow: 0 4px 12px rgba(16, 24, 40, .08); border-color: #c9d7ef; border-left-color: var(--rbs-accent, #016AEA); }
+
+/* ── Dashboard: module status as chips ──────────────────────────── */
+.rbs-dash-mod-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.rbs-dash-mod-item { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 9px; border: 1px solid #e5e7eb; border-radius: 999px; background: #fff; font-size: 12.5px; }
+.rbs-dash-mod-item--off { opacity: 1; color: #8a9099; background: #f7f8fa; }
+.rbs-dash-mod-item--off .rbs-dash-mod-svg { color: #a7aaad; }
+.rbs-dash-mod-badge { font-size: 0; width: 7px; height: 7px; border-radius: 50%; background: #16a34a; padding: 0; margin-left: 2px; }
+.rbs-dash-mod-item--off .rbs-dash-mod-badge { background: #c3c4c7; }
+
+/* ── Search (Ctrl K) on every Rank Bix page ─────────────────────── */
+.rbs-cmd kbd { font: 600 10.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; border: 1px solid #dcdcde; border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: #f6f7f7; color: #646970; }
+.rbs-cmd-scrim { position: fixed; inset: 0; background: rgba(15, 20, 27, .45); z-index: 100000; display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; }
+.rbs-cmd-scrim[hidden] { display: none; }
+.rbs-cmd { width: min(580px, 100%); background: #fff; border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, .28); overflow: hidden; }
+.rbs-cmd-in { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #e5e7eb; color: #646970; }
+.rbs-cmd-in input[type="search"] { flex: 1; border: 0; box-shadow: none; outline: 0; font-size: 15px; padding: 4px 0; background: none; min-height: 0; }
+.rbs-cmd-in input[type="search"]:focus { box-shadow: none; }
+.rbs-cmd ul { list-style: none; margin: 0; padding: 6px; max-height: 340px; overflow: auto; }
+.rbs-cmd li { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.rbs-cmd li .rbs-cmd-where { margin-left: auto; color: #646970; font-size: 11.5px; white-space: nowrap; }
+.rbs-cmd li.is-sel { background: #e8f1fe; }
+.rbs-cmd li.is-sel .rbs-cmd-what { color: #016AEA; font-weight: 600; }
+.rbs-cmd .rbs-cmd-empty { color: #646970; justify-content: center; cursor: default; padding: 18px; }
+.rbs-cmd-foot { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid #e5e7eb; background: #f7f9fc; color: #646970; font-size: 11.5px; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .rbs-ring-fill { transition: stroke-dashoffset 1s cubic-bezier(.2, .8, .2, 1); }
+}
+.wp-core-ui .rbs-dash-stat { border-top-color: #e5e7eb; }
+
+/* Page header tools: search field and light / dark switch */
+.rbs-head-tools { float: right; display: flex; align-items: center; gap: 10px; margin: 2px 0 0 12px; }
+.rbs-search-field, .rbs-theme-btn { display: inline-flex; align-items: center; gap: 9px; height: 34px; padding: 0 10px 0 12px; border: 1px solid #e5e7eb; border-radius: 9px; background: #fff; color: #646970; font: 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; cursor: pointer; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); transition: border-color .15s, color .15s; }
+.rbs-search-field { min-width: 240px; }
+.rbs-search-field kbd { margin-left: auto; font: 600 10.5px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; border: 1px solid #dcdcde; border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: #f6f7f7; color: #646970; }
+.rbs-search-field:hover, .rbs-theme-btn:hover { border-color: #016AEA; color: #016AEA; }
+.rbs-search-field:focus-visible, .rbs-theme-btn:focus-visible { outline: 2px solid #016AEA; outline-offset: 2px; }
+.rbs-theme-btn { padding: 0 12px; color: #3c434a; }
+.rbs-theme-sun { display: none; }
+body.rbs-theme-dark .rbs-theme-sun { display: block; }
+body.rbs-theme-dark .rbs-theme-moon { display: none; }
+@media (max-width: 782px) {
+    .rbs-head-tools { float: none; margin: 0 0 12px; }
+    .rbs-search-field { min-width: 0; flex: 1; }
+}
+
+/* Section the search jumped to: a short blue glow so the eye lands on it */
+.rbs-focus-flash { box-shadow: 0 0 0 3px rgba(1, 106, 234, .55) !important; border-radius: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+    .rbs-focus-flash { animation: rbs-focus-fade 2.6s ease-out forwards; }
+    @keyframes rbs-focus-fade { 0%, 45% { box-shadow: 0 0 0 3px rgba(1, 106, 234, .55); } 100% { box-shadow: 0 0 0 3px rgba(1, 106, 234, 0); } }
+}
+
+/* Dashboard widgets grid: full width by default, paired cards side by side */
+.rbs-dash-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-bottom: 16px; }
+.rbs-dash-grid:not(:has(> *)) { display: none; }
+.rbs-dash-grid > * { grid-column: 1 / -1; margin: 0 !important; min-width: 0; }
+.rbs-dash-grid > .rbp-coverage-card,
+.rbs-dash-grid > .rbp-scores-card { grid-column: auto; align-self: stretch; }
+.rbs-dash-grid:not(:has(> .rbp-scores-card)) > .rbp-coverage-card,
+.rbs-dash-grid:not(:has(> .rbp-coverage-card)) > .rbp-scores-card { grid-column: 1 / -1; }
+@media (max-width: 1100px) {
+    .rbs-dash-grid > .rbp-coverage-card, .rbs-dash-grid > .rbp-scores-card { grid-column: 1 / -1; }
+}
+.rbs-dash-grid > .rbp-coverage-card .rbs-dash-health { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rbs-dash-grid > .rbp-coverage-card .rbs-cov-label { font-size: 10px; text-align: center; line-height: 1.3; }
+@media (max-width: 600px) { .rbs-dash-grid > .rbp-coverage-card .rbs-dash-health { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

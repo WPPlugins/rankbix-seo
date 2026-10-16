@@ -49,6 +49,9 @@ class RankBixSEO_Admin {
         add_action( 'wp_ajax_rankbix_seo_onboarding_step_done', [ $this, 'ajax_onboarding_step_done' ] );
         add_action( 'wp_ajax_rankbix_seo_tour_done',            [ $this, 'ajax_tour_done' ] );
         add_action( 'rankbix_seo_page_intro_actions',            [ $this, 'render_tour_button' ] );
+        add_action( 'rankbix_seo_page_intro_actions',            [ $this, 'render_head_tools' ], 5 );
+        add_filter( 'admin_body_class',                          [ $this, 'body_class' ] );
+        add_action( 'wp_ajax_rankbix_seo_set_theme',             [ $this, 'ajax_set_theme' ] );
         add_action( 'wp_ajax_rankbix_seo_reset_settings',      [ $this, 'ajax_reset_settings' ] );
         add_action( 'wp_ajax_rankbix_seo_delete_all_data',      [ $this, 'ajax_delete_all_data' ] );
         add_action( 'wp_ajax_rankbix_seo_generate_robots',      [ $this, 'ajax_generate_robots' ] );
@@ -96,6 +99,170 @@ class RankBixSEO_Admin {
         if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Unauthorized', 403 );
         update_user_meta( get_current_user_id(), 'rankbix_seo_tour_done', 1 );
         wp_send_json_success();
+    }
+
+    /** Rank Bix search (press /) and the light / dark switch, at the right of each Rank Bix page header. */
+    public function render_head_tools(): void {
+        if ( ! wp_script_is( 'rankbix-seo-command', 'enqueued' ) ) return; // only where the scripts loaded
+        $dark = self::is_dark();
+        echo '<div class="rbs-head-tools">';
+        echo '<button type="button" class="rbs-search-field" data-rbs-cmd-open aria-keyshortcuts="/" title="' . esc_attr__( 'Search Rank Bix screens and settings (press /)', 'rankbix-seo' ) . '">';
+        echo '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+        echo '<span>' . esc_html__( 'Search Rank Bix', 'rankbix-seo' ) . '</span>';
+        echo '<kbd>/</kbd>';
+        echo '</button>';
+        echo '<button type="button" class="rbs-theme-btn" data-rbs-theme aria-pressed="' . ( $dark ? 'true' : 'false' ) . '" title="' . esc_attr__( 'Switch between light and dark', 'rankbix-seo' ) . '">';
+        echo '<svg class="rbs-theme-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+        echo '<svg class="rbs-theme-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+        echo '<span class="rbs-theme-label">' . esc_html( $dark ? __( 'Light', 'rankbix-seo' ) : __( 'Dark', 'rankbix-seo' ) ) . '</span>';
+        echo '</button>';
+        echo '</div>';
+    }
+
+    /** True when the current user picked the dark look for Rank Bix screens. */
+    public static function is_dark(): bool {
+        return 'dark' === get_user_meta( get_current_user_id(), 'rankbix_seo_admin_theme', true );
+    }
+
+    public function body_class( string $classes ): string {
+        return $this->is_our_page() && self::is_dark() ? $classes . ' rbs-theme-dark' : $classes;
+    }
+
+    public function ajax_set_theme(): void {
+        check_ajax_referer( 'rankbix_seo_theme', 'nonce' );
+        if ( ! current_user_can( 'read' ) ) wp_send_json_error( 'Unauthorized', 403 );
+        $theme = 'dark' === sanitize_key( wp_unslash( $_POST['theme'] ?? '' ) ) ? 'dark' : 'light';
+        if ( 'dark' === $theme ) update_user_meta( get_current_user_id(), 'rankbix_seo_admin_theme', 'dark' );
+        else delete_user_meta( get_current_user_id(), 'rankbix_seo_admin_theme' );
+        wp_send_json_success( $theme );
+    }
+
+    /**
+     * Everything the search can jump to: each Rank Bix screen in the menu, each settings tab and the
+     * settings people look for most, with words they might type. Only screens this site has are listed.
+     */
+    private function command_items(): array {
+        global $submenu;
+        $items = [];
+        $pages = [];
+        foreach ( (array) ( $submenu['rankbix-seo'] ?? [] ) as $entry ) {
+            if ( empty( $entry[2] ) || ! current_user_can( $entry[1] ?? 'manage_options' ) ) continue;
+            $slug  = (string) $entry[2];
+            $title = trim( preg_replace( '/\s*\d+\s*$/', '', wp_strip_all_tags( (string) $entry[0] ) ) );
+            if ( '' === $title || isset( $pages[ $slug ] ) ) continue;
+            $pages[ $slug ] = true;
+            $url = false !== strpos( $slug, '.php' ) || 0 === strpos( $slug, 'http' ) ? $slug : admin_url( 'admin.php?page=' . $slug );
+            $items[] = [ 't' => $title, 'w' => __( 'Screen', 'rankbix-seo' ), 'u' => $url, 's' => 1 ];
+        }
+        // Deep entries: a tab of a screen, or one section of it. 'f' is the heading the search scrolls to and highlights.
+        $add = static function ( string $label, string $where, string $url, string $words = '', string $focus = '' ) use ( &$items ): void {
+            $item = [ 't' => $label, 'w' => $where, 'u' => $url, 'k' => $words ];
+            if ( '' !== $focus ) $item['f'] = $focus;
+            $items[] = $item;
+        };
+        $settings = admin_url( 'admin.php?page=rankbix-seo-settings' );
+        $set      = static function ( string $tab, string $focus = '' ) use ( $settings ): string {
+            return '' === $focus ? $settings . '#' . $tab : add_query_arg( 'rbs_focus', rawurlencode( $focus ), $settings ) . '#' . $tab;
+        };
+        $tab_name = [
+            'general' => __( 'Settings › General', 'rankbix-seo' ), 'social' => __( 'Settings › Social', 'rankbix-seo' ),
+            'local' => __( 'Settings › Local Business', 'rankbix-seo' ), 'sitemap' => __( 'Settings › Sitemap', 'rankbix-seo' ),
+            'breadcrumbs' => __( 'Settings › Breadcrumbs', 'rankbix-seo' ), 'advanced' => __( 'Settings › Advanced', 'rankbix-seo' ),
+            'robots' => __( 'Settings › Robots & Indexing', 'rankbix-seo' ), 'tools' => __( 'Settings › Tools', 'rankbix-seo' ),
+        ];
+        foreach ( $tab_name as $tab => $where ) {
+            $mod = [ 'sitemap' => 'sitemap', 'breadcrumbs' => 'breadcrumbs' ][ $tab ] ?? '';
+            if ( $mod && ! rankbix_seo_module( $mod ) ) continue;
+            $add( $where, __( 'Settings tab', 'rankbix-seo' ), $set( $tab ), 'settings options' );
+        }
+        // [ label, tab, focus heading, search words, module or '' ]
+        $sections = [
+            [ __( 'Homepage SEO title and description', 'rankbix-seo' ), 'general', 'Homepage SEO', 'home front page meta', '' ],
+            [ __( 'Title separator', 'rankbix-seo' ), 'general', 'Title Separator', 'dash pipe', '' ],
+            [ __( 'Content analysis (focus keyword)', 'rankbix-seo' ), 'general', 'Content Analysis', 'keyword score checks', '' ],
+            [ __( 'Title and description templates', 'rankbix-seo' ), 'general', 'Title & Description Templates', 'meta automatic post type variables', '' ],
+            [ __( 'SEO box: which post types', 'rankbix-seo' ), 'general', 'SEO Meta Box - Post Types', 'meta box enable custom post type', '' ],
+            [ __( 'Image alt and title templates', 'rankbix-seo' ), 'general', 'Image SEO', 'alt text title upload filename', '' ],
+            [ __( 'Admin toolbar', 'rankbix-seo' ), 'general', 'Admin Toolbar', 'admin bar score badge alerts', '' ],
+            [ __( 'Open Graph and Twitter / X cards', 'rankbix-seo' ), 'social', 'Open Graph', 'og facebook twitter x card default share image', '' ],
+            [ __( 'Social accounts', 'rankbix-seo' ), 'social', 'Social Accounts', 'facebook twitter instagram linkedin youtube profiles', '' ],
+            [ __( 'Organization or person (Knowledge Graph)', 'rankbix-seo' ), 'social', 'Organization / Person', 'logo knowledge graph schema company', '' ],
+            [ __( 'Local business details', 'rankbix-seo' ), 'local', 'Local Business Schema', 'address phone opening hours map schema', '' ],
+            [ __( 'Sitemap status', 'rankbix-seo' ), 'sitemap', 'Sitemap Status', 'xml sitemap url', 'sitemap' ],
+            [ __( 'Exclude post types from the sitemap', 'rankbix-seo' ), 'sitemap', 'Exclude Post Types', 'xml hide remove', 'sitemap' ],
+            [ __( 'Sitemap settings', 'rankbix-seo' ), 'sitemap', 'Sitemap Settings', 'xml images ping format', 'sitemap' ],
+            [ __( 'Breadcrumb separator and home label', 'rankbix-seo' ), 'breadcrumbs', 'Display Settings', 'navigation trail', 'breadcrumbs' ],
+            [ __( 'Breadcrumb shortcode and block', 'rankbix-seo' ), 'breadcrumbs', 'Usage', 'shortcode php template block', 'breadcrumbs' ],
+            [ __( 'Site verification (Google, Bing, Pinterest, Yandex)', 'rankbix-seo' ), 'advanced', 'Site Verification Tags', 'search console webmaster meta tag verify', '' ],
+            [ __( 'RSS feed source link', 'rankbix-seo' ), 'advanced', 'RSS Feed', 'feed scraper appeared first', '' ],
+            [ __( 'llms.txt file', 'rankbix-seo' ), 'robots', 'LLMs.txt', 'ai crawlers chatgpt llm', 'llmstxt' ],
+            [ __( 'Noindex search, author and date pages', 'rankbix-seo' ), 'robots', 'Auto-noindex Archive Pages', 'archive index thin', '' ],
+            [ __( 'Redirect attachment pages', 'rankbix-seo' ), 'robots', 'Attachment Pages', 'media image attachment 301', '' ],
+            [ __( 'Search snippet controls', 'rankbix-seo' ), 'robots', 'Search Snippet Controls', 'max snippet image preview video', '' ],
+            [ __( 'Noindex a post type', 'rankbix-seo' ), 'robots', 'Noindex by Post Type', 'hide from google custom post type', '' ],
+            [ __( 'Noindex a taxonomy', 'rankbix-seo' ), 'robots', 'Noindex by Taxonomy', 'category tag hide from google', '' ],
+            [ __( 'Noindex thin content', 'rankbix-seo' ), 'robots', 'Auto-noindex Thin Content', 'word count short posts', '' ],
+            [ __( 'AI API keys', 'rankbix-seo' ), 'tools', 'API Keys', 'openai chatgpt claude anthropic gemini groq cohere openrouter deepseek key', '' ],
+            [ __( 'Preferred AI models', 'rankbix-seo' ), 'tools', 'Preferred AI Models', 'gpt model default', '' ],
+            [ __( 'IndexNow key', 'rankbix-seo' ), 'tools', 'IndexNow', 'bing yandex ping key file', 'indexnow' ],
+            [ __( 'Broken link checker', 'rankbix-seo' ), 'tools', 'Broken Link Checker', 'dead links scan', 'broken_links' ],
+            [ __( 'Export or import settings', 'rankbix-seo' ), 'tools', 'Export and Import Settings', 'backup move copy json migrate', '' ],
+            [ __( 'Keep or delete data on uninstall', 'rankbix-seo' ), 'tools', 'Data Retention on Uninstall', 'remove clean uninstall', '' ],
+        ];
+        foreach ( $sections as [ $label, $tab, $focus, $words, $mod ] ) {
+            if ( $mod && ! rankbix_seo_module( $mod ) ) continue;
+            if ( in_array( $tab, [ 'sitemap', 'breadcrumbs' ], true ) && ! rankbix_seo_module( $tab ) ) continue;
+            $add( $label, $tab_name[ $tab ], $set( $tab, $focus ), $words, $focus );
+        }
+        // Tabs and sections of the other screens: [ label, page, extra query or #anchor, where, words, focus ]
+        $screens = [
+            [ __( 'Bulk SEO Editor', 'rankbix-seo' ), 'rankbix-seo-content', '&tab=bulk', __( 'Content Manager', 'rankbix-seo' ), 'bulk edit titles descriptions focus keyword noindex', '' ],
+            [ __( 'Import SEO data', 'rankbix-seo' ), 'rankbix-seo-content', '&tab=import', __( 'Content Manager', 'rankbix-seo' ), 'import yoast rank math aioseo seopress migrate switch', '' ],
+            [ __( 'Add a redirect', 'rankbix-seo' ), 'rankbix-seo-redirections', '', __( 'Redirections', 'rankbix-seo' ), '301 302 307 410 move url', 'Add New Redirect' ],
+            [ __( 'Import or export redirects (CSV)', 'rankbix-seo' ), 'rankbix-seo-redirections', '', __( 'Redirections', 'rankbix-seo' ), 'csv upload download backup', 'Import / Export' ],
+            [ __( '404 log', 'rankbix-seo' ), 'rankbix-seo-404-monitor', '', __( '404 Monitor', 'rankbix-seo' ), 'not found errors broken urls', '' ],
+            [ __( 'Fill missing image alt text', 'rankbix-seo' ), 'rankbix-seo-image-audit', '', __( 'Image SEO', 'rankbix-seo' ), 'alt audit images media accessibility', '' ],
+            [ __( 'Generate a post with AI', 'rankbix-seo' ), 'rankbix-seo-ai-content', '&tab=generate', __( 'AI Content', 'rankbix-seo' ), 'write draft article keyword', '' ],
+            [ __( 'Queue several posts', 'rankbix-seo' ), 'rankbix-seo-ai-content', '&tab=generate', __( 'AI Content', 'rankbix-seo' ), 'schedule queue keywords cron', 'Queue several posts' ],
+            [ __( 'AI history and logs', 'rankbix-seo' ), 'rankbix-seo-ai-content', '&tab=history', __( 'AI Content', 'rankbix-seo' ), 'jobs log retry failed queued', '' ],
+            [ __( 'AI content defaults', 'rankbix-seo' ), 'rankbix-seo-ai-content', '&tab=content', __( 'AI Content', 'rankbix-seo' ), 'brand tone language length images faq prompt', '' ],
+            [ __( 'AI connection test', 'rankbix-seo' ), 'rankbix-seo-ai-content', '&tab=providers', __( 'AI Content', 'rankbix-seo' ), 'test api key provider model', '' ],
+            [ __( 'Scripts in the header', 'rankbix-seo' ), 'rankbix-seo-header-footer', '', __( 'Header & Footer', 'rankbix-seo' ), 'google analytics gtag tag manager pixel head code', 'Scripts in Header' ],
+            [ __( 'Scripts in the body', 'rankbix-seo' ), 'rankbix-seo-header-footer', '', __( 'Header & Footer', 'rankbix-seo' ), 'gtm noscript body open code', 'Scripts in Body' ],
+            [ __( 'Scripts in the footer', 'rankbix-seo' ), 'rankbix-seo-header-footer', '', __( 'Header & Footer', 'rankbix-seo' ), 'footer code chat widget', 'Scripts in Footer' ],
+            [ __( 'Cookie bar settings', 'rankbix-seo' ), 'rankbix-seo-cookie-bar', '', __( 'Cookie Bar', 'rankbix-seo' ), 'gdpr consent banner message', 'Cookie Bar Settings' ],
+            [ __( 'Cookie bar: Consent Mode and Matomo', 'rankbix-seo' ), 'rankbix-seo-cookie-bar', '', __( 'Cookie Bar', 'rankbix-seo' ), 'google consent mode v2 matomo integrations', 'Integrations' ],
+            [ __( 'Cookie bar appearance', 'rankbix-seo' ), 'rankbix-seo-cookie-bar', '', __( 'Cookie Bar', 'rankbix-seo' ), 'colours position text button', 'Appearance' ],
+            [ __( 'Duplicate page settings', 'rankbix-seo' ), 'rankbix-seo-duplicate', '', __( 'Duplicate Page', 'rankbix-seo' ), 'clone copy post', '' ],
+            [ __( 'Turn modules on or off', 'rankbix-seo' ), 'rankbix-seo-modules', '', __( 'Features', 'rankbix-seo' ), 'enable disable features modules', '' ],
+        ];
+        /**
+         * Filter the tabs and sections of Rank Bix screens the search can open (Pro adds its own).
+         *
+         * @param array $screens Each: [ label, page slug, extra query (&tab=...) or #anchor, where, search words, heading to highlight ].
+         */
+        $screens = (array) apply_filters( 'rankbix_seo_command_screens', $screens );
+        foreach ( $screens as $row ) {
+            [ $label, $slug, $extra, $where, $words ] = $row;
+            $focus = (string) ( $row[5] ?? '' );
+            if ( ! isset( $pages[ $slug ] ) ) continue; // module off or Pro screen without Pro
+            $hash = '';
+            if ( 0 === strpos( (string) $extra, '#' ) ) { $hash = $extra; $extra = ''; }
+            $url = admin_url( 'admin.php?page=' . $slug . $extra );
+            if ( '' !== $focus ) $url = add_query_arg( 'rbs_focus', rawurlencode( $focus ), $url );
+            $add( $label, $where, $url . $hash, $words, $focus );
+        }
+        if ( rankbix_seo_module( 'sitemap' ) ) {
+            $items[] = [ 't' => __( 'View your XML sitemap', 'rankbix-seo' ), 'w' => __( 'Your site', 'rankbix-seo' ), 'u' => home_url( '/sitemap_index.xml' ), 'k' => 'xml open' ];
+        }
+        $items[] = [ 't' => __( 'Documentation', 'rankbix-seo' ), 'w' => 'rankbix.com', 'u' => 'https://rankbix.com/docs/', 'k' => 'help guide how' ];
+        /**
+         * Filter what the Rank Bix search (Ctrl K) can jump to.
+         *
+         * @param array $items Each: t (name), w (where it is), u (URL), k (optional extra search words),
+         *                     s (1 for a menu screen, which WordPress 6.9+ already lists in its own palette).
+         */
+        return (array) apply_filters( 'rankbix_seo_command_items', $items );
     }
 
     public function render_tour_button( string $active ): void {
@@ -987,6 +1154,36 @@ class RankBixSEO_Admin {
         // File time in the version so browsers pick up CSS changes between releases.
         wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/css/admin.css' ) );
         wp_enqueue_script( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/js/admin.js', [], RANKBIX_SEO_VERSION, true );
+        wp_enqueue_script( 'rankbix-seo-command', RANKBIX_SEO_URL . 'assets/js/command-palette.js', [], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/js/command-palette.js' ), true );
+        wp_localize_script( 'rankbix-seo-command', 'rankbixSeoCmd', [
+            'items' => $this->command_items(),
+            'i18n'  => [
+                'title'       => __( 'Search Rank Bix screens and settings', 'rankbix-seo' ),
+                /* translators: prefix for Rank Bix items in the WordPress command palette, keep the trailing space */
+                'prefix'      => __( 'Rank Bix: ', 'rankbix-seo' ),
+                'placeholder' => __( 'Search Rank Bix: sitemap, noindex, redirect, alt text...', 'rankbix-seo' ),
+                'empty'       => __( 'Nothing matches. Try a shorter word, like "sitemap" or "redirect".', 'rankbix-seo' ),
+                'move'        => __( 'move', 'rankbix-seo' ),
+                'open'        => __( 'open', 'rankbix-seo' ),
+                'close'       => __( 'close', 'rankbix-seo' ),
+            ],
+        ] );
+        $dark_css = RANKBIX_SEO_URL . 'assets/css/dark.css?ver=' . RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/css/dark.css' );
+        if ( self::is_dark() ) {
+            // Only for users who chose dark: light users never download this file.
+            wp_enqueue_style( 'rankbix-seo-dark', RANKBIX_SEO_URL . 'assets/css/dark.css', [ 'rankbix-seo-admin' ], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/css/dark.css' ) );
+        }
+        wp_enqueue_script( 'rankbix-seo-theme', RANKBIX_SEO_URL . 'assets/js/theme-toggle.js', [], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/js/theme-toggle.js' ), true );
+        wp_localize_script( 'rankbix-seo-theme', 'rankbixSeoTheme', [
+            'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+            'nonce'   => wp_create_nonce( 'rankbix_seo_theme' ),
+            'css'     => $dark_css,
+            'light'   => __( 'Light', 'rankbix-seo' ),
+            'dark'    => __( 'Dark', 'rankbix-seo' ),
+        ] );
+        if ( 'toplevel_page_rankbix-seo' === $hook ) {
+            wp_enqueue_script( 'rankbix-seo-dashboard', RANKBIX_SEO_URL . 'assets/js/dashboard.js', [], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/js/dashboard.js' ), true );
+        }
 
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only UI hint, validated against a fixed allowlist
         $guide_key = isset( $_GET['rbs_guide'] ) ? sanitize_key( wp_unslash( $_GET['rbs_guide'] ) ) : '';
@@ -1306,7 +1503,7 @@ class RankBixSEO_Admin {
     private function get_seo_score_counts( string $pt ): array {
         $key    = 'rankbix_seo_scores_' . sanitize_key( $pt );
         $cached = get_transient( $key );
-        if ( false !== $cached && is_array( $cached ) ) {
+        if ( false !== $cached && is_array( $cached ) && isset( $cached['scored'] ) ) {
             return $cached;
         }
         $ids = get_posts( [
@@ -1316,17 +1513,237 @@ class RankBixSEO_Admin {
             'fields'         => 'ids',
             'no_found_rows'  => true,
         ] );
-        $counts = [ 'good' => 0, 'ok' => 0, 'poor' => 0, 'none' => 0, 'total' => count( $ids ), 'capped' => count( $ids ) >= 500 ];
+        $counts = [ 'good' => 0, 'ok' => 0, 'poor' => 0, 'none' => 0, 'total' => count( $ids ), 'capped' => count( $ids ) >= 500, 'scored' => 0, 'sum' => 0 ];
         foreach ( $ids as $id ) {
             $kw = trim( (string) get_post_meta( $id, '_rankbix_seo_focus_keyword', true ) );
             if ( ! $kw ) { $counts['none']++; continue; }
             $score = (int) apply_filters( 'rankbix_seo_calculate_post_score', 0, (int) $id );
+            $counts['scored']++;
+            $counts['sum'] += $score;
             if ( $score >= 70 )      $counts['good']++;
             elseif ( $score >= 40 )  $counts['ok']++;
             else                     $counts['poor']++;
         }
         set_transient( $key, $counts, 12 * HOUR_IN_SECONDS );
         return $counts;
+    }
+
+    /** Content post types the dashboard scores: public, shown in menus, enabled for the SEO box. */
+    private function dash_post_types(): array {
+        $pts = get_post_types( [ 'public' => true, 'show_ui' => true, 'show_in_nav_menus' => true ], 'objects' );
+        foreach ( [ 'attachment', 'product_variation', 'elementor_library', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_block', 'bricks_template', 'ct_template', 'fl-builder-template', 'breakdance_template', 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page', 'jet-popup' ] as $excl ) {
+            unset( $pts[ $excl ] );
+        }
+        $enabled = get_option( 'rankbix_seo_enabled_post_types' );
+        $enabled = is_array( $enabled ) ? $enabled : array_values( get_post_types( [ 'public' => true ] ) );
+        foreach ( array_keys( $pts ) as $k ) {
+            if ( ! in_array( $k, $enabled, true ) ) unset( $pts[ $k ] );
+        }
+        return $pts;
+    }
+
+    /**
+     * Numbers for the dashboard's top section. Pro replaces them with its own cached figures through the
+     * rankbix_seo_dashboard_health filter, so the free counts (which score each post) only run without Pro.
+     */
+    private function dash_health(): array {
+        /**
+         * Filter the dashboard health figures before the free plugin works them out.
+         * Return an array with avg (int|null), scored, total, delta (int|null), history ([[date, score], ...]),
+         * poor, poor_url, no_keyword, no_keyword_url and report_url to replace them.
+         *
+         * @param array|null $health Null to use the free plugin's own figures.
+         */
+        $health = apply_filters( 'rankbix_seo_dashboard_health', null );
+        if ( is_array( $health ) ) return $health;
+
+        $sum = 0; $scored = 0; $total = 0; $poor = 0; $none = 0; $poor_pt = 'post'; $none_pt = 'post'; $max_poor = -1; $max_none = -1;
+        foreach ( array_keys( array_slice( $this->dash_post_types(), 0, 2, true ) ) as $pt ) { // each type is scored once, then cached 12 hours
+            $c       = $this->get_seo_score_counts( $pt );
+            $sum    += (int) ( $c['sum'] ?? 0 );
+            $scored += (int) ( $c['scored'] ?? 0 );
+            $total  += (int) $c['total'];
+            $poor   += (int) $c['poor'];
+            $none   += (int) $c['none'];
+            if ( $c['poor'] > $max_poor ) { $max_poor = $c['poor']; $poor_pt = $pt; }
+            if ( $c['none'] > $max_none ) { $max_none = $c['none']; $none_pt = $pt; }
+        }
+        $list = static function ( string $pt, string $score ): string {
+            return admin_url( 'edit.php?post_status=publish&rankbix_seo_score=' . $score . ( 'post' !== $pt ? '&post_type=' . rawurlencode( $pt ) : '' ) );
+        };
+        return [
+            'avg'            => $scored ? (int) round( $sum / $scored ) : null,
+            'scored'         => $scored,
+            'total'          => $total,
+            'delta'          => null,
+            'history'        => [],
+            'poor'           => $poor,
+            'poor_url'       => $list( $poor_pt, 'poor' ),
+            'no_keyword'     => $none,
+            'no_keyword_url' => $list( $none_pt, 'none' ),
+            'report_url'     => '',
+        ];
+    }
+
+    /** What to fix next, most urgent first. Only real problems; nothing is shown when all is well. */
+    private function dash_fixes( array $health, ?int $errors_404, ?int $broken ): array {
+        $fixes = [];
+        foreach ( $this->get_seo_alerts() as $alert ) {
+            $fixes[] = [ 'level' => 'high', 'title' => preg_replace( '/^SEO:\s*/', '', $alert['label'] ), 'text' => $alert['tip'], 'url' => $alert['href'], 'cta' => __( 'Fix', 'rankbix-seo' ) ];
+        }
+        if ( $broken ) {
+            $fixes[] = [
+                'level' => 'mid',
+                /* translators: %s: number of broken links */
+                'title' => sprintf( _n( '%s broken link in your content', '%s broken links in your content', $broken, 'rankbix-seo' ), number_format_i18n( $broken ) ),
+                'text'  => __( 'Visitors and search engines hit a dead end. Update or remove each link.', 'rankbix-seo' ),
+                'url'   => admin_url( 'admin.php?page=rankbix-seo-settings#tools' ),
+                'cta'   => __( 'Review', 'rankbix-seo' ),
+            ];
+        }
+        if ( $errors_404 ) {
+            $fixes[] = [
+                'level' => 'mid',
+                /* translators: %s: number of 404 URLs */
+                'title' => sprintf( _n( '%s URL returns "page not found"', '%s URLs return "page not found"', $errors_404, 'rankbix-seo' ), number_format_i18n( $errors_404 ) ),
+                'text'  => __( 'Redirect the ones that get visits to the right page. Ignore the rest.', 'rankbix-seo' ),
+                'url'   => admin_url( 'admin.php?page=rankbix-seo-404-monitor' ),
+                'cta'   => __( 'Review', 'rankbix-seo' ),
+            ];
+        }
+        if ( ! empty( $health['poor'] ) ) {
+            $fixes[] = [
+                'level' => 'mid',
+                /* translators: %s: number of posts */
+                'title' => sprintf( _n( '%s post or page scores below 40', '%s posts and pages score below 40', $health['poor'], 'rankbix-seo' ), number_format_i18n( $health['poor'] ) ),
+                'text'  => __( 'Open each one: the SEO box lists exactly what to change.', 'rankbix-seo' ),
+                'url'   => $health['poor_url'],
+                'cta'   => __( 'Improve', 'rankbix-seo' ),
+            ];
+        }
+        if ( ! empty( $health['no_keyword'] ) ) {
+            $fixes[] = [
+                'level' => 'low',
+                /* translators: %s: number of posts */
+                'title' => sprintf( _n( '%s post or page has no focus keyword', '%s posts and pages have no focus keyword', $health['no_keyword'], 'rankbix-seo' ), number_format_i18n( $health['no_keyword'] ) ),
+                'text'  => __( 'Without one they cannot get an SEO score. Add them in bulk from the Content Manager.', 'rankbix-seo' ),
+                'url'   => $health['no_keyword_url'],
+                'cta'   => __( 'Add keywords', 'rankbix-seo' ),
+            ];
+        }
+        /**
+         * Filter the "fix next" list on the dashboard. Each item: level (high, mid or low), title, text, url, cta.
+         *
+         * @param array $fixes  Items, most urgent first.
+         * @param array $health Dashboard health figures.
+         */
+        return (array) apply_filters( 'rankbix_seo_dashboard_fixes', $fixes, $health );
+    }
+
+    private function render_dash_hero( array $health, array $fixes ): void {
+        $avg    = $health['avg'];
+        $level  = null === $avg ? 'none' : ( $avg >= 70 ? 'good' : ( $avg >= 40 ? 'ok' : 'poor' ) );
+        $circ   = 402.1; // 2 * pi * 64
+        $offset = null === $avg ? $circ : round( $circ * ( 1 - $avg / 100 ), 1 );
+        $shown  = array_slice( $fixes, 0, 3 );
+        $more   = array_slice( $fixes, 3 );
+        $item   = static function ( array $fix, bool $primary ): void {
+            ?>
+            <div class="rbs-fix rbs-fix--<?php echo esc_attr( $fix['level'] ); ?>">
+                <span class="rbs-fix-bar" aria-hidden="true"></span>
+                <div class="rbs-fix-body">
+                    <strong><?php echo esc_html( $fix['title'] ); ?></strong>
+                    <span><?php echo esc_html( $fix['text'] ); ?></span>
+                </div>
+                <a class="button<?php echo $primary ? ' button-primary' : ''; ?> rbs-fix-cta" href="<?php echo esc_url( $fix['url'] ); ?>"><?php echo esc_html( $fix['cta'] ); ?></a>
+            </div>
+            <?php
+        };
+        ?>
+        <section class="rankbix-seo-card rbs-hero" aria-label="<?php esc_attr_e( 'SEO health', 'rankbix-seo' ); ?>">
+            <div class="rbs-hero-score">
+                <div class="rbs-ring rbs-ring--<?php echo esc_attr( $level ); ?>" role="img"
+                     aria-label="<?php echo null === $avg ? esc_attr__( 'No SEO score yet', 'rankbix-seo' ) : esc_attr( sprintf( /* translators: %d: score */ __( 'Average SEO score %d out of 100', 'rankbix-seo' ), $avg ) ); ?>">
+                    <svg viewBox="0 0 152 152" width="152" height="152" aria-hidden="true">
+                        <circle class="rbs-ring-track" cx="76" cy="76" r="64"/>
+                        <circle class="rbs-ring-fill" cx="76" cy="76" r="64" stroke-dasharray="<?php echo esc_attr( (string) $circ ); ?>" stroke-dashoffset="<?php echo esc_attr( (string) $offset ); ?>" data-rbs-offset="<?php echo esc_attr( (string) $offset ); ?>"/>
+                    </svg>
+                    <div class="rbs-ring-val">
+                        <span class="rbs-ring-num" data-rbs-count="<?php echo null === $avg ? '' : (int) $avg; ?>"><?php echo null === $avg ? '&ndash;' : (int) $avg; ?></span>
+                        <span class="rbs-ring-of"><?php esc_html_e( 'out of 100', 'rankbix-seo' ); ?></span>
+                    </div>
+                </div>
+                <?php if ( null !== $health['delta'] && 0 !== (int) $health['delta'] ) :
+                    $up = $health['delta'] > 0; ?>
+                <span class="rbs-trend rbs-trend--<?php echo $up ? 'up' : 'down'; ?>">
+                    <?php echo esc_html( sprintf( /* translators: %s: signed change in points, e.g. +4 */ __( '%s points since last check', 'rankbix-seo' ), ( $up ? '+' : '' ) . (int) $health['delta'] ) ); ?>
+                </span>
+                <?php endif; ?>
+                <?php $this->render_dash_spark( (array) $health['history'] ); ?>
+                <p class="rbs-hero-caption">
+                    <?php
+                    if ( null === $avg ) {
+                        esc_html_e( 'Add a focus keyword to a post to get its first SEO score.', 'rankbix-seo' );
+                    } else {
+                        /* translators: %s: number of scored posts and pages */
+                        echo esc_html( sprintf( _n( 'Average SEO score of %s post or page', 'Average SEO score of %s posts and pages', (int) $health['scored'], 'rankbix-seo' ), number_format_i18n( (int) $health['scored'] ) ) );
+                    }
+                    ?>
+                    <?php if ( ! empty( $health['report_url'] ) ) : ?>
+                        <a href="<?php echo esc_url( $health['report_url'] ); ?>"><?php esc_html_e( 'Full report', 'rankbix-seo' ); ?></a>
+                    <?php endif; ?>
+                </p>
+            </div>
+            <div class="rbs-hero-fixes">
+                <?php if ( $fixes ) : ?>
+                    <h2 class="rbs-hero-lede"><?php
+                        /* translators: %s: number of items */
+                        echo esc_html( sprintf( _n( '%s thing to fix next', '%s things to fix next', count( $fixes ), 'rankbix-seo' ), number_format_i18n( count( $fixes ) ) ) );
+                    ?></h2>
+                    <?php foreach ( $shown as $i => $fix ) $item( $fix, 0 === $i ); ?>
+                    <?php if ( $more ) : ?>
+                    <details class="rbs-fix-more">
+                        <summary><?php echo esc_html( sprintf( /* translators: %d: number of items */ _n( 'Show %d more', 'Show %d more', count( $more ), 'rankbix-seo' ), count( $more ) ) ); ?></summary>
+                        <?php foreach ( $more as $fix ) $item( $fix, false ); ?>
+                    </details>
+                    <?php endif; ?>
+                <?php else : ?>
+                    <div class="rbs-hero-clear">
+                        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="2.5"/><path d="M12.5 20.5l5 5 10-11" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <div>
+                            <h2 class="rbs-hero-lede"><?php esc_html_e( 'Nothing urgent to fix', 'rankbix-seo' ); ?></h2>
+                            <p><?php esc_html_e( 'Search engines can reach your site and your content has no open problems. Keep publishing.', 'rankbix-seo' ); ?></p>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </section>
+        <?php
+    }
+
+    /** Small score trend line drawn to one scale, last point marked. Needs two days of history. */
+    private function render_dash_spark( array $history ): void {
+        if ( count( $history ) < 2 ) return;
+        $vals = array_map( static fn( $e ) => (int) ( $e[1] ?? 0 ), array_values( $history ) );
+        $w = 140; $h = 34; $p = 3; $n = count( $vals );
+        $lo = min( $vals ); $hi = max( $vals ); $span = max( 1, $hi - $lo );
+        if ( $lo === $hi ) return; // a flat line tells nothing: show it once the score moves
+        $pts = [];
+        foreach ( $vals as $i => $v ) {
+            // A flat history sits in the middle instead of on the bottom edge.
+            $y     = $hi === $lo ? $h / 2 : $h - $p - ( $v - $lo ) / $span * ( $h - 2 * $p );
+            $pts[] = [ round( $p + $i * ( $w - 2 * $p ) / ( $n - 1 ), 1 ), round( $y, 1 ) ];
+        }
+        $line = 'M' . implode( ' L', array_map( static fn( $q ) => $q[0] . ' ' . $q[1], $pts ) );
+        $last = end( $pts );
+        ?>
+        <svg class="rbs-hero-spark" viewBox="0 0 <?php echo (int) $w; ?> <?php echo (int) $h; ?>" width="<?php echo (int) $w; ?>" height="<?php echo (int) $h; ?>" role="img"
+             aria-label="<?php echo esc_attr( sprintf( /* translators: 1: number of days, 2: lowest score, 3: highest score */ __( 'Score over the last %1$d days, between %2$d and %3$d', 'rankbix-seo' ), $n, $lo, $hi ) ); ?>">
+            <path d="<?php echo esc_attr( $line . ' L' . $last[0] . ' ' . $h . ' L' . $p . ' ' . $h . ' Z' ); ?>" class="rbs-spark-area"/>
+            <path d="<?php echo esc_attr( $line ); ?>" class="rbs-spark-line"/>
+            <circle cx="<?php echo esc_attr( (string) $last[0] ); ?>" cy="<?php echo esc_attr( (string) $last[1] ); ?>" r="2.6" class="rbs-spark-dot"/>
+        </svg>
+        <?php
     }
 
     // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- All echo calls in this template use esc_html/esc_attr/esc_url/wp_kses_post; PHPCS cannot statically trace delegated helpers
@@ -1340,7 +1757,8 @@ class RankBixSEO_Admin {
         $active_r   = rankbix_seo_module( 'redirections' ) ? count( array_filter( $redirects, function( $r ) { return isset( $r->enabled ) ? $r->enabled : false; } ) ) : null;
         $errors_404 = rankbix_seo_module( '404_monitor' ) ? RankBixSEO_404Monitor::get_count() : null;
         $broken_lnk = rankbix_seo_module( 'broken_links', false ) ? count( RankBixSEO_BrokenLinks::get_results() ) : null;
-        $alerts     = $this->get_seo_alerts();
+        $health     = $this->dash_health();
+        $this->render_dash_hero( $health, $this->dash_fixes( $health, $errors_404, $broken_lnk ) );
 
         ?>
 
@@ -1378,31 +1796,11 @@ class RankBixSEO_Admin {
             </div>
             <?php endif; ?>
         </div>
+        <div class="rbs-dash-grid">
         <?php do_action( 'rankbix_seo_dashboard_extra_stats' ); ?>
-
         <?php do_action( 'rankbix_seo_dashboard_top_widgets' ); ?>
-
-        <?php if ( ! empty( $alerts ) ) : ?>
-        <div class="rbs-dash-alerts rankbix-seo-card">
-            <div class="rbs-dash-alerts-header">
-                <?php echo wp_kses_post( RankBixSEO_Icons::get( 'cross', 'rbs-dash-alerts-svg' ) ); ?>
-                <strong class="rbs-dash-alerts-title">
-                    <?php
-                    $rbs_alert_count = count( $alerts );
-                    /* translators: %d: number of SEO issues found */
-                    printf( esc_html( _n( '%d SEO Issue Found', '%d SEO Issues Found', $rbs_alert_count, 'rankbix-seo' ) ), $rbs_alert_count ); ?>
-                </strong>
-            </div>
-            <ul class="rbs-dash-alerts-list">
-                <?php foreach ( $alerts as $alert ) : ?>
-                <li>
-                    <a href="<?php echo esc_url( $alert['href'] ); ?>"><?php echo esc_html( $alert['label'] ); ?></a>
-                    <span class="rbs-dash-alerts-tip"><?php echo esc_html( $alert['tip'] ); ?></span>
-                </li>
-                <?php endforeach; ?>
-            </ul>
         </div>
-        <?php endif; ?>
+
 
         <?php
         if ( ! get_option( 'rankbix_seo_onboarding_dismissed', 0 ) ) :

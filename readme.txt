@@ -4,7 +4,7 @@ Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.5
+Stable tag: 1.2.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -312,6 +312,18 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Changelog ==
 
+= 1.2.6 =
+
+**New Features**
+
+* **New dashboard** - The dashboard now opens with your average SEO score and a short list of what to fix next, most urgent first, each with one button that opens the right screen. The list only shows real problems (search engines blocked, no homepage title, sitemap off, 404 errors, broken links, low scores, posts without a focus keyword), and says so when there is nothing to fix. Stat boxes are smaller and module status shows as on/off chips.
+* **Search Rank Bix** - A search box at the top of every Rank Bix screen (or press /) finds any screen, tab or setting, for example "htaccess", "import", "IndexNow" or "alt text". It opens the right tab and highlights the exact section. It only searches Rank Bix. On WordPress 6.9 and later the Rank Bix settings also appear in WordPress's own Ctrl K command palette.
+* **Dark mode** - A Light / Dark switch at the top of every Rank Bix screen. The choice is saved per user, and the dark stylesheet only loads for users who pick it.
+
+**Improvements**
+
+* The free dashboard now shows an average SEO score for your posts and pages, not only the score counts.
+
 = 1.2.5 =
 
 **New Features**
@@ -427,6 +439,9 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.6 =
+Recommended update. A new dashboard that shows your SEO score and what to fix next, a search box that jumps to any Rank Bix setting, and an optional dark mode.
 
 = 1.2.5 =
 Recommended update. Export and import your settings between sites, redirect thin attachment pages, Breadcrumbs and Table of Contents blocks, bulk IndexNow submit and an RSS source link.
