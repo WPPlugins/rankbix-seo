@@ -55,6 +55,7 @@ class RankBixSEO_ImageAudit {
         if ( ! $id || ! wp_attachment_is_image( $id ) ) {
             wp_send_json_error( 'Invalid attachment.' );
         }
+        if ( ! current_user_can( 'edit_post', $id ) ) wp_send_json_error( 'Unauthorized', 403 );
 
         update_post_meta( $id, '_wp_attachment_image_alt', $alt );
         wp_send_json_success( [ 'alt' => $alt ] );
@@ -66,13 +67,15 @@ class RankBixSEO_ImageAudit {
 
         $id = absint( $_POST['id'] ?? 0 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Integer; no backslashes possible.
         if ( ! $id ) wp_send_json_error( 'Invalid' );
+        if ( ! current_user_can( 'edit_post', $id ) ) wp_send_json_error( 'Unauthorized', 403 );
 
         wp_send_json_success( [ 'alt' => $this->generate_alt( $id ) ] );
     }
 
     public function ajax_bulk_fill(): void {
         check_ajax_referer( self::NONCE, 'nonce' );
-        if ( ! current_user_can( 'upload_files' ) ) wp_send_json_error( 'Unauthorized' );
+        // Writes to every image in the library: the same capability as the Image SEO screen.
+        if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Unauthorized', 403 );
 
         $offset     = absint( $_POST['offset'] ?? 0 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Integer; no backslashes possible.
         $batch_size = (int) apply_filters( 'rankbix_seo_image_audit_bulk_batch_size', 30 );
@@ -91,6 +94,7 @@ class RankBixSEO_ImageAudit {
 
         $filled = 0;
         foreach ( $query->posts as $att ) {
+            if ( ! current_user_can( 'edit_post', $att->ID ) ) continue;
             $alt = $this->generate_alt( $att->ID );
             if ( $alt ) {
                 update_post_meta( $att->ID, '_wp_attachment_image_alt', $alt );

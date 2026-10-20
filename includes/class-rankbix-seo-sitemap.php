@@ -4,7 +4,19 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+/**
+ * XML sitemap index, per-type sitemaps (paginated, 1,000 URLs per file) and the HTML sitemap.
+ *
+ * Lists every public post type and taxonomy that search engines may index (see RankBixSEO_Indexing),
+ * so WordPress's own wp-sitemap.xml is switched off to avoid two competing sitemaps.
+ */
 class RankBixSEO_Sitemap {
+
+    /** URLs per sitemap file. Google allows 50,000; smaller files build fast and stay cached. */
+    const PER_PAGE = 1000;
+
+    /** Transient that remembers how many files each type has, so a cache flush can remove all of them. */
+    const PAGES_KEY = 'rankbix_seo_sitemap_pages';
 
     public function __construct() {
         add_filter( 'wp_sitemaps_enabled', '__return_false' );
@@ -13,14 +25,17 @@ class RankBixSEO_Sitemap {
         add_filter( 'query_vars',         [ $this, 'add_query_vars' ] );
         add_action( 'template_redirect',  [ $this, 'serve_sitemap' ] );
         add_filter( 'redirect_canonical', [ $this, 'disable_canonical_redirect' ], 10, 2 );
-        add_action( 'transition_post_status', [ $this, 'ping_on_publish' ], 10, 3 );
         add_action( 'save_post',           [ $this, 'bust_on_save' ], 10, 2 );
         add_action( 'delete_post',         [ $this, 'bust_on_save' ], 10, 2 ); // same rule: only a published post matters
         add_action( 'edited_term',         [ $this, 'bust_sitemap_cache' ] );
+        add_action( 'created_term',        [ $this, 'bust_sitemap_cache' ] );
+        add_action( 'delete_term',         [ $this, 'bust_sitemap_cache' ] );
         add_action( 'transition_post_status', [ $this, 'bust_on_unpublish' ], 10, 2 );
         add_filter( 'robots_txt',          [ $this, 'add_to_robots' ], 10, 2 );
         add_shortcode( 'rankbix_seo_sitemap', [ $this, 'shortcode' ] );
-        add_filter( 'rankbix_seo_sitemap_post_types', [ $this, 'filter_excluded_post_types' ] );
+        // A noindex or exclusion setting changes which URLs belong in the sitemap.
+        add_action( 'updated_option', [ $this, 'bust_on_option' ], 10, 1 );
+        add_action( 'added_option',   [ $this, 'bust_on_option' ], 10, 1 );
     }
 
     /* ---------------------------------------------------------------
@@ -32,7 +47,7 @@ class RankBixSEO_Sitemap {
         if (
             preg_match( '#/sitemap_index\.xml/?$#', $path ) ||
             preg_match( '#/sitemap\.xml/?$#', $path ) ||
-            preg_match( '#/[a-z0-9_-]+-sitemap\.xml/?$#', $path )
+            preg_match( '#/[a-z0-9_-]+-sitemap[0-9]*\.xml/?$#', $path )
         ) {
             return false;
         }
@@ -60,36 +75,66 @@ class RankBixSEO_Sitemap {
         $this->bust_sitemap_cache();
     }
 
+    public function bust_on_option( $option ): void {
+        $option = (string) $option;
+        if ( 0 === strpos( $option, 'rankbix_seo_noindex_' ) || in_array( $option, [ 'rankbix_seo_sitemap_exclude_types', 'rankbix_seo_sitemap_exclude_taxonomies', 'rankbix_seo_thin_content_words' ], true ) ) {
+            self::flush_cache();
+        }
+    }
+
     public function bust_sitemap_cache(): void {
+        self::flush_cache();
+    }
+
+    /** Remove every cached sitemap file. Files rebuild one at a time, when a search engine asks for them. */
+    public static function flush_cache(): void {
+        static $done = false;
+        if ( $done ) return; // saving one post can fire several hooks: flush once per request
+        $done = true;
         delete_transient( 'rankbix_seo_sitemap_xml' );
         delete_transient( 'rankbix_seo_sitemap_index_xml' );
-
-        $post_types = (array) apply_filters( 'rankbix_seo_sitemap_post_types', [ 'post', 'page' ] );
-        $taxonomies = (array) apply_filters( 'rankbix_seo_sitemap_taxonomies', [ 'category', 'post_tag' ] );
-        foreach ( array_merge( $post_types, $taxonomies ) as $type ) {
-            delete_transient( 'rankbix_seo_sitemap_sub_' . $type );
+        $pages = get_transient( self::PAGES_KEY );
+        $types = array_merge( RankBixSEO_Indexing::sitemap_post_types(), RankBixSEO_Indexing::sitemap_taxonomies() );
+        foreach ( array_unique( array_merge( $types, is_array( $pages ) ? array_keys( $pages ) : [] ) ) as $type ) {
+            $count = is_array( $pages ) && isset( $pages[ $type ] ) ? max( 1, (int) $pages[ $type ] ) : 1;
+            for ( $i = 1; $i <= $count; $i++ ) {
+                delete_transient( self::cache_key( $type, $i ) );
+            }
+            delete_transient( 'rankbix_seo_sitemap_sub_' . $type ); // pre-1.2.7 single-file cache
         }
+        delete_transient( self::PAGES_KEY );
+    }
+
+    /** URLs per sitemap file (rankbix_seo_sitemap_per_page filter, 1 to 50,000). */
+    private static function per_page(): int {
+        return max( 1, min( 50000, (int) apply_filters( 'rankbix_seo_sitemap_per_page', self::PER_PAGE ) ) );
+    }
+
+    private static function cache_key( string $type, int $page ): string {
+        return 'rankbix_seo_sitemap_sub_' . $type . '_' . $page;
     }
 
     /* ---------------------------------------------------------------
      * Rewrite rules
      * ------------------------------------------------------------- */
 
+    const SUB_RULE = '^([a-z0-9_-]+?)-sitemap([0-9]*)\\.xml/?$';
+
     public function add_rewrite_rules(): void {
-        add_rewrite_rule( '^sitemap_index\\.xml/?$',          'index.php?rankbix_seo_sitemap=index',                                   'top' );
-        add_rewrite_rule( '^sitemap\\.xml/?$',                'index.php?rankbix_seo_sitemap=xml',                                     'top' );
-        add_rewrite_rule( '^([a-z0-9_-]+)-sitemap\\.xml/?$', 'index.php?rankbix_seo_sitemap=sub&rankbix_seo_sitemap_type=$matches[1]', 'top' );
-        add_rewrite_rule( '^html-sitemap/?$',                 'index.php?rankbix_seo_sitemap=html',                                    'top' );
+        add_rewrite_rule( '^sitemap_index\\.xml/?$', 'index.php?rankbix_seo_sitemap=index', 'top' );
+        add_rewrite_rule( '^sitemap\\.xml/?$',       'index.php?rankbix_seo_sitemap=xml',   'top' );
+        add_rewrite_rule( self::SUB_RULE,            'index.php?rankbix_seo_sitemap=sub&rankbix_seo_sitemap_type=$matches[1]&rankbix_seo_sitemap_page=$matches[2]', 'top' );
+        add_rewrite_rule( '^html-sitemap/?$',        'index.php?rankbix_seo_sitemap=html',  'top' );
     }
 
     /**
      * If something flushed the rewrite rules while Rank Bix was not loaded (another plugin, a module
-     * toggle, a CLI command), sitemap_index.xml stops working until the next plugin update. Notice that
-     * and flush once. The check reads the already-loaded rules option, so it costs nothing.
+     * toggle, a CLI command), or an update added a rule, the sitemap stops working until the rules are
+     * rebuilt. Notice that and flush once. The check reads the already-loaded rules option.
      */
     public function maybe_restore_rewrite_rules(): void {
         $rules = get_option( 'rewrite_rules' );
-        if ( ! is_array( $rules ) || isset( $rules['^sitemap_index\\.xml/?$'] ) ) return;
+        if ( ! is_array( $rules ) || ( isset( $rules['^sitemap_index\\.xml/?$'] ) && isset( $rules[ self::SUB_RULE ] ) ) ) return;
         if ( get_transient( 'rankbix_seo_rules_restored' ) ) return;
         set_transient( 'rankbix_seo_rules_restored', 1, HOUR_IN_SECONDS );
         flush_rewrite_rules( false );
@@ -98,7 +143,13 @@ class RankBixSEO_Sitemap {
     public function add_query_vars( array $vars ): array {
         $vars[] = 'rankbix_seo_sitemap';
         $vars[] = 'rankbix_seo_sitemap_type';
+        $vars[] = 'rankbix_seo_sitemap_page';
         return $vars;
+    }
+
+    /** Public address of one sitemap file: post-sitemap.xml, post-sitemap2.xml, ... */
+    public static function file_url( string $type, int $page = 1 ): string {
+        return home_url( '/' . $type . '-sitemap' . ( $page > 1 ? $page : '' ) . '.xml' );
     }
 
     /* ---------------------------------------------------------------
@@ -139,7 +190,7 @@ class RankBixSEO_Sitemap {
             exit;
         }
 
-        // Individual post-type / taxonomy sitemap
+        // One file of a post type or taxonomy sitemap
         if ( $type === 'sub' ) {
             if ( $format === 'html' ) {
                 // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
@@ -147,21 +198,33 @@ class RankBixSEO_Sitemap {
                 exit;
             }
             $sub_type = sanitize_key( get_query_var( 'rankbix_seo_sitemap_type' ) );
+            $page_var = (string) get_query_var( 'rankbix_seo_sitemap_page' );
+            $page     = '' === $page_var ? 1 : (int) $page_var;
             if ( ! $sub_type ) {
                 // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
                 wp_redirect( home_url( '/sitemap_index.xml' ), 301 );
                 exit;
             }
             $request_path = strtok( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ), '?' );
-            if ( substr( $request_path, -4 ) === 'xml/' ) {
+            // One address per file: post-sitemap1.xml and a trailing slash both point at the real name.
+            if ( substr( $request_path, -4 ) === 'xml/' || '1' === $page_var ) {
                 // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
-                wp_redirect( home_url( '/' . $sub_type . '-sitemap.xml' ), 301 );
+                wp_redirect( self::file_url( $sub_type, max( 1, $page ) ), 301 );
                 exit;
+            }
+            $xml = $page >= 1 ? $this->build_sub_xml( $sub_type, $page ) : null;
+            if ( null === $xml ) {
+                // Unknown type, or a file number past the end: a real 404, not an empty sitemap.
+                global $wp_query;
+                $wp_query->set_404();
+                status_header( 404 );
+                nocache_headers();
+                return;
             }
             header( 'Content-Type: application/xml; charset=UTF-8' );
             header( 'X-Robots-Tag: noindex' );
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            echo $this->inject_xsl_pi( $this->build_sub_xml( $sub_type ) );
+            echo $this->inject_xsl_pi( $xml );
             exit;
         }
 
@@ -189,186 +252,196 @@ class RankBixSEO_Sitemap {
     }
 
     /* ---------------------------------------------------------------
-     * Shared HTML page wrapper
+     * Which URLs belong in the sitemap
      * ------------------------------------------------------------- */
 
-    private function sitemap_page( string $title, string $inner_html, bool $show_back = false ): string {
-        $index_url = esc_url( home_url( '/sitemap_index.xml' ) );
-
-        $html  = '<!DOCTYPE html><html lang="en"><head>';
-        $html .= '<meta charset="UTF-8">';
-        $html .= '<meta name="viewport" content="width=device-width,initial-scale=1">';
-        $html .= '<title>' . esc_html( $title ) . ' &#8212; Rank Bix SEO</title>';
-        $html .= '<style>';
-        $html .= '*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}';
-        $html .= 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f0f2f7;color:#1e1e2e;min-height:100vh}';
-        $html .= '.rb-header{background:linear-gradient(135deg,#3558d6 0%,#2343b8 100%);color:#fff;padding:32px 48px 28px}';
-        $html .= '.rb-header h1{font-size:26px;font-weight:700;letter-spacing:-.3px;margin-bottom:12px}';
-        $html .= '.rb-header p{font-size:14px;line-height:1.7;opacity:.88;max-width:760px}';
-        $html .= '.rb-wrap{max-width:1100px;margin:32px auto;padding:0 24px 48px}';
-        $html .= '.rb-back{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#3558d6;text-decoration:none;margin-bottom:16px;padding:7px 14px;background:#fff;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.08);border:1px solid #e0e4f0}';
-        $html .= '.rb-back:hover{background:#eef1fc;border-color:#b0bcf0}';
-        $html .= '.rb-card{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.07);overflow:hidden}';
-        $html .= '.rb-summary{padding:20px 28px;border-bottom:1px solid #e8eaf0;font-size:14px;color:#555}';
-        $html .= '.rb-summary strong{color:#1e1e2e}';
-        $html .= 'table{width:100%;border-collapse:collapse}';
-        $html .= 'thead tr{background:#3558d6}';
-        $html .= 'thead th{padding:14px 20px;text-align:left;color:#fff;font-size:13px;font-weight:600;letter-spacing:.4px;text-transform:uppercase}';
-        $html .= 'thead th.rb-r{text-align:right} thead th.rb-c{text-align:center}';
-        $html .= 'tbody tr:nth-child(odd){background:#fff} tbody tr:nth-child(even){background:#f6f8ff}';
-        $html .= 'tbody tr:hover{background:#eef1fc}';
-        $html .= 'tbody td{padding:13px 20px;font-size:14px;border-bottom:1px solid #e8eaf0;vertical-align:middle}';
-        $html .= 'tbody td.rb-r{text-align:right;color:#666;font-size:13px;white-space:nowrap}';
-        $html .= 'tbody td.rb-c{text-align:center;color:#666;font-size:13px}';
-        $html .= 'tbody td a{color:#3558d6;text-decoration:none;word-break:break-all}';
-        $html .= 'tbody td a:hover{text-decoration:underline}';
-        $html .= '.rb-badge{display:inline-block;background:#e8eef9;color:#3558d6;border-radius:4px;padding:2px 8px;font-size:12px;font-weight:600}';
-        $html .= '.rb-footer{margin-top:24px;text-align:center;font-size:12px;color:#aaa}';
-        $html .= '</style></head><body>';
-
-        $html .= '<div class="rb-header">';
-        $html .= '<h1>XML Sitemap</h1>';
-        $html .= '<p>This XML Sitemap is generated by the <a href="https://rankbix.com/" target="_blank" rel="noopener noreferrer" style="color:#ffffff"><strong>Rank Bix SEO Plugin</strong></a>. ';
-        $html .= 'It is what search engines like Google use to crawl and recrawl posts, pages, products, images and archives on your website.</p>';
-        $html .= '<p style="margin-top:8px;font-size:13px;opacity:.8">For more information about XML sitemaps, visit <a href="https://www.sitemaps.org" target="_blank" rel="noopener noreferrer" style="color:#ffffff">sitemaps.org</a>.</p>';
-        $html .= '</div>';
-
-        $html .= '<div class="rb-wrap">';
-        if ( $show_back ) {
-            $html .= '<a class="rb-back" href="' . $index_url . '">&#8592; Back to Sitemap Index</a>';
-        }
-        $html .= $inner_html;
-        $html .= '<p class="rb-footer">Generated by <a href="https://rankbix.com/" target="_blank" rel="noopener noreferrer" style="color:#3558d6;text-decoration:none">Rank Bix SEO Plugin</a></p>';
-        $html .= '</div></body></html>';
-
-        return $html;
+    /** IDs left out of every sitemap by code (rankbix_seo_sitemap_exclude_ids filter). */
+    private static function excluded_ids(): array {
+        return array_values( array_filter( array_map( 'intval', (array) apply_filters( 'rankbix_seo_sitemap_exclude_ids', [] ) ) ) );
     }
 
-    /* ---------------------------------------------------------------
-     * HTML view  -  sitemap index
-     * ------------------------------------------------------------- */
-
-    private function render_index_html(): string {
-        $sitemaps = $this->build_index_data();
-
-        $inner  = '<div class="rb-card">';
-        $inner .= '<div class="rb-summary">This XML Sitemap Index file contains <strong>' . count( $sitemaps ) . '</strong> sitemaps.</div>';
-        $inner .= '<table><thead><tr><th>Sitemap</th><th class="rb-r" style="width:220px">Last Modified</th></tr></thead><tbody>';
-
-        foreach ( $sitemaps as $sm ) {
-            $inner .= '<tr>';
-            $inner .= '<td><a href="' . esc_url( $sm['loc'] ) . '">' . esc_html( $sm['loc'] ) . '</a></td>';
-            $inner .= '<td class="rb-r">' . esc_html( $sm['lastmod'] ?? '' ) . '</td>';
-            $inner .= '</tr>';
-        }
-
-        $inner .= '</tbody></table></div>';
-
-        return $this->sitemap_page( 'XML Sitemap Index', $inner, false );
+    /**
+     * When the homepage lists the latest posts it is not a page of its own, so it is added to the first
+     * file of the page sitemap (or of the first post type when pages are left out). A static front page
+     * is already listed as a page.
+     */
+    private static function home_type(): string {
+        if ( 'page' === get_option( 'show_on_front' ) && get_option( 'page_on_front' ) ) return '';
+        $types = RankBixSEO_Indexing::sitemap_post_types();
+        if ( in_array( 'page', $types, true ) ) return 'page';
+        return (string) ( $types[0] ?? '' );
     }
 
-    /* ---------------------------------------------------------------
-     * HTML view  -  individual sub-sitemap (with back link)
-     * ------------------------------------------------------------- */
-
-    private function render_sub_html( string $type ): string {
-        $urls  = $this->build_sub_data( $type );
-        $label = ucwords( str_replace( [ '_', '-' ], ' ', $type ) );
-
-        $inner  = '<div class="rb-card">';
-        $inner .= '<div class="rb-summary">This XML Sitemap contains <strong>' . count( $urls ) . '</strong> URLs.</div>';
-        $inner .= '<table><thead><tr>';
-        $inner .= '<th>URL</th>';
-        $inner .= '<th class="rb-c" style="width:80px">Images</th>';
-        $inner .= '<th class="rb-r" style="width:180px">Last Modified</th>';
-        $inner .= '</tr></thead><tbody>';
-
-        foreach ( $urls as $url ) {
-            $image_count = count( $url['images'] ?? [] );
-            $inner .= '<tr>';
-            $inner .= '<td><a href="' . esc_url( $url['loc'] ) . '">' . esc_html( $url['loc'] ) . '</a></td>';
-            $inner .= '<td class="rb-c">' . ( $image_count > 0 ? '<span class="rb-badge">' . $image_count . '</span>' : '' ) . '</td>';
-            $inner .= '<td class="rb-r">' . esc_html( $url['lastmod'] ?? '' ) . '</td>';
-            $inner .= '</tr>';
-        }
-
-        $inner .= '</tbody></table></div>';
-
-        return $this->sitemap_page( $label . ' Sitemap', $inner, true );
+    /** Homepage entry for the sitemap, dated by the newest published post. */
+    private static function home_url_entry(): array {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one query, cached with the sitemap
+        $newest = (string) $wpdb->get_var( "SELECT MAX(post_modified_gmt) FROM {$wpdb->posts} WHERE post_type = 'post' AND post_status = 'publish'" );
+        $entry  = [ 'loc' => home_url( '/' ) ];
+        if ( '' !== self::w3c( $newest ) ) $entry['lastmod'] = self::w3c( $newest );
+        return $entry;
     }
 
-    /* ---------------------------------------------------------------
-     * Data builders (shared by XML and HTML renderers)
-     * ------------------------------------------------------------- */
+    /**
+     * Published, password-free, not-noindexed posts of one type, oldest ID first (a stable order, so a
+     * post stays in the same file). Returns one column: the GMT modified date (for the index) or the ID
+     * (for one file, with $limit and $offset).
+     */
+    private static function query_posts( string $type, bool $ids, int $limit = 0, int $offset = 0 ): array {
+        global $wpdb;
+        $excluded = self::excluded_ids() ?: [ 0 ]; // ID 0 never exists: keeps the query valid with nothing excluded
+        $in       = implode( ',', array_fill( 0, count( $excluded ), '%d' ) );
+        $args     = array_merge( [ $type ], $excluded );
+        if ( $ids ) {
+            $args[] = $limit;
+            $args[] = $offset;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $in has one %d per excluded ID, matching $args; the file is cached
+            return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT p.ID FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} ni ON ni.post_id = p.ID AND ni.meta_key = '_rankbix_seo_noindex' WHERE p.post_type = %s AND p.post_status = 'publish' AND p.post_password = '' AND ( ni.meta_value IS NULL OR ni.meta_value <> '1' ) AND p.ID NOT IN ($in) ORDER BY p.ID ASC LIMIT %d OFFSET %d", $args ) ) );
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $in has one %d per excluded ID, matching $args; the index is cached
+        return (array) $wpdb->get_col( $wpdb->prepare( "SELECT p.post_modified_gmt FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} ni ON ni.post_id = p.ID AND ni.meta_key = '_rankbix_seo_noindex' WHERE p.post_type = %s AND p.post_status = 'publish' AND p.post_password = '' AND ( ni.meta_value IS NULL OR ni.meta_value <> '1' ) AND p.ID NOT IN ($in) ORDER BY p.ID ASC", $args ) );
+    }
 
+    /**
+     * Every sitemap file with its last change, for the index. Post type files take lastmod from their
+     * newest post; taxonomy files from the newest post in any of their terms. A file that would be empty
+     * is not listed.
+     */
     private function build_index_data(): array {
-        $sitemaps   = [];
-        $post_types = (array) apply_filters( 'rankbix_seo_sitemap_post_types', [ 'post', 'page' ] );
-        $taxonomies = (array) apply_filters( 'rankbix_seo_sitemap_taxonomies', [ 'category', 'post_tag' ] );
+        $sitemaps = [];
+        $pages    = [];
 
-        foreach ( $post_types as $pt ) {
-            $count = wp_count_posts( $pt );
-            if ( empty( $count->publish ) ) continue;
-
-            // suppress_filters stays true on purpose: lastmod must not depend on the visitor's language or other query filters.
-            // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.SuppressFilters_suppress_filters
-            $last    = get_posts( [ 'post_type' => $pt, 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 1, 'orderby' => 'modified', 'order' => 'DESC', 'suppress_filters' => true ] );
-            $lastmod = ! empty( $last ) ? get_the_modified_date( 'c', $last[0] ) : gmdate( 'c' );
-
-            $sitemaps[] = [ 'loc' => home_url( '/' . $pt . '-sitemap.xml' ), 'lastmod' => $lastmod ];
-        }
-
-        foreach ( $taxonomies as $tax ) {
-            $terms = get_terms( [ 'taxonomy' => $tax, 'hide_empty' => true, 'fields' => 'ids' ] );
-            if ( is_wp_error( $terms ) || empty( $terms ) ) continue;
-            $sitemaps[] = [ 'loc' => home_url( '/' . $tax . '-sitemap.xml' ), 'lastmod' => gmdate( 'c' ) ];
-        }
-
-        return (array) apply_filters( 'rankbix_seo_sitemap_index', $sitemaps );
-    }
-
-    private function build_sub_data( string $type ): array {
-        $excluded_ids = (array) apply_filters( 'rankbix_seo_sitemap_exclude_ids', [] );
-        $post_types   = (array) apply_filters( 'rankbix_seo_sitemap_post_types', [ 'post', 'page' ] );
-        $taxonomies   = (array) apply_filters( 'rankbix_seo_sitemap_taxonomies', [ 'category', 'post_tag' ] );
-
-        $urls = [];
-
-        if ( in_array( $type, $post_types, true ) ) {
-            $_offset   = 0;
-            $_chunk    = 500;
-            $_seen_loc = []; // deduplicate URLs  -  multilingual plugins can return multiple post records with the same permalink
-            do {
-                $_batch = get_posts( [ 'post_type' => $type, 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => $_chunk, 'offset' => $_offset ] );
-                foreach ( $_batch as $post ) {
-                    if ( get_post_meta( $post->ID, '_rankbix_seo_noindex', true ) ) continue;
-                    if ( in_array( $post->ID, $excluded_ids, true ) ) continue;
-                    $permalink = (string) get_permalink( $post );
-                    if ( isset( $_seen_loc[ $permalink ] ) ) continue;
-                    $_seen_loc[ $permalink ] = true;
-                    $url    = [
-                        'loc'        => $permalink,
-                        'lastmod'    => get_the_modified_date( 'Y-m-d', $post ),
-                        'priority'   => $type === 'page' ? '0.8' : '0.6',
-                        'changefreq' => $type === 'page' ? 'monthly' : 'weekly',
-                        'images'     => $this->get_post_images( $post ),
-                    ];
-                    $urls[] = (array) apply_filters( 'rankbix_seo_sitemap_url', $url, $post );
-                }
-                $_offset += $_chunk;
-            } while ( count( $_batch ) === $_chunk );
-            unset( $_batch, $_offset, $_chunk, $_seen_loc );
-
-        } elseif ( in_array( $type, $taxonomies, true ) ) {
-            $terms = get_terms( [ 'taxonomy' => $type, 'hide_empty' => true ] );
-            if ( ! is_wp_error( $terms ) ) {
-                foreach ( $terms as $term ) {
-                    $urls[] = [ 'loc' => get_term_link( $term ), 'priority' => '0.5', 'changefreq' => 'weekly' ];
-                }
+        foreach ( RankBixSEO_Indexing::sitemap_post_types() as $pt ) {
+            // One small column per post, in file order: the count gives the number of files,
+            // and each slice's newest date is that file's lastmod.
+            $dates = self::query_posts( $pt, false );
+            if ( ! $dates && self::home_type() === $pt ) {
+                $home         = self::home_url_entry();
+                $pages[ $pt ] = 1;
+                $sitemaps[]   = [ 'loc' => self::file_url( $pt ), 'lastmod' => $home['lastmod'] ?? '' ];
+                continue;
+            }
+            if ( ! $dates ) continue;
+            $chunks       = array_chunk( $dates, self::per_page() );
+            $pages[ $pt ] = count( $chunks );
+            foreach ( $chunks as $i => $chunk ) {
+                $sitemaps[] = [ 'loc' => self::file_url( $pt, $i + 1 ), 'lastmod' => self::w3c( max( $chunk ) ) ];
             }
         }
 
-        return (array) apply_filters( 'rankbix_seo_sitemap_sub_urls', $urls, $type );
+        foreach ( RankBixSEO_Indexing::sitemap_taxonomies() as $tax ) {
+            $dates = self::term_dates( $tax );
+            if ( ! $dates ) continue;
+            $chunks        = array_chunk( $dates, self::per_page(), true );
+            $pages[ $tax ] = count( $chunks );
+            foreach ( $chunks as $i => $chunk ) {
+                $newest     = array_filter( $chunk );
+                $sitemaps[] = [ 'loc' => self::file_url( $tax, $i + 1 ), 'lastmod' => $newest ? self::w3c( max( $newest ) ) : '' ];
+            }
+        }
+
+        set_transient( self::PAGES_KEY, $pages, DAY_IN_SECONDS );
+        return (array) apply_filters( 'rankbix_seo_sitemap_index', $sitemaps );
+    }
+
+    /**
+     * Non-empty terms of a taxonomy in file order (term ID), each with the GMT date of its newest
+     * published post. One grouped query for the whole taxonomy.
+     *
+     * @return array<int, string> term_id => post_modified_gmt ('' when unknown)
+     */
+    private static function term_dates( string $taxonomy ): array {
+        global $wpdb;
+        $terms = get_terms( [ 'taxonomy' => $taxonomy, 'hide_empty' => true, 'fields' => 'ids', 'orderby' => 'term_id', 'order' => 'ASC' ] );
+        if ( is_wp_error( $terms ) || ! $terms ) return [];
+        $out = array_fill_keys( array_map( 'intval', $terms ), '' );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one grouped query per taxonomy, result cached with the sitemap
+        $rows = $wpdb->get_results( $wpdb->prepare(
+            "SELECT tt.term_id, MAX(p.post_modified_gmt) AS modified
+             FROM {$wpdb->term_taxonomy} tt
+             JOIN {$wpdb->term_relationships} tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
+             JOIN {$wpdb->posts} p ON p.ID = tr.object_id AND p.post_status = 'publish'
+             WHERE tt.taxonomy = %s
+             GROUP BY tt.term_id",
+            $taxonomy
+        ) );
+        foreach ( (array) $rows as $row ) {
+            if ( isset( $out[ (int) $row->term_id ] ) ) $out[ (int) $row->term_id ] = (string) $row->modified;
+        }
+        return $out;
+    }
+
+    /** MySQL GMT datetime to a W3C datetime, or '' for an empty date. */
+    private static function w3c( string $gmt ): string {
+        if ( '' === $gmt || 0 === strpos( $gmt, '0000-00-00' ) ) return '';
+        return gmdate( 'c', (int) strtotime( $gmt . ' UTC' ) );
+    }
+
+    /**
+     * URLs of one sitemap file. Returns null when the type is not in the sitemap or the file number is
+     * past the last file.
+     *
+     * @return array|null
+     */
+    private function build_sub_data( string $type, int $page = 1 ): ?array {
+        $urls = [];
+
+        if ( in_array( $type, RankBixSEO_Indexing::sitemap_post_types(), true ) ) {
+            $ids = self::query_posts( $type, true, self::per_page(), ( $page - 1 ) * self::per_page() );
+            if ( 1 === $page && self::home_type() === $type ) {
+                $urls[] = self::home_url_entry();
+            }
+            if ( ! $ids ) return 1 === $page ? (array) apply_filters( 'rankbix_seo_sitemap_sub_urls', $urls, $type, $page ) : null;
+
+            // Load the posts, their fields and their featured images in a few queries, not one per post.
+            _prime_post_caches( $ids, false, true );
+            $thumbs = array_filter( array_map( static fn( $id ) => (int) get_post_meta( $id, '_thumbnail_id', true ), $ids ) );
+            if ( $thumbs ) _prime_post_caches( array_values( array_unique( $thumbs ) ), false, true );
+
+            // Multilingual plugins can give several posts the same address; the homepage, when added above, is listed once.
+            $seen = $urls ? [ home_url( '/' ) => true ] : [];
+            foreach ( $ids as $id ) {
+                $post = get_post( $id );
+                if ( ! $post instanceof WP_Post || RankBixSEO_Indexing::post_is_thin( $post ) ) continue;
+                $permalink = (string) get_permalink( $post );
+                if ( '' === $permalink || isset( $seen[ $permalink ] ) ) continue;
+                $seen[ $permalink ] = true;
+                $url    = [
+                    'loc'     => $permalink,
+                    'lastmod' => (string) get_post_modified_time( 'c', true, $post ),
+                    'images'  => $this->get_post_images( $post ),
+                ];
+                $urls[] = (array) apply_filters( 'rankbix_seo_sitemap_url', $url, $post );
+            }
+
+        } elseif ( in_array( $type, RankBixSEO_Indexing::sitemap_taxonomies(), true ) ) {
+            $dates = self::term_dates( $type );
+            $slice = array_slice( $dates, ( $page - 1 ) * self::per_page(), self::per_page(), true );
+            if ( ! $slice ) return 1 === $page ? [] : null;
+            foreach ( $slice as $term_id => $modified ) {
+                $link = get_term_link( (int) $term_id, $type );
+                if ( is_wp_error( $link ) ) continue;
+                $url = [ 'loc' => $link ];
+                if ( '' !== self::w3c( $modified ) ) $url['lastmod'] = self::w3c( $modified );
+                $urls[] = $url;
+            }
+
+        } else {
+            // A post type or taxonomy that is left out (excluded or noindexed) has no sitemap file.
+            if ( post_type_exists( $type ) || taxonomy_exists( $type ) ) return null;
+            // Any other name is a file only when code adds URLs to it (rankbix_seo_sitemap_sub_urls).
+            $extra = (array) apply_filters( 'rankbix_seo_sitemap_sub_urls', [], $type, $page );
+            return $extra ? $extra : null;
+        }
+
+        /**
+         * Filter the URLs of one sitemap file.
+         *
+         * @param array  $urls Each: loc, lastmod (W3C), images, xhtml_links.
+         * @param string $type Post type or taxonomy.
+         * @param int    $page File number, starting at 1. Add extra URLs only when $page is 1.
+         */
+        return (array) apply_filters( 'rankbix_seo_sitemap_sub_urls', $urls, $type, $page );
     }
 
     /* ---------------------------------------------------------------
@@ -381,7 +454,7 @@ class RankBixSEO_Sitemap {
 
         $sitemaps = $this->build_index_data();
         $xml      = $this->render_index_xml( $sitemaps );
-        set_transient( 'rankbix_seo_sitemap_index_xml', $xml, HOUR_IN_SECONDS );
+        set_transient( 'rankbix_seo_sitemap_index_xml', $xml, DAY_IN_SECONDS );
         return $xml;
     }
 
@@ -401,14 +474,16 @@ class RankBixSEO_Sitemap {
         return $xml;
     }
 
-    private function build_sub_xml( string $type ): string {
-        $cache_key = 'rankbix_seo_sitemap_sub_' . $type;
+    /** XML of one sitemap file, cached until something it lists changes. Null when the file does not exist. */
+    private function build_sub_xml( string $type, int $page = 1 ): ?string {
+        $cache_key = self::cache_key( $type, $page );
         $cached    = get_transient( $cache_key );
         if ( false !== $cached ) return $cached;
 
-        $urls = $this->build_sub_data( $type );
-        $xml  = $this->render_xml( $urls );
-        set_transient( $cache_key, $xml, HOUR_IN_SECONDS );
+        $urls = $this->build_sub_data( $type, $page );
+        if ( null === $urls ) return null;
+        $xml = $this->render_xml( $urls );
+        set_transient( $cache_key, $xml, DAY_IN_SECONDS );
         return $xml;
     }
 
@@ -427,6 +502,7 @@ class RankBixSEO_Sitemap {
         return $images;
     }
 
+    /** Google ignores changefreq and priority, so only loc, lastmod, hreflang links and images are written. */
     private function render_xml( array $urls ): string {
         $has_hreflang = (bool) array_filter( $urls, static fn( $u ) => ! empty( $u['xhtml_links'] ) );
 
@@ -438,12 +514,10 @@ class RankBixSEO_Sitemap {
         }
         $xml .= '>' . "\n";
         foreach ( $urls as $url ) {
-            if ( is_wp_error( $url['loc'] ?? '' ) ) continue;
+            if ( empty( $url['loc'] ) || is_wp_error( $url['loc'] ) ) continue;
             $xml .= '  <url>' . "\n";
             $xml .= '    <loc>' . esc_url( $url['loc'] ) . '</loc>' . "\n";
-            if ( ! empty( $url['lastmod'] ) )    $xml .= '    <lastmod>'    . esc_html( $url['lastmod'] )    . '</lastmod>'    . "\n";
-            if ( ! empty( $url['changefreq'] ) ) $xml .= '    <changefreq>' . esc_html( $url['changefreq'] ) . '</changefreq>' . "\n";
-            if ( ! empty( $url['priority'] ) )   $xml .= '    <priority>'   . esc_html( $url['priority'] )   . '</priority>'   . "\n";
+            if ( ! empty( $url['lastmod'] ) ) $xml .= '    <lastmod>' . esc_html( $url['lastmod'] ) . '</lastmod>' . "\n";
             if ( ! empty( $url['xhtml_links'] ) ) {
                 foreach ( $url['xhtml_links'] as $alt ) {
                     $xml .= '    <xhtml:link rel="alternate" hreflang="' . esc_attr( $alt['hreflang'] ) . '" href="' . esc_url( $alt['href'] ) . '"/>' . "\n";
@@ -568,7 +642,7 @@ class RankBixSEO_Sitemap {
                 $all = array_merge( $all, $_b );
                 $_o += 500;
             } while ( count( $_b ) === 500 );
-            $pages = array_filter( $all, fn( $p ) => ! in_array( $p->ID, $excluded_ids, true ) && ! get_post_meta( $p->ID, '_rankbix_seo_noindex', true ) );
+            $pages = array_filter( $all, fn( $p ) => ! in_array( $p->ID, $excluded_ids, true ) && ! RankBixSEO_Indexing::post_noindex( $p ) );
             if ( ! empty( $pages ) ) {
                 echo '<div class="rankbix-seo-sm-section"><h3>' . esc_html__( 'Pages', 'rankbix-seo' ) . '</h3><div class="rankbix-seo-sm-grid">';
                 foreach ( $pages as $p ) {
@@ -588,7 +662,7 @@ class RankBixSEO_Sitemap {
                 $all = array_merge( $all, $_b );
                 $_o += 500;
             } while ( count( $_b ) === 500 );
-            $posts = array_filter( $all, fn( $p ) => ! in_array( $p->ID, $excluded_ids, true ) && ! get_post_meta( $p->ID, '_rankbix_seo_noindex', true ) );
+            $posts = array_filter( $all, fn( $p ) => ! in_array( $p->ID, $excluded_ids, true ) && ! RankBixSEO_Indexing::post_noindex( $p ) );
             if ( ! empty( $posts ) ) {
                 echo '<div class="rankbix-seo-sm-section"><h3>' . esc_html__( 'Posts', 'rankbix-seo' ) . '</h3><div class="rankbix-seo-sm-grid">';
                 foreach ( $posts as $p ) {
@@ -627,34 +701,6 @@ class RankBixSEO_Sitemap {
     }
 
     /* ---------------------------------------------------------------
-     * Ping search engines on publish
-     * ------------------------------------------------------------- */
-
-    public function ping_on_publish( string $new_status, string $old_status, \WP_Post $post ): void {
-        if ( 'publish' !== $new_status || 'publish' === $old_status ) {
-            return;
-        }
-        $post_type_obj = get_post_type_object( $post->post_type );
-        if ( ! $post_type_obj || ! $post_type_obj->public ) {
-            return;
-        }
-        $this->ping_search_engines();
-    }
-
-    public function ping_search_engines(): void {
-        if ( ! rankbix_seo_module( 'sitemap' ) ) return;
-        if ( ! get_option( 'rankbix_seo_sitemap_autoping', 1 ) ) return;
-
-        $sitemap_url = rawurlencode( home_url( '/sitemap_index.xml' ) );
-        foreach ( [
-            'https://www.google.com/ping?sitemap=' . $sitemap_url,
-            'https://www.bing.com/ping?sitemap='   . $sitemap_url,
-        ] as $url ) {
-            wp_remote_get( $url, [ 'blocking' => false, 'timeout' => 5 ] );
-        }
-    }
-
-    /* ---------------------------------------------------------------
      * robots.txt
      * ------------------------------------------------------------- */
 
@@ -664,13 +710,5 @@ class RankBixSEO_Sitemap {
         if ( $format !== 'html' ) $output .= "\nSitemap: " . home_url( '/sitemap_index.xml' ) . "\n";
         if ( $format !== 'xml' )  $output .= "\nSitemap: " . home_url( '/html-sitemap/' ) . "\n";
         return $output;
-    }
-
-    public function filter_excluded_post_types( array $types ): array {
-        $excluded = (array) get_option( 'rankbix_seo_sitemap_exclude_types', [] );
-        if ( empty( $excluded ) ) {
-            return $types;
-        }
-        return array_values( array_diff( $types, $excluded ) );
     }
 }

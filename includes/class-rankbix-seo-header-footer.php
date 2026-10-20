@@ -21,6 +21,15 @@ class RankBixSEO_HeaderFooter {
         add_action( 'wp_ajax_rankbix_seo_save_hf', [ $this, 'ajax_save' ] );
     }
 
+    /**
+     * Code saved here runs on every page for every visitor, so only users who may post raw HTML and
+     * JavaScript can edit it. On multisite only super admins have unfiltered_html, and
+     * DISALLOW_UNFILTERED_HTML removes it from everyone.
+     */
+    public static function can_edit(): bool {
+        return current_user_can( 'manage_options' ) && current_user_can( 'unfiltered_html' );
+    }
+
     private static function condition_labels(): array {
         return [
             'all'      => __( 'All pages', 'rankbix-seo' ),
@@ -138,8 +147,8 @@ class RankBixSEO_HeaderFooter {
 
     public function ajax_save(): void {
         check_ajax_referer( 'rankbix_seo_hf_save', 'nonce' );
-        if ( ! current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( 'Unauthorized', 403 );
+        if ( ! self::can_edit() ) {
+            wp_send_json_error( __( 'Your account is not allowed to add scripts to the site (the unfiltered_html capability).', 'rankbix-seo' ), 403 );
             return;
         }
 
@@ -153,7 +162,8 @@ class RankBixSEO_HeaderFooter {
         foreach ( $fields as $opt => $b64 ) {
             $decoded = base64_decode( $b64, true );
             $code    = ( false !== $decoded ) ? $decoded : $b64;
-            update_option( $opt, $this->sanitize_code( $code ), false );
+            // Autoloaded: these are read on every front-end page.
+            update_option( $opt, $this->sanitize_code( $code ), true );
         }
 
         $cond_fields = [
@@ -206,7 +216,9 @@ class RankBixSEO_HeaderFooter {
     }
 
     public static function render_page(): void {
-        if ( ! current_user_can( 'manage_options' ) ) return;
+        if ( ! self::can_edit() ) {
+            wp_die( esc_html__( 'Your account is not allowed to add scripts to the site. Ask a user with the unfiltered_html capability (on multisite, a network admin).', 'rankbix-seo' ), 403 );
+        }
 
         RankBixSEO_Admin::header( 'rankbix-seo-header-footer', __( 'Header & Footer', 'rankbix-seo' ), __( 'Inject scripts, styles, and tracking codes into the head, body, or footer of every page.', 'rankbix-seo' ) );
 

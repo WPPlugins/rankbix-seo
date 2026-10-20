@@ -261,20 +261,11 @@ class RankBixSEO_Multilingual {
 
     /**
      * Clear all sitemap transients when a translation is created or updated.
-     * Mirrors the logic in RankBixSEO_Sitemap::bust_sitemap_cache() so that
+     * Uses RankBixSEO_Sitemap::flush_cache() so that
      * translation events (pll_save_post, wpml_translation_job_saved) which are
      * not covered by the existing save_post hook also invalidate the cache.
      */
     public function bust_sitemap_caches(): void {
-        delete_transient( 'rankbix_seo_sitemap_xml' );
-        delete_transient( 'rankbix_seo_sitemap_index_xml' );
-
-        $types = array_merge(
-            (array) apply_filters( 'rankbix_seo_sitemap_post_types', [ 'post', 'page' ] ),
-            (array) apply_filters( 'rankbix_seo_sitemap_taxonomies', [ 'category', 'post_tag' ] )
-        );
-        foreach ( $types as $type ) {
-            delete_transient( 'rankbix_seo_sitemap_sub_' . $type );
-        }
+        RankBixSEO_Sitemap::flush_cache();
     }
 }

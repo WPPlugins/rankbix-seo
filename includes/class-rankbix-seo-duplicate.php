@@ -165,7 +165,12 @@ class RankBixSEO_Duplicate {
      * @return int|WP_Error
      */
     private function duplicate_post( WP_Post $post ) {
-        $new_author = get_option( self::OPTION_COPY_AUTHOR, 1 ) ? (int) $post->post_author : get_current_user_id();
+        $pto        = get_post_type_object( $post->post_type );
+        // Keep the original author only when this user may edit other people's posts of this type;
+        // otherwise the copy belongs to whoever made it.
+        $keep       = get_option( self::OPTION_COPY_AUTHOR, 1 )
+            && ( (int) $post->post_author === get_current_user_id() || ( $pto && current_user_can( $pto->cap->edit_others_posts ) ) );
+        $new_author = $keep ? (int) $post->post_author : get_current_user_id();
         $new_title  = $this->build_duplicate_title( $post->post_title );
 
         $post_data = array(
@@ -174,7 +179,7 @@ class RankBixSEO_Duplicate {
             'post_content_filtered' => $post->post_content_filtered,
             'post_title'            => $new_title,
             'post_excerpt'          => $post->post_excerpt,
-            'post_status'           => $this->get_target_status(),
+            'post_status'           => $this->allowed_target_status( $pto ),
             'post_type'             => $post->post_type,
             'comment_status'        => $post->comment_status,
             'ping_status'           => $post->ping_status,
@@ -367,11 +372,15 @@ class RankBixSEO_Duplicate {
             return false;
         }
 
-        // Roles with edit_post (Editor, Admin) → always allowed.
-        // Roles without edit_post (e.g. Subscriber) → allowed only for published posts
-        // they can read. Private/draft posts require actual edit capability.
+        // The copy is a new post: the user must be allowed to create posts of this type.
+        if ( ! current_user_can( $post_type_object->cap->create_posts ) ) {
+            return false;
+        }
+
+        // Users who can edit the original may always copy it. Others may copy only public, published
+        // content they can already read (never drafts, private or password-protected posts).
         return current_user_can( 'edit_post', $post->ID )
-            || ( current_user_can( 'read' ) && 'publish' === $post->post_status );
+            || ( 'publish' === $post->post_status && '' === $post->post_password && current_user_can( 'read_post', $post->ID ) );
     }
 
     /**
@@ -423,6 +432,18 @@ class RankBixSEO_Duplicate {
      */
     private function get_target_status(): string {
         return $this->sanitize_status( get_option( self::OPTION_STATUS, 'draft' ) );
+    }
+
+    /**
+     * The status from the settings, lowered to one this user may set: Published and Private need the
+     * publish capability for the post type, otherwise the copy is saved as Pending Review.
+     */
+    private function allowed_target_status( $pto ): string {
+        $status = $this->get_target_status();
+        if ( in_array( $status, [ 'publish', 'private' ], true ) && ! ( $pto && current_user_can( $pto->cap->publish_posts ) ) ) {
+            return 'pending';
+        }
+        return $status;
     }
 
     /**

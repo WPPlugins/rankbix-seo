@@ -3,7 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class RankBixSEO_CookieBar {
 
-    const OPTION      = 'rankbix_seo_cookiebar'; // single array option — all settings live here
+    const OPTION      = 'rankbix_seo_cookiebar'; // single array option: all settings live here
     const COOKIE_NAME = 'rankbix_seo_consent';
 
     private static function defaults(): array {
@@ -19,7 +19,22 @@ class RankBixSEO_CookieBar {
             'btn_bg'     => '#4f46e5',
             'btn_text'   => '#ffffff',
             'days'       => 365,
+            'float'      => 0,
+            'float_label'=> __( 'Cookie settings', 'rankbix-seo' ),
+            'handles'    => '',
         ];
+    }
+
+    /** Consent categories. Pro or a theme can add more (rankbix_seo_cookie_extra_categories). */
+    private static function categories(): array {
+        $extra = array_column( (array) apply_filters( 'rankbix_seo_cookie_extra_categories', [] ), 'id' );
+        return array_values( array_unique( array_merge( [ 'analytics', 'marketing' ], array_map( 'sanitize_key', $extra ) ) ) );
+    }
+
+    /** Script handles (from the theme or other plugins) held until consent, from the settings screen. */
+    private static function held_handles(): array {
+        $raw = (string) self::get_settings()['handles'];
+        return array_values( array_filter( array_map( 'sanitize_key', preg_split( '/[\s,]+/', $raw ) ?: [] ) ) );
     }
 
     public static function get_settings(): array {
@@ -30,6 +45,24 @@ class RankBixSEO_CookieBar {
         add_action( 'wp_head',                             [ $this, 'output_gcm_defaults' ], 1 );
         add_action( 'wp_footer',                           [ $this, 'output_banner' ], 100 );
         add_action( 'wp_ajax_rankbix_seo_save_cookiebar', [ $this, 'ajax_save' ] );
+        add_filter( 'script_loader_tag',                   [ $this, 'hold_enqueued_script' ], 10, 2 );
+        add_shortcode( 'rankbix_cookie_settings',          [ $this, 'settings_shortcode' ] );
+    }
+
+    /** Scripts listed under "Hold these scripts" load only after consent, like Header & Footer scripts. */
+    public function hold_enqueued_script( string $tag, string $handle ): string {
+        if ( is_admin() || ! in_array( $handle, self::held_handles(), true ) ) return $tag;
+        return self::block_scripts( $tag );
+    }
+
+    /**
+     * [rankbix_cookie_settings label="Cookie settings"]: a link that opens the cookie banner again, so
+     * visitors can change or withdraw consent. A plain link to #rbx-cookie-settings (for example in a
+     * menu) does the same.
+     */
+    public function settings_shortcode( $atts ): string {
+        $atts = shortcode_atts( [ 'label' => self::get_settings()['float_label'] ], $atts, 'rankbix_cookie_settings' );
+        return '<a href="#rbx-cookie-settings" class="rbx-cookie-settings-link">' . esc_html( $atts['label'] ) . '</a>';
     }
 
     /**
@@ -43,15 +76,33 @@ class RankBixSEO_CookieBar {
     }
 
     /**
-     * Transform <script> tags in Header & Footer injector output so the browser
-     * won't execute them until consent is granted. Called by RankBixSEO_HeaderFooter.
+     * Rewrite JavaScript <script> tags so the browser does not run them until the visitor consents.
+     * Used for Header & Footer code and held script handles.
+     *
+     * - JSON-LD, templates and other non-JavaScript scripts are left alone.
+     * - A script can choose its category: data-rbx-consent="marketing" (default "analytics"), or
+     *   data-rbx-consent="necessary" to run without consent.
+     * - type="module" is remembered so the script runs as a module after consent.
      */
-    public static function block_scripts( string $code ): string {
+    public static function block_scripts( string $code, string $category = 'analytics' ): string {
         return preg_replace_callback(
             '/<script(\b[^>]*)>/i',
-            static function ( array $m ): string {
-                $attrs = preg_replace( '/\s*type\s*=\s*(["\'])[^"\']*\1/i', '', $m[1] ?? '' );
-                return '<script' . $attrs . ' type="text/plain" data-rbx-consent="analytics">';
+            static function ( array $m ) use ( $category ): string {
+                $attrs = $m[1] ?? '';
+                $cat   = $category;
+                if ( preg_match( '/\sdata-rbx-consent\s*=\s*(["\'])([a-z0-9_-]*)\1/i', $attrs, $c ) ) {
+                    $cat = strtolower( $c[2] );
+                    if ( in_array( $cat, [ 'necessary', 'none', '' ], true ) ) return $m[0];
+                    $attrs = preg_replace( '/\s*data-rbx-consent\s*=\s*(["\'])[^"\']*\1/i', '', $attrs );
+                }
+                $type = '';
+                if ( preg_match( '/\stype\s*=\s*(["\'])([^"\']*)\1/i', $attrs, $t ) ) {
+                    $type = strtolower( trim( $t[2] ) );
+                    if ( ! in_array( $type, [ '', 'text/javascript', 'application/javascript', 'module' ], true ) ) return $m[0];
+                    $attrs = preg_replace( '/\s*type\s*=\s*(["\'])[^"\']*\1/i', '', $attrs );
+                }
+                $keep = 'module' === $type ? ' data-rbx-type="module"' : '';
+                return '<script' . $attrs . ' type="text/plain" data-rbx-consent="' . esc_attr( $cat ) . '"' . $keep . '>';
             },
             $code
         ) ?? $code;
@@ -83,7 +134,8 @@ class RankBixSEO_CookieBar {
             'days'       => $days,
             'gcm'        => $gcm,
             'matomo'     => $matomo,
-            'categories' => array_merge( [ 'analytics' ], array_column( $extra_cats, 'id' ) ),
+            'categories' => self::categories(),
+            'float'      => (bool) $s['float'],
         ] );
         ?>
 <style id="rbx-cb-style">
@@ -96,6 +148,8 @@ class RankBixSEO_CookieBar {
 #rbx-cb-accept{background:<?php echo $btn_bg; // phpcs:ignore ?>;color:<?php echo $btn_text; // phpcs:ignore ?>;border-color:<?php echo $btn_bg; // phpcs:ignore ?>;}
 #rbx-cb-reject{background:transparent;color:<?php echo $text_c; // phpcs:ignore ?>;border-color:currentColor;opacity:.8;}
 #rbx-cb-manage{background:transparent;color:<?php echo $text_c; // phpcs:ignore ?>;border-color:transparent;text-decoration:underline;padding:8px 12px;opacity:.7;}
+#rbx-cb-float{position:fixed;left:16px;bottom:16px;z-index:99998;background:<?php echo $bg; // phpcs:ignore ?>;color:<?php echo $text_c; // phpcs:ignore ?>;border:0;border-radius:999px;padding:8px 14px;font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25);opacity:.85;}
+#rbx-cb-float:hover,#rbx-cb-float:focus-visible{opacity:1;}
 </style>
 <div id="rbx-cookie-bar" role="dialog" aria-label="<?php esc_attr_e( 'Cookie consent', 'rankbix-seo' ); ?>" style="display:none;">
     <p><?php echo esc_html( $s['message'] ); ?></p>
@@ -107,23 +161,44 @@ class RankBixSEO_CookieBar {
         <button id="rbx-cb-accept" type="button"><?php echo esc_html( $s['accept'] ); ?></button>
     </div>
 </div>
+<?php if ( $s['float'] ) : ?>
+<button id="rbx-cb-float" type="button" style="display:none;"><?php echo esc_html( $s['float_label'] ); ?></button>
+<?php endif; ?>
 <?php do_action( 'rankbix_seo_cookie_bar_after_banner', $extra_cats ); ?>
 <script>
 (function(){
     var C=<?php echo $config; // phpcs:ignore ?>;
     var bar=document.getElementById('rbx-cookie-bar');
     if(!bar)return;
+    var floatBtn=document.getElementById('rbx-cb-float');
 
     function getCookie(n){var m=document.cookie.match('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)');return m?decodeURIComponent(m[2]):null;}
     function setCookie(n,v,d){var e=new Date;e.setTime(e.getTime()+d*864e5);document.cookie=n+'='+encodeURIComponent(v)+';expires='+e.toUTCString()+';path=/;SameSite=Lax';}
+    function stored(){var v=getCookie(C.cookieName);if(v===null)return null;try{var c=JSON.parse(v);return Array.isArray(c)?c:[];}catch(e){return [];}}
 
-    function unblockScripts(cat){
-        document.querySelectorAll('script[type="text/plain"][data-rbx-consent="'+cat+'"]').forEach(function(s){
-            var n=document.createElement('script');
-            Array.from(s.attributes).forEach(function(a){n.setAttribute(a.name,a.value);});
-            n.type='text/javascript';n.removeAttribute('data-rbx-consent');
-            if(!n.src)n.textContent=s.textContent;
+    /* Run held scripts in page order. A script with src is loaded before the next one starts, so
+       scripts that depend on each other keep working. */
+    function unblockScripts(cats){
+        var list=Array.prototype.filter.call(document.querySelectorAll('script[type="text/plain"][data-rbx-consent]'),function(s){return cats.indexOf(s.getAttribute('data-rbx-consent'))!==-1;});
+        (function next(i){
+            if(i>=list.length)return;
+            var s=list[i],n=document.createElement('script');
+            Array.prototype.forEach.call(s.attributes,function(a){if(a.name!=='type'&&a.name!=='data-rbx-consent'&&a.name!=='data-rbx-type')n.setAttribute(a.name,a.value);});
+            n.type=s.getAttribute('data-rbx-type')||'text/javascript';
+            if(n.src){n.async=false;n.onload=n.onerror=function(){next(i+1);};}else{n.textContent=s.textContent;}
             s.parentNode.replaceChild(n,s);
+            if(!n.src)next(i+1);
+        })(0);
+    }
+
+    /* Cookies that analytics and ad scripts usually set: removed when consent is withdrawn. */
+    function clearTrackingCookies(){
+        var host=location.hostname.split('.'),domains=[''];
+        for(var i=0;i<host.length-1;i++)domains.push('.'+host.slice(i).join('.'));
+        document.cookie.split(';').forEach(function(c){
+            var name=c.split('=')[0].trim();
+            if(!/^(_ga|_gid|_gat|_gcl|_fbp|_fbc|_pk_|_hj|_clck|_clsk|_uet|mp_)/.test(name))return;
+            domains.forEach(function(d){document.cookie=name+'=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/'+(d?';domain='+d:'');});
         });
     }
 
@@ -134,38 +209,60 @@ class RankBixSEO_CookieBar {
     }
 
     function applyConsent(cats){
-        var accepted=cats&&cats.length>0;
+        var accepted=cats.length>0;
         gcmUpdate(accepted);
         if(C.matomo&&window._paq){
             if(accepted)window._paq.push(['setConsentGiven']);
             else window._paq.push(['forgetConsentGiven']);
         }
-        if(accepted)(cats||C.categories).forEach(function(c){unblockScripts(c);});
+        if(accepted)unblockScripts(cats);
     }
+
+    function showFloat(on){if(floatBtn)floatBtn.style.display=on&&C.float?'':'none';}
+    function open(){bar.style.display='';showFloat(false);var a=document.getElementById('rbx-cb-accept');if(a)a.focus();}
 
     function save(cats){
+        cats=Array.isArray(cats)?cats:[];
+        var before=stored()||[];
         setCookie(C.cookieName,JSON.stringify(cats),C.days);
-        applyConsent(cats);
         bar.style.display='none';
+        showFloat(true);
+        var withdrawn=before.some(function(c){return cats.indexOf(c)===-1;});
+        if(withdrawn){
+            // Scripts that already ran cannot be stopped: clear their cookies and reload without them.
+            gcmUpdate(false);
+            if(C.matomo&&window._paq)window._paq.push(['forgetConsentGiven']);
+            clearTrackingCookies();
+            location.reload();
+            return;
+        }
+        applyConsent(cats);
     }
-
-    var stored=getCookie(C.cookieName);
-    if(stored!==null){
-        try{var cats=JSON.parse(stored);if(cats&&cats.length)applyConsent(cats);}catch(e){}
-        return;
-    }
-
-    if(C.matomo&&window._paq)window._paq.push(['requireConsent']);
-    bar.style.display='';
 
     document.getElementById('rbx-cb-accept').onclick=function(){save(C.categories);};
     document.getElementById('rbx-cb-reject').onclick=function(){save([]);};
     <?php if ( $has_prefs ) : ?>
     document.getElementById('rbx-cb-manage').onclick=function(){document.dispatchEvent(new CustomEvent('rbxOpenPreferences',{detail:{save:save}}));};
     <?php endif; ?>
-
+    if(floatBtn)floatBtn.onclick=open;
+    // [rankbix_cookie_settings] and any link to #rbx-cookie-settings reopen the banner.
+    document.addEventListener('click',function(e){
+        var a=e.target.closest&&e.target.closest('a[href$="#rbx-cookie-settings"],[data-rbx-cookie-settings]');
+        if(a){e.preventDefault();open();}
+    });
+    window.rbxCookieSettings=open;
     document.addEventListener('rbxConsentAccept',function(e){save(e.detail&&e.detail.categories||C.categories);});
     document.addEventListener('rbxConsentReject',function(){save([]);});
+
+    var cats=stored();
+    if(cats!==null){
+        if(cats.length)applyConsent(cats);
+        showFloat(true);
+        if(location.hash==='#rbx-cookie-settings')open();
+        return;
+    }
+    if(C.matomo&&window._paq)window._paq.push(['requireConsent']);
+    open();
 })();
 </script>
         <?php
@@ -194,6 +291,9 @@ class RankBixSEO_CookieBar {
             'btn_bg'     => 'sanitize_hex_color',
             'btn_text'   => 'sanitize_hex_color',
             'days'       => 'absint',
+            'float'      => 'absint',
+            'float_label'=> 'sanitize_text_field',
+            'handles'    => 'sanitize_textarea_field',
         ];
 
         $saved = (array) get_option( self::OPTION, [] );
@@ -207,7 +307,7 @@ class RankBixSEO_CookieBar {
 
         do_action( 'rankbix_seo_cookiebar_save', $raw, $saved );
 
-        update_option( self::OPTION, $saved, false );
+        update_option( self::OPTION, $saved, true ); // autoloaded: read on every front-end page
         wp_send_json_success();
     }
 
@@ -218,7 +318,7 @@ class RankBixSEO_CookieBar {
         RankBixSEO_Admin::header(
             'rankbix-seo-cookie-bar',
             __( 'Cookie Bar', 'rankbix-seo' ),
-            __( 'Manage user consent for GDPR. Customise the cookie bar and integrate with Google Consent Mode v2 and Matomo.', 'rankbix-seo' )
+            __( 'Ask visitors for consent before analytics and marketing scripts run. Works with Google Consent Mode v2 and Matomo.', 'rankbix-seo' )
         );
 
         $s = self::get_settings();
@@ -289,7 +389,26 @@ class RankBixSEO_CookieBar {
                     <th><?php esc_html_e( 'Script blocking', 'rankbix-seo' ); ?></th>
                     <td>
                         <span class="rankbix-seo-badge rankbix-seo-badge--active"><?php esc_html_e( 'Active', 'rankbix-seo' ); ?></span>
-                        <p class="description"><?php esc_html_e( 'Scripts added via Header & Footer are automatically blocked until the visitor consents. No extra configuration needed.', 'rankbix-seo' ); ?></p>
+                        <p class="description"><?php esc_html_e( 'Scripts you add in Header & Footer wait until the visitor accepts. Add data-rbx-consent="marketing" to a script tag for marketing scripts, or data-rbx-consent="necessary" for a script that must always run.', 'rankbix-seo' ); ?></p>
+                        <p class="description"><strong><?php esc_html_e( 'Not blocked automatically:', 'rankbix-seo' ); ?></strong> <?php esc_html_e( 'scripts that your theme or other plugins add. List their script handles below to hold them too, or add your tracking code through Header & Footer instead.', 'rankbix-seo' ); ?></p>
+                    </td>
+                </tr>
+                <tr>
+                    <th><label for="rbx-cb-handles"><?php esc_html_e( 'Hold these scripts', 'rankbix-seo' ); ?></label></th>
+                    <td>
+                        <textarea id="rbx-cb-handles" name="cbsetting[handles]" rows="3" class="large-text code" placeholder="google-analytics, facebook-pixel"><?php echo esc_textarea( $s['handles'] ); ?></textarea>
+                        <p class="description"><?php esc_html_e( 'WordPress script handles from your theme or other plugins, separated by commas or new lines. They load only after the visitor accepts, in their original order. Use this for tracking scripts that nothing else on the page depends on.', 'rankbix-seo' ); ?></p>
+                    </td>
+                </tr>
+                <tr>
+                    <th><?php esc_html_e( 'Change or withdraw consent', 'rankbix-seo' ); ?></th>
+                    <td>
+                        <label>
+                            <input type="checkbox" name="cbsetting[float]" value="1" <?php checked( $s['float'] ); ?>>
+                            <?php esc_html_e( 'Show a small button in the corner that reopens the cookie banner', 'rankbix-seo' ); ?>
+                        </label>
+                        <p><input type="text" name="cbsetting[float_label]" value="<?php echo esc_attr( $s['float_label'] ); ?>" class="regular-text" aria-label="<?php esc_attr_e( 'Button label', 'rankbix-seo' ); ?>"></p>
+                        <p class="description"><?php esc_html_e( 'Visitors must be able to withdraw consent as easily as they gave it. Besides the button you can add the [rankbix_cookie_settings] shortcode, or a link to #rbx-cookie-settings in a menu or footer. When someone withdraws consent, common tracking cookies are removed and the page reloads without those scripts.', 'rankbix-seo' ); ?></p>
                     </td>
                 </tr>
             </table>

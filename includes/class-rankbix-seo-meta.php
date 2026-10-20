@@ -9,6 +9,7 @@ class RankBixSEO_Meta {
         add_theme_support( 'title-tag' );
         add_filter( 'pre_get_document_title', [ $this, 'get_title' ], 99 );
         add_action( 'wp_head',               [ $this, 'output_meta_tags' ], 1 );
+        add_filter( 'wp_robots',             [ $this, 'filter_wp_robots' ], 20 );
         add_action( 'add_meta_boxes',        [ $this, 'register_meta_box' ] );
         add_action( 'save_post',             [ $this, 'save_meta_box' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
@@ -1181,6 +1182,84 @@ class RankBixSEO_Meta {
         return trim( $result );
     }
 
+    /**
+     * Rank Bix robots directives for the current page, as strings ("noindex", "max-snippet:-1").
+     * Singular pages: the post's own robots settings, plus noindex from the post type setting or the thin
+     * content rule. Other pages: noindex for search, author, date and noindexed taxonomy archives, and the
+     * global snippet controls.
+     *
+     * @return string[]
+     */
+    public function robots_directives(): array {
+        $directives = [];
+        if ( is_singular() ) {
+            $post = get_queried_object();
+            if ( ! $post instanceof WP_Post ) return [];
+            if ( get_post_meta( $post->ID, '_rankbix_seo_nofollow', true ) === '1' )  $directives[] = 'nofollow';
+            if ( get_post_meta( $post->ID, '_rankbix_seo_noarchive', true ) === '1' ) $directives[] = 'noarchive';
+            if ( get_post_meta( $post->ID, '_rankbix_seo_nosnippet', true ) === '1' ) $directives[] = 'nosnippet';
+            $maxsnip = get_post_meta( $post->ID, '_rankbix_seo_maxsnippet', true );
+            if ( $maxsnip !== '' && $maxsnip !== false ) {
+                $directives[] = 'max-snippet:' . (int) $maxsnip;
+            }
+            if ( RankBixSEO_Indexing::post_noindex( $post ) || ( is_attachment() && get_option( 'rankbix_seo_noindex_attachment', 1 ) ) ) {
+                array_unshift( $directives, 'noindex' );
+            }
+
+            /**
+             * Filter the robots meta directives for a singular post/page.
+             *
+             * @since 1.3.0
+             * @param string[] $directives Array of directive strings e.g. ['noindex','nofollow'].
+             * @param WP_Post  $post       Current post object.
+             */
+            return (array) apply_filters( 'rankbix_seo_robots_directives', $directives, $post );
+        }
+
+        $noindex = false;
+        if ( is_search() && (bool) apply_filters( 'rankbix_seo_noindex_search', '0' !== get_option( 'rankbix_seo_noindex_search', '1' ) ) ) $noindex = true;
+        if ( is_author() && get_option( 'rankbix_seo_noindex_author', get_option( 'rankbix_seo_noindex_archives', 1 ) ) ) $noindex = true;
+        if ( is_date() && get_option( 'rankbix_seo_noindex_date', get_option( 'rankbix_seo_noindex_archives', 1 ) ) ) $noindex = true;
+        if ( is_tax() || is_category() || is_tag() ) {
+            $queried = get_queried_object();
+            if ( $queried instanceof WP_Term && RankBixSEO_Indexing::taxonomy_noindex( $queried->taxonomy ) ) $noindex = true;
+        }
+        if ( $noindex ) $directives[] = 'noindex';
+
+        $max_snippet = get_option( 'rankbix_seo_max_snippet', '-1' );
+        $max_image   = get_option( 'rankbix_seo_max_image_preview', 'large' );
+        $max_video   = get_option( 'rankbix_seo_max_video_preview', '-1' );
+        if ( $max_snippet !== '' ) $directives[] = 'max-snippet:' . (int) $max_snippet;
+        if ( $max_image !== '' )   $directives[] = 'max-image-preview:' . sanitize_key( $max_image );
+        if ( $max_video !== '' )   $directives[] = 'max-video-preview:' . (int) $max_video;
+        return $directives;
+    }
+
+    /**
+     * Add Rank Bix directives to WordPress's robots tag, so each page prints one merged
+     * <meta name="robots"> (WordPress 5.7+) instead of several.
+     */
+    public function filter_wp_robots( array $robots ): array {
+        foreach ( $this->robots_directives() as $directive ) {
+            $directive = trim( (string) $directive );
+            if ( '' === $directive ) continue;
+            if ( false !== strpos( $directive, ':' ) ) {
+                [ $name, $value ] = array_map( 'trim', explode( ':', $directive, 2 ) );
+                $robots[ sanitize_key( $name ) ] = $value;
+            } else {
+                $robots[ sanitize_key( $directive ) ] = true;
+            }
+        }
+        // Noindexed pages still pass link value: "noindex, follow", unless the post asked for nofollow.
+        if ( ! empty( $robots['noindex'] ) && empty( $robots['nofollow'] ) ) $robots['follow'] = true;
+        if ( ! empty( $robots['nofollow'] ) ) unset( $robots['follow'] );
+        // A page that is not indexed has no snippet or preview to control.
+        if ( ! empty( $robots['noindex'] ) ) {
+            unset( $robots['max-snippet'], $robots['max-image-preview'], $robots['max-video-preview'] );
+        }
+        return $robots;
+    }
+
     public function output_meta_tags(): void {
         $desc = $this->get_description();
         if ( $desc ) {
@@ -1201,114 +1280,8 @@ class RankBixSEO_Meta {
             }
         }
 
-        if ( is_singular() ) {
-            global $post;
-            if ( ! $post ) return;
-            $directives = [];
-            if ( get_post_meta( $post->ID, '_rankbix_seo_noindex', true ) === '1' )   $directives[] = 'noindex';
-            if ( get_post_meta( $post->ID, '_rankbix_seo_nofollow', true ) === '1' )  $directives[] = 'nofollow';
-            if ( get_post_meta( $post->ID, '_rankbix_seo_noarchive', true ) === '1' ) $directives[] = 'noarchive';
-            if ( get_post_meta( $post->ID, '_rankbix_seo_nosnippet', true ) === '1' ) $directives[] = 'nosnippet';
-            $maxsnip = get_post_meta( $post->ID, '_rankbix_seo_maxsnippet', true );
-            if ( $maxsnip !== '' && $maxsnip !== false ) {
-                $directives[] = 'max-snippet:' . (int) $maxsnip;
-            }
-
-            /**
-             * Filter the robots meta directives for a singular post/page.
-             *
-             * @since 1.3.0
-             * @param string[] $directives Array of directive strings e.g. ['noindex','nofollow'].
-             * @param WP_Post  $post       Current post object.
-             */
-            $directives = (array) apply_filters( 'rankbix_seo_robots_directives', $directives, $post );
-
-            if ( ! empty( $directives ) ) {
-                echo '<meta name="robots" content="' . esc_attr( implode( ', ', $directives ) ) . '">' . "\n";
-            }
-        }
-
-        // Search results  -  single noindex tag, no other directives needed.
-        if ( is_search() && (bool) apply_filters( 'rankbix_seo_noindex_search', '0' !== get_option( 'rankbix_seo_noindex_search', '1' ) ) ) {
-            echo '<meta name="robots" content="noindex, follow">' . "\n";
-        }
-
-        if ( is_author() && get_option( 'rankbix_seo_noindex_author', get_option( 'rankbix_seo_noindex_archives', 1 ) ) ) {
-            echo '<meta name="robots" content="noindex, follow">' . "\n";
-        }
-
-        if ( is_date() && get_option( 'rankbix_seo_noindex_date', get_option( 'rankbix_seo_noindex_archives', 1 ) ) ) {
-            echo '<meta name="robots" content="noindex, follow">' . "\n";
-        }
-
-        if ( is_attachment() && get_option( 'rankbix_seo_noindex_attachment', 1 ) ) {
-            echo '<meta name="robots" content="noindex, follow">' . "\n";
-        }
-
-        // Global robots snippet controls  -  apply to all non-singular pages (singular posts
-        // handle these individually via per-post meta in the block above).
-        if ( ! is_singular() ) {
-            $robots_parts = [];
-            $max_snippet  = get_option( 'rankbix_seo_max_snippet', '-1' );
-            $max_image    = get_option( 'rankbix_seo_max_image_preview', 'large' );
-            $max_video    = get_option( 'rankbix_seo_max_video_preview', '-1' );
-            if ( $max_snippet !== '' ) {
-                $robots_parts[] = 'max-snippet:' . (int) $max_snippet;
-            }
-            if ( $max_image !== '' ) {
-                $robots_parts[] = 'max-image-preview:' . sanitize_key( $max_image );
-            }
-            if ( $max_video !== '' ) {
-                $robots_parts[] = 'max-video-preview:' . (int) $max_video;
-            }
-            if ( $robots_parts ) {
-                echo '<meta name="robots" content="' . esc_attr( implode( ', ', $robots_parts ) ) . '">' . "\n";
-            }
-        }
-
-        // Global noindex by post type.
-        if ( is_singular() ) {
-            $pt = (string) get_post_type();
-            if ( $pt && '1' === get_option( 'rankbix_seo_noindex_pt_' . $pt ) ) {
-                echo '<meta name="robots" content="noindex, follow">' . "\n";
-            }
-        }
-
-        // Global noindex by taxonomy archive.
-        if ( is_tax() || is_category() || is_tag() ) {
-            $queried = get_queried_object();
-            if ( $queried instanceof WP_Term && '1' === get_option( 'rankbix_seo_noindex_tax_' . $queried->taxonomy ) ) {
-                echo '<meta name="robots" content="noindex, follow">' . "\n";
-            }
-        }
-
-        // Auto-noindex thin content.
-        // Restricted to editor-driven post types (default: 'post' only).
-        // CPTs, pages with custom templates, and the front page are excluded
-        // because their visible content lives in PHP templates, not post_content,
-        // making word-count unreliable. Posts already covered by explicit
-        // per-post noindex or the post-type noindex setting are also skipped.
-        if ( is_singular() && ! is_front_page() ) {
-            global $post;
-            $thin_threshold  = absint( get_option( 'rankbix_seo_thin_content_words', 0 ) );
-            $thin_post_types = (array) apply_filters( 'rankbix_seo_thin_content_post_types', [ 'post' ] );
-            $post_type       = get_post_type( $post );
-            if ( $thin_threshold > 0
-                 && $post instanceof WP_Post
-                 && in_array( $post_type, $thin_post_types, true )
-                 && 'publish' === $post->post_status
-                 && get_post_meta( $post->ID, '_rankbix_seo_noindex', true ) !== '1'
-                 && '1' !== get_option( 'rankbix_seo_noindex_pt_' . $post_type ) ) {
-                $thin_content = RankBixSEO_ContentExtract::get( $post->ID, $post );
-                // str_word_count() only counts ASCII words; for non-Latin content it
-                // returns 0 even for substantial text, which would wrongly noindex it.
-                // Skip the check entirely when content is non-empty but word count is 0.
-                $word_count = str_word_count( $thin_content );
-                if ( $word_count < $thin_threshold && ( $word_count > 0 || '' === trim( $thin_content ) ) ) {
-                    echo '<meta name="robots" content="noindex, follow">' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-                }
-            }
-        }
+        // Robots directives are added to WordPress's own robots tag (see filter_wp_robots()), so the page has one.
+        global $post;
 
         /**
          * Fires inside wp_head after RankBix SEO outputs its meta tags.

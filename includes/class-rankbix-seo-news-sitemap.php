@@ -7,7 +7,6 @@ class RankBixSEO_NewsSitemap {
         add_action( 'init',              [ $this, 'add_rewrite_rule' ] );
         add_filter( 'query_vars',        [ $this, 'add_query_var' ] );
         add_action( 'template_redirect', [ $this, 'serve' ] );
-        add_action( 'publish_post',      [ $this, 'ping_google' ] );
         add_filter( 'robots_txt',        [ $this, 'append_to_robots' ], 12 );
     }
 
@@ -43,6 +42,7 @@ class RankBixSEO_NewsSitemap {
         $posts = get_posts( [
             'post_type'      => 'post',
             'post_status'    => 'publish',
+            'has_password'   => false,
             'posts_per_page' => 1000,
             'date_query'     => [ [ 'after' => '48 hours ago' ] ],
         ] );
@@ -52,7 +52,7 @@ class RankBixSEO_NewsSitemap {
         echo '        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' . "\n";
 
         foreach ( $posts as $post ) {
-            if ( get_post_meta( $post->ID, '_rankbix_seo_noindex', true ) === '1' ) continue;
+            if ( RankBixSEO_Indexing::post_noindex( $post ) ) continue; // same rules as the robots tag and the XML sitemap
 
             $title   = get_post_meta( $post->ID, '_rankbix_seo_title', true ) ?: get_the_title( $post );
             $pubdate = get_the_date( 'c', $post );
@@ -78,10 +78,4 @@ class RankBixSEO_NewsSitemap {
         exit;
     }
 
-    public function ping_google( int $post_id ): void {
-        if ( ! get_option( 'rankbix_seo_sitemap_autoping', 1 ) ) return;
-        if ( get_post_meta( $post_id, '_rankbix_seo_noindex', true ) === '1' ) return;
-        $url = 'https://www.google.com/ping?sitemap=' . urlencode( home_url( '/news-sitemap.xml' ) );
-        wp_remote_get( $url, [ 'timeout' => 3, 'blocking' => false ] );
-    }
 }

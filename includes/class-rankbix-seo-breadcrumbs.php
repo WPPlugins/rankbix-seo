@@ -10,11 +10,19 @@ class RankBixSEO_Breadcrumbs {
 		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 	}
 
+	/**
+	 * The stylesheet loads only on pages that show breadcrumbs: in the head when the post uses the
+	 * shortcode or block, otherwise when a theme template prints them (see render()).
+	 */
 	public function enqueue_assets(): void {
-		wp_enqueue_style( 'rankbix-seo-frontend', RANKBIX_SEO_URL . 'assets/css/frontend.css', [], RANKBIX_SEO_VERSION );
+		wp_register_style( 'rankbix-seo-frontend', RANKBIX_SEO_URL . 'assets/css/frontend.css', [], RANKBIX_SEO_VERSION );
 		$css = (string) apply_filters( 'rankbix_seo_breadcrumb_inline_css', '' );
 		if ( '' !== $css ) {
 			wp_add_inline_style( 'rankbix-seo-frontend', $css );
+		}
+		$post = is_singular() ? get_queried_object() : null;
+		if ( $post instanceof WP_Post && ( has_shortcode( $post->post_content, 'rankbix_seo_breadcrumbs' ) || has_block( 'rankbix-seo/breadcrumbs', $post ) ) ) {
+			wp_enqueue_style( 'rankbix-seo-frontend' );
 		}
 	}
 
@@ -206,6 +214,11 @@ class RankBixSEO_Breadcrumbs {
 
 		if ( count( $trail ) < 2 ) {
 			return '';
+		}
+
+		// Printed by a theme template or block: load the stylesheet now (WordPress adds it to the page footer).
+		if ( wp_style_is( 'rankbix-seo-frontend', 'registered' ) ) {
+			wp_enqueue_style( 'rankbix-seo-frontend' );
 		}
 
 		// Convert structured trail to HTML parts (preserves backward-compat filter).

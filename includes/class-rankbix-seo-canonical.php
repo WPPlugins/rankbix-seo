@@ -71,36 +71,62 @@ class RankBixSEO_Canonical {
         }
     }
 
+    /**
+     * Page N of an archive, built from the clean archive address (never from the request, so tracking
+     * parameters such as ?utm_source= are not copied into the canonical).
+     */
+    private static function paged_url( string $base, int $paged ): string {
+        global $wp_rewrite;
+        if ( $paged < 2 || '' === $base ) return $base;
+        if ( $wp_rewrite instanceof WP_Rewrite && $wp_rewrite->using_permalinks() ) {
+            return trailingslashit( $base ) . user_trailingslashit( $wp_rewrite->pagination_base . '/' . $paged, 'paged' );
+        }
+        return add_query_arg( 'paged', $paged, $base );
+    }
+
+    /** A link function's result as a URL, or '' when it failed (get_term_link() can return a WP_Error). */
+    private static function link( $url ): string {
+        return is_string( $url ) ? $url : '';
+    }
+
     private function get_canonical_url(): string {
+        $paged = max( 1, (int) get_query_var( 'paged' ) );
+
         if ( is_singular() ) {
             global $post;
-            $custom = get_post_meta( $post->ID, '_rankbix_seo_canonical', true );
-            if ( $custom ) $url = $custom;
-            else {
-                $paged = get_query_var( 'paged' );
-                $url   = $paged > 1 ? get_pagenum_link( $paged ) : get_permalink( $post );
+            $custom = $post instanceof WP_Post ? (string) get_post_meta( $post->ID, '_rankbix_seo_canonical', true ) : '';
+            if ( '' !== $custom ) {
+                $url = $custom;
+            } else {
+                // WordPress's own canonical: handles posts split with <!--nextpage--> and comment pages.
+                $url = $post instanceof WP_Post ? ( self::link( wp_get_canonical_url( $post ) ) ?: self::link( get_permalink( $post ) ) ) : '';
             }
-        } elseif ( is_home() || is_front_page() ) {
-            $url = home_url( '/' );
+        } elseif ( is_search() ) {
+            // Search results are not meant to be indexed: no canonical (they carry noindex instead).
+            $url = '';
+        } elseif ( is_home() && ! is_front_page() ) {
+            // The posts page of a site with a static front page (for example /blog/).
+            $url = self::paged_url( self::link( get_permalink( (int) get_option( 'page_for_posts' ) ) ), $paged );
+        } elseif ( is_front_page() ) {
+            $url = self::paged_url( home_url( '/' ), $paged );
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
-            $url  = $term ? get_term_link( $term ) : '';
-        } elseif ( is_search() ) {
-            $url = get_search_link();
+            $url  = $term instanceof WP_Term ? self::paged_url( self::link( get_term_link( $term ) ), $paged ) : '';
         } elseif ( is_post_type_archive() ) {
-            $url = get_post_type_archive_link( get_queried_object()->name ) ?: '';
+            $obj = get_queried_object();
+            $url = $obj instanceof WP_Post_Type ? self::paged_url( self::link( get_post_type_archive_link( $obj->name ) ), $paged ) : '';
         } elseif ( is_year() ) {
-            $url = get_year_link( (int) get_query_var( 'year' ) );
+            $url = self::paged_url( get_year_link( (int) get_query_var( 'year' ) ), $paged );
         } elseif ( is_month() ) {
-            $url = get_month_link( (int) get_query_var( 'year' ), (int) get_query_var( 'monthnum' ) );
+            $url = self::paged_url( get_month_link( (int) get_query_var( 'year' ), (int) get_query_var( 'monthnum' ) ), $paged );
         } elseif ( is_day() ) {
-            $url = get_day_link( (int) get_query_var( 'year' ), (int) get_query_var( 'monthnum' ), (int) get_query_var( 'day' ) );
+            $url = self::paged_url( get_day_link( (int) get_query_var( 'year' ), (int) get_query_var( 'monthnum' ), (int) get_query_var( 'day' ) ), $paged );
         } elseif ( is_author() ) {
             $author = get_queried_object();
-            $url    = $author ? get_author_posts_url( $author->ID ) : '';
+            $url    = $author instanceof WP_User ? self::paged_url( get_author_posts_url( $author->ID ), $paged ) : '';
         } elseif ( is_archive() ) {
             $obj = get_queried_object();
-            $url = $obj ? get_term_link( $obj ) : '';
+            $url = $obj instanceof WP_Term ? self::paged_url( self::link( get_term_link( $obj ) ), $paged ) : '';
         } else {
             $url = '';
         }

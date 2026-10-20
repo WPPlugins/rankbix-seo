@@ -1400,6 +1400,9 @@ body.rbs-theme-dark .rbs-theme-btn:hover {
 body.rbs-theme-dark .rbs-theme-btn {
     color: #e8edf4;
 }
+body.rbs-theme-dark .rankbix-seo-key-remove {
+    color: #a3b0c2;
+}
 @media (max-width:780px) {
 body.rbs-theme-dark .rankbix-seo-table tbody tr {
     border: 1px solid #2a3445;

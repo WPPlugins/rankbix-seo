@@ -190,7 +190,8 @@ class RankBixSEO_Admin {
             [ __( 'Local business details', 'rankbix-seo' ), 'local', 'Local Business Schema', 'address phone opening hours map schema', '' ],
             [ __( 'Sitemap status', 'rankbix-seo' ), 'sitemap', 'Sitemap Status', 'xml sitemap url', 'sitemap' ],
             [ __( 'Exclude post types from the sitemap', 'rankbix-seo' ), 'sitemap', 'Exclude Post Types', 'xml hide remove', 'sitemap' ],
-            [ __( 'Sitemap settings', 'rankbix-seo' ), 'sitemap', 'Sitemap Settings', 'xml images ping format', 'sitemap' ],
+            [ __( 'Exclude taxonomies from the sitemap', 'rankbix-seo' ), 'sitemap', 'Exclude Taxonomies', 'categories tags product categories hide remove', 'sitemap' ],
+            [ __( 'Sitemap settings', 'rankbix-seo' ), 'sitemap', 'Sitemap Settings', 'xml html news format', 'sitemap' ],
             [ __( 'Breadcrumb separator and home label', 'rankbix-seo' ), 'breadcrumbs', 'Display Settings', 'navigation trail', 'breadcrumbs' ],
             [ __( 'Breadcrumb shortcode and block', 'rankbix-seo' ), 'breadcrumbs', 'Usage', 'shortcode php template block', 'breadcrumbs' ],
             [ __( 'Site verification (Google, Bing, Pinterest, Yandex)', 'rankbix-seo' ), 'advanced', 'Site Verification Tags', 'search console webmaster meta tag verify', '' ],
@@ -436,7 +437,7 @@ class RankBixSEO_Admin {
             add_submenu_page( 'rankbix-seo', __('Redirections','rankbix-seo'), __('Redirections','rankbix-seo'), 'manage_options', 'rankbix-seo-redirections', [ $this, 'render_redirections_page' ] );
         }
         if ( rankbix_seo_module( 'header_footer' ) ) {
-            add_submenu_page( 'rankbix-seo', __( 'Header & Footer', 'rankbix-seo' ), __( 'Header & Footer', 'rankbix-seo' ), 'manage_options', 'rankbix-seo-header-footer', [ 'RankBixSEO_HeaderFooter', 'render_page' ] );
+            add_submenu_page( 'rankbix-seo', __( 'Header & Footer', 'rankbix-seo' ), __( 'Header & Footer', 'rankbix-seo' ), 'unfiltered_html', 'rankbix-seo-header-footer', [ 'RankBixSEO_HeaderFooter', 'render_page' ] );
         }
         if ( rankbix_seo_module( 'ai_content', false ) ) {
             add_submenu_page( 'rankbix-seo', __( 'AI Content', 'rankbix-seo' ), __( 'AI Content', 'rankbix-seo' ), 'manage_options', 'rankbix-seo-ai-content', [ 'RankBixSEO_AI_Content', 'render_page' ] );
@@ -976,8 +977,6 @@ class RankBixSEO_Admin {
         // Default OG image stored as attachment ID
         register_setting( 'rankbix_seo_group', 'rankbix_seo_og_default_image', [ 'sanitize_callback' => 'absint' ] );
 
-        // Sitemap auto-ping (1 = enabled, 0 = disabled)
-        register_setting( 'rankbix_seo_group', 'rankbix_seo_sitemap_autoping', [ 'sanitize_callback' => 'absint' ] );
 
         // Delete all data on uninstall  -  default 0 (No) so accidental uninstalls never lose data
         register_setting( 'rankbix_seo_group', 'rankbix_seo_delete_on_uninstall', [ 'sanitize_callback' => 'absint' ] );
@@ -986,6 +985,11 @@ class RankBixSEO_Admin {
         register_setting( 'rankbix_seo_group', 'rankbix_seo_org_logo', [ 'sanitize_callback' => 'absint' ] );
 
         // Sitemap post-type exclusions (serialized array)
+        register_setting( 'rankbix_seo_group', 'rankbix_seo_sitemap_exclude_taxonomies', [
+            'sanitize_callback' => function( $val ) {
+                return is_array( $val ) ? array_map( 'sanitize_key', $val ) : [];
+            },
+        ] );
         register_setting( 'rankbix_seo_group', 'rankbix_seo_sitemap_exclude_types', [
             'sanitize_callback' => function( $val ) {
                 return is_array( $val ) ? array_map( 'sanitize_key', $val ) : [];
@@ -1003,8 +1007,17 @@ class RankBixSEO_Admin {
         }
 
         // API keys.
+        // The key fields are sent blank unless the user types a new key, so a blank value keeps the saved key.
+        // A key is only removed when its "Remove" box is ticked.
         foreach ( RankBixSEO_AI_Client::providers() as $ai ) {
-            register_setting( 'rankbix_seo_group', $ai['option'], [ 'sanitize_callback' => function( $v ) { return trim( sanitize_text_field( (string) $v ) ); } ] );
+            $opt = $ai['option'];
+            register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => static function ( $v ) use ( $opt ) {
+                $v = trim( sanitize_text_field( (string) $v ) );
+                if ( '' !== $v ) return $v;
+                // phpcs:ignore WordPress.Security.NonceVerification.Missing -- options.php checked the settings nonce
+                $remove = isset( $_POST['rankbix_seo_remove_key'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['rankbix_seo_remove_key'] ) ) : [];
+                return in_array( $opt, $remove, true ) ? '' : (string) get_option( $opt, '' );
+            } ] );
         }
         register_setting( 'rankbix_seo_group', RankBixSEO_AI_Client::CUSTOM_URL_OPTION, [ 'sanitize_callback' => function( $v ) {
             return untrailingslashit( esc_url_raw( trim( (string) $v ), [ 'http', 'https' ] ) );
@@ -1279,7 +1292,17 @@ class RankBixSEO_Admin {
             echo '<input type="hidden" name="' . esc_attr( $option ) . '" value="">';
             return;
         }
-        echo '<input type="password" name="' . esc_attr( $option ) . '" value="' . esc_attr( (string) get_option( $option, '' ) ) . '" placeholder="' . esc_attr( $placeholder ) . '" class="rankbix-seo-mono-input" autocomplete="new-password" data-1p-ignore data-lpignore="true">';
+        // The saved key is never printed into the page: only its last four characters, as a hint.
+        $saved = (string) get_option( $option, '' );
+        $hint  = '' === $saved ? $placeholder : sprintf(
+            /* translators: %s: last four characters of the saved API key */
+            __( 'Saved key ending in %s. Leave blank to keep it.', 'rankbix-seo' ),
+            '…' . substr( $saved, -4 )
+        );
+        echo '<input type="password" name="' . esc_attr( $option ) . '" value="" placeholder="' . esc_attr( $hint ) . '" class="rankbix-seo-mono-input" autocomplete="new-password" data-1p-ignore data-lpignore="true">';
+        if ( '' !== $saved ) {
+            echo '<label class="rankbix-seo-key-remove"><input type="checkbox" name="rankbix_seo_remove_key[]" value="' . esc_attr( $option ) . '"> ' . esc_html__( 'Remove this key', 'rankbix-seo' ) . '</label>';
+        }
     }
 
     public function ajax_save_ai_model(): void {
@@ -1333,7 +1356,7 @@ class RankBixSEO_Admin {
             $nav_icons['rankbix-seo-404-monitor']  = RankBixSEO_Icons::get( '404', 'rankbix-seo-nav-icon' );
             $nav_labels['rankbix-seo-404-monitor'] = __( '404 Monitor', 'rankbix-seo' );
         }
-        if ( rankbix_seo_module( 'header_footer' ) ) {
+        if ( rankbix_seo_module( 'header_footer' ) && current_user_can( 'unfiltered_html' ) ) {
             $nav_icons['rankbix-seo-header-footer']  = RankBixSEO_Icons::get( 'header-footer', 'rankbix-seo-nav-icon' );
             $nav_labels['rankbix-seo-header-footer'] = __( 'Header & Footer', 'rankbix-seo' );
         }
@@ -2686,26 +2709,24 @@ class RankBixSEO_Admin {
                 <h3><?php esc_html_e( "What's Included", 'rankbix-seo' ); ?></h3>
                 <div class="rankbix-seo-row2">
                     <ul style="font-size:13px;line-height:2.2">
-                        <li><?php esc_html_e( 'Homepage', 'rankbix-seo' ); ?></li>
-                        <li><?php esc_html_e( 'All published posts', 'rankbix-seo' ); ?></li>
-                        <li><?php esc_html_e( 'All published pages', 'rankbix-seo' ); ?></li>
+                        <li><?php esc_html_e( 'Your homepage', 'rankbix-seo' ); ?></li>
+                        <li><?php esc_html_e( 'Every public post type: posts, pages, products and custom post types', 'rankbix-seo' ); ?></li>
+                        <li><?php esc_html_e( 'Featured and in-content images (image sitemap)', 'rankbix-seo' ); ?></li>
                     </ul>
                     <ul style="font-size:13px;line-height:2.2">
-                        <li><?php esc_html_e( 'Category archives', 'rankbix-seo' ); ?></li>
-                        <li><?php esc_html_e( 'Tag archives', 'rankbix-seo' ); ?></li>
-                        <li><?php esc_html_e( 'Post images (image sitemap)', 'rankbix-seo' ); ?></li>
+                        <li><?php esc_html_e( 'Every public taxonomy: categories, tags, product categories and custom taxonomies', 'rankbix-seo' ); ?></li>
+                        <li><?php esc_html_e( 'Large sites are split into files of 1,000 URLs', 'rankbix-seo' ); ?></li>
                     </ul>
                 </div>
-                <div class="rankbix-seo-tip"><?php esc_html_e( 'Posts marked Noindex in the SEO meta box are automatically excluded from the sitemap.', 'rankbix-seo' ); ?></div>
+                <div class="rankbix-seo-tip"><?php esc_html_e( 'Left out automatically: anything set to noindex (in the SEO box, by post type, by taxonomy or by the thin content rule), password-protected posts, and page-builder templates.', 'rankbix-seo' ); ?></div>
             </div>
             <div class="rankbix-seo-card">
                 <h3><?php esc_html_e( 'Exclude Post Types', 'rankbix-seo' ); ?></h3>
                 <div class="rankbix-seo-field">
-                    <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'Check any post type to remove it entirely from the XML sitemap. Pages and posts are included by default.', 'rankbix-seo' ); ?></div>
+                    <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'All of these are in the XML sitemap. Tick a post type to leave it out.', 'rankbix-seo' ); ?></div>
                     <?php
                     $excluded_types = (array) get_option( 'rankbix_seo_sitemap_exclude_types', [] );
-                    foreach ( get_post_types( [ 'public' => true ], 'objects' ) as $pt ) :
-                        if ( $pt->name === 'attachment' ) continue;
+                    foreach ( RankBixSEO_Indexing::content_post_types() as $pt ) :
                     ?>
                     <label class="rankbix-seo-check-row">
                         <input type="checkbox" name="rankbix_seo_sitemap_exclude_types[]" value="<?php echo esc_attr( $pt->name ); ?>" <?php checked( in_array( $pt->name, $excluded_types, true ), true ); ?>>
@@ -2713,6 +2734,21 @@ class RankBixSEO_Admin {
                     </label>
                     <?php endforeach; ?>
                     <input type="hidden" name="rankbix_seo_sitemap_exclude_types_submitted" value="1">
+                </div>
+            </div>
+            <div class="rankbix-seo-card">
+                <h3><?php esc_html_e( 'Exclude Taxonomies', 'rankbix-seo' ); ?></h3>
+                <div class="rankbix-seo-field">
+                    <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'All of these archive types are in the XML sitemap. Tick a taxonomy to leave it out.', 'rankbix-seo' ); ?></div>
+                    <?php
+                    $excluded_taxes = (array) get_option( 'rankbix_seo_sitemap_exclude_taxonomies', [] );
+                    foreach ( RankBixSEO_Indexing::content_taxonomies() as $tax ) :
+                    ?>
+                    <label class="rankbix-seo-check-row">
+                        <input type="checkbox" name="rankbix_seo_sitemap_exclude_taxonomies[]" value="<?php echo esc_attr( $tax->name ); ?>" <?php checked( in_array( $tax->name, $excluded_taxes, true ), true ); ?>>
+                        <?php echo esc_html( $tax->label ); ?> <code class="rankbix-seo-slug"><?php echo esc_html( $tax->name ); ?></code>
+                    </label>
+                    <?php endforeach; ?>
                 </div>
             </div>
             <div class="rankbix-seo-card">
@@ -2750,7 +2786,7 @@ class RankBixSEO_Admin {
                 </div>
                 <?php endif; ?>
                 <div class="desc rankbix-seo-mt-10">
-                    <label><input type="hidden" name="rankbix_seo_sitemap_autoping" value="0"><input type="checkbox" name="rankbix_seo_sitemap_autoping" value="1" <?php checked( get_option( 'rankbix_seo_sitemap_autoping', 1 ), '1' ); ?>> <?php esc_html_e( 'Auto-pings Google & Bing on publish.', 'rankbix-seo' ); ?></label><br>
+                    <?php esc_html_e( 'Google and Bing find the sitemap through the Sitemap line in robots.txt and through Search Console or Bing Webmaster Tools. Bing and other engines are also told about new content instantly through IndexNow.', 'rankbix-seo' ); ?><br>
                     <?php if ( $fmt !== 'html' ) : ?>
                     XML: <code><?php echo esc_url( home_url('/sitemap_index.xml') ); ?></code><br>
                     <?php endif; ?>
@@ -4878,7 +4914,7 @@ class RankBixSEO_Admin {
             [ 'robots',        true,  __( 'Robots.txt', 'rankbix-seo' ),          __( 'Append custom rules to the virtual robots.txt file.', 'rankbix-seo' ),                                                      admin_url( 'admin.php?page=rankbix-seo-settings#robots' )       ],
             [ 'image_audit',   true,  __( 'Image SEO', 'rankbix-seo' ),           __( 'Audit and fix missing alt attributes, and manage image SEO templates across your media library.', 'rankbix-seo' ),          admin_url( 'admin.php?page=rankbix-seo-settings#general' )      ],
             [ 'header_footer', true,  __( 'Header & Footer', 'rankbix-seo' ),     __( 'Inject scripts, styles, and tracking codes into the head, body, or footer of every page.', 'rankbix-seo' ),                admin_url( 'admin.php?page=rankbix-seo-header-footer' ),         __( 'Manage', 'rankbix-seo' ) ],
-            [ 'cookiebar',     false, __( 'Cookie Bar', 'rankbix-seo' ),          __( 'GDPR-compliant cookie consent bar with Google Consent Mode v2 and Matomo integration. Automatically blocks Header & Footer scripts until consent is given.', 'rankbix-seo' ), admin_url( 'admin.php?page=rankbix-seo-cookie-bar' ),            __( 'Configure', 'rankbix-seo' ) ],
+            [ 'cookiebar',     false, __( 'Cookie Bar', 'rankbix-seo' ),          __( 'Cookie consent banner with Google Consent Mode v2 and Matomo. Holds Header & Footer scripts (and any script handles you list) until the visitor accepts, and lets visitors change or withdraw consent later.', 'rankbix-seo' ), admin_url( 'admin.php?page=rankbix-seo-cookie-bar' ),            __( 'Configure', 'rankbix-seo' ) ],
             [ 'ai_content',    false, __( 'AI Content', 'rankbix-seo' ),          __( 'Write SEO-ready draft posts with your own AI key, one at a time or on a schedule, with step-by-step logs.', 'rankbix-seo' ), admin_url( 'admin.php?page=rankbix-seo-ai-content' ), __( 'Configure', 'rankbix-seo' ) ],
         ];
         ?>

@@ -4,7 +4,7 @@ Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.6
+Stable tag: 1.2.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -91,7 +91,7 @@ See exactly how your page will look in Google search results before you publish.
 * Original source link in RSS feeds
 * Export and import all settings between sites
 * Header & Footer code injector - inject scripts, styles, and tracking codes into the head, body, or footer of every page
-* Cookie Bar - GDPR-compliant cookie consent with Google Consent Mode v2 and Matomo integration
+* Cookie Bar - cookie consent banner with Google Consent Mode v2 and Matomo, script blocking until consent, and a way for visitors to change or withdraw consent
 * Import from Yoast SEO, Rank Math, All in One SEO, and SEOPress
 
 = Why Developers Trust Rank Bix SEO =
@@ -170,7 +170,7 @@ When you click an AI generation button, Rank Bix SEO sends the post title and op
 
 = Can I stop the plugin from pinging search engines? =
 
-Yes. Go to **Rank Bix SEO → Settings → Sitemap** and uncheck **Auto-pings Google & Bing on publish**.
+Rank Bix SEO does not ping Google or Bing: both have retired their sitemap ping services. New and updated content is announced through IndexNow (used by Bing, Yandex and others); turn it off with the IndexNow switch in **Rank Bix SEO → Features**. Google finds your sitemap through the Sitemap line in robots.txt and through Search Console.
 
 = How do I add breadcrumbs to my theme? =
 
@@ -224,7 +224,7 @@ IndexNow lets you notify Bing and other participating search engines the moment 
 
 = What is LLMs.txt and do I need it? =
 
-LLMs.txt is an emerging standard that tells AI crawlers - such as those used by ChatGPT, Perplexity, and Claude - what your site is about and which pages they may reference. If you want your content to appear in AI-generated answers, enabling LLMs.txt in **Technical SEO** is a simple step that takes under a minute.
+LLMs.txt is an optional, proposed file that describes your site to AI agents. It has no effect on rankings: Google has said it does not use llms.txt. It is off by default on new sites; turn it on in **Features** if you want to offer one. Blocking or allowing AI crawlers is done in robots.txt, in Settings > Robots & Indexing.
 
 = Does Rank Bix SEO work on WordPress Multisite? =
 
@@ -303,7 +303,7 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 5. Advanced settings for webmaster verification tags, robots.txt rules, AI provider API keys, and preferred AI models.
 6. Local Business schema settings for business name, type, phone, address, city, and country code.
 7. Redirections manager with 301, 302, and 307 redirect support, notes, CSV import/export, and redirect hit tracking.
-8. XML sitemap settings with sitemap format options, News sitemap link, and auto-ping settings for Google and Bing.
+8. XML sitemap settings with format options, post type and taxonomy exclusions, and the News sitemap link.
 9. Bulk SEO Editor for editing SEO titles, meta descriptions, focus keywords, noindex status, and SEO scores across posts.
 10. Duplicate Page settings for user roles, post types, clone link location, redirect behavior, status, and copy options.
 11. Post editor SEO meta box with SEO title, meta description, canonical URL, focus keyword, schema, AI meta tools, social preview, and readability tabs.
@@ -311,6 +311,32 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 13. WordPress Plugin Check (PCP) results showing Rank Bix SEO passing all checks across General, Plugin Repo, Security, Performance, and Accessibility categories with no errors or warnings found.
 
 == Changelog ==
+
+= 1.2.7 =
+
+**Improvements**
+
+* **XML sitemap includes every post type and taxonomy** - WooCommerce products, product categories, custom post types and custom taxonomies are now listed, not only posts, pages, categories and tags. Page-builder templates are left out, and a new Exclude Taxonomies card sits next to Exclude Post Types in Settings > Sitemap.
+* **Sitemaps split into files of 1,000 URLs** - Large sites get post-sitemap.xml, post-sitemap2.xml and so on, each built and cached on its own. Existing sitemap addresses keep working.
+* **Sitemap only lists indexable URLs** - Posts noindexed by post type, by taxonomy or by the thin content rule are left out, as well as password-protected posts, so Search Console no longer reports "Submitted URL marked noindex". The homepage is listed when it shows your latest posts.
+* **Accurate sitemap dates** - lastmod is the full GMT date and time of the last change, and taxonomy sitemaps use the newest post in each term. changefreq and priority, which Google ignores, are no longer written.
+* **One robots meta tag per page** - Rank Bix robots settings are added to WordPress's own robots tag instead of printing up to three more.
+* **Cookie Bar: change or withdraw consent** - An optional floating "Cookie settings" button, the [rankbix_cookie_settings] shortcode, or any link to #rbx-cookie-settings reopens the banner. Withdrawing removes common tracking cookies and reloads the page without those scripts. You can also hold theme and plugin scripts until consent by listing their handles, and mark a script as marketing or necessary.
+* **Broken Link Checker scans all content** - Pages, products and custom post types are checked, not only posts. Links that refuse HEAD requests get a second check before they are reported, links to domains that no longer exist are reported, and local network addresses are skipped.
+* **Breadcrumb styles load only where breadcrumbs appear**, instead of on every page.
+* **New sites start with privacy-friendly defaults** - llms.txt is off (it has no ranking effect), AI features send only the post title until you allow post content, and duplicated posts belong to the person who made the copy. Existing sites keep their settings.
+
+**Bug Fixes**
+
+* Fixed the canonical URL of the blog page (with a static front page) pointing at the homepage, and of paginated archives pointing at page 1. Each page now points at itself, without tracking parameters. Posts split with <!--nextpage--> use WordPress's own canonical, and search results no longer get one.
+* Fixed a possible fatal error when a taxonomy term link could not be built.
+* Removed the sitemap pings to Google and Bing: both services were retired, so the requests did nothing. New content is still announced through IndexNow.
+* Header & Footer now requires the unfiltered_html capability, so on multisite only network admins can add scripts, and DISALLOW_UNFILTERED_HTML is respected.
+* API keys are no longer printed into the settings page. The field shows the last four characters of a saved key; leave it blank to keep it, or tick Remove this key.
+* Image SEO now checks that you may edit each image before saving its alt text.
+* Duplicate Page now requires permission to create posts of that type, keeps the original author only for users who may edit other people's posts, and saves as Pending Review for users who cannot publish.
+* The cookie bar no longer breaks JSON-LD or module scripts added in Header & Footer when a visitor accepts.
+* Header & Footer and Cookie Bar settings are saved as autoloaded again, avoiding extra database queries on every page after a save.
 
 = 1.2.6 =
 
@@ -408,37 +434,12 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 * **Header & Footer code injector** - A new Technical module that lets you inject custom scripts, styles, and tracking codes (Google Analytics, Tag Manager, cookie banners, Meta Pixel, etc.) into the `<head>`, immediately after `<body>` open, or before `</body>` close on every page. Three independent CodeMirror HTML editors with real-time syntax highlighting. The Save button disables automatically when syntax errors are detected. PHP tags are stripped server-side so only HTML runs. The module is zero-impact when toggled off - no frontend output, no admin menu entry.
 
-= 1.2.1 =
-
-**New Features**
-
-* **Redesigned SEO meta box** - The SEO tab has been completely rebuilt with a modern, data-rich layout that makes it faster to optimise every post without switching tools. The redesign is non-destructive - all saved SEO data is preserved and works without any migration.
-* **Live SEO score ring** - An animated circular score ring sits at the top of the SEO tab showing a 0-100 score based on your keyword analysis results. The ring fills with a colour-coded stroke (green 70+, amber 40-69, red below 40) and updates live after every analysis run. A "Great / Good / Needs work" label appears beneath the number.
-* **Keyword density chip** - As you type your focus keyword, a real-time KD badge appears showing the keyword density as a percentage of total post content. Green for the ideal 0.5-2.5% range, amber outside it.
-* **Keyword-in-field indicators** - Green "Keyword found" or red "Keyword missing" badges appear next to the SEO Title and Meta Description labels and update live as you type in any of the three fields - no need to run a full analysis to see whether your keyword is present.
-* **Visual length bars** - SEO Title and Meta Description each show a colour-coded progress bar beneath the input reflecting the current character count relative to the recommended range (green = good, amber = short, red = over).
-* **Content stats strip** - Word count, estimated reading time (200 wpm), and internal/external link counts are calculated from the post content and displayed in the keyword header on every page load. Word count is a feature many competing plugins lock behind premium plans.
-* **Search Preview open by default with device toggle** - The SERP preview now expands automatically when the meta box loads. A Desktop/Mobile toggle in the header lets you switch between a full desktop result and a mobile card view without leaving the tab.
-* **Featured image in SERP preview** - The desktop and mobile SERP preview cards now show a thumbnail of the post's featured image (or OG image if set) on the right side of the result snippet, matching how Google displays image-rich results.
-* **SEO Title column** - The posts list now shows the full SEO title (up to 60 characters) giving you a clear at-a-glance view of your optimised title without opening each post.
-* **SEO Desc column** - The posts list now shows the meta description (up to 160 characters), letting you review your full description content at a glance across all posts.
-
-**Bug Fixes**
-
-* **Social preview cards showing "No image selected" despite featured image set** - On block editor (Gutenberg) pages, the social preview cards incorrectly showed the placeholder text on page load even when a featured image was set. The JS initialisation ran at 50ms before Gutenberg's media store cached the attachment, found no image, and overwrote the PHP-rendered card. Fixed by reading the image URL from the PHP-rendered preview element (which already has the correct URL resolved server-side) rather than racing the async media store.
-* **OG image Remove button not clearing SERP thumbnail** - Clicking Remove on the OG image left a stale URL in the preview image element, which caused the old image to reappear when the social cards next updated. The Remove handler now clears the `src` attribute before calling the image update routine.
-
-**Improvements**
-
-* **SEO Title optimal range updated to 50-60 characters** - The recommended title length has been tightened from 40-70 to 50-60 characters, matching Google's desktop truncation point (~580-600 px). The progress bar, character counter, score check, bulk editor, and all JS now reflect the new range consistently.
-* **Post and Page are always enabled for SEO Meta Box** - Post and Page post types are permanently enabled in Settings and cannot be disabled, removing a common source of misconfiguration. All other post types remain optional.
-* **Default post types changed to Post and Page** - Fresh installs and fallback behaviour now default to Post and Page only, rather than all public post types on the site.
-* **Focus Keyword column removed from posts list** - The Focus Keyword column has been removed from the posts/pages list table to reduce clutter. The keyword is still used internally for all score and analysis calculations.
-* **TOC theming via CSS custom properties** - The Table of Contents block now uses CSS custom properties (`--toc-max-width`, `--toc-title-size`, `--toc-item-size`) for its layout and sizing, making site-level theme overrides simpler without needing to target deeply nested selectors.
-
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.7 =
+Recommended update. The sitemap now includes products and custom post types and leaves out noindexed pages, canonical fixes for blog and paginated pages, a single robots tag, and security hardening.
 
 = 1.2.6 =
 Recommended update. A new dashboard that shows your SEO score and what to fix next, a search box that jumps to any Rank Bix setting, and an optional dark mode.
@@ -515,9 +516,9 @@ Initial release.
 
 == External Services ==
 
-Rank Bix SEO optionally connects to third-party AI services and search engine ping endpoints.
+Rank Bix SEO optionally connects to third-party AI services and to the IndexNow API.
 
-No data is sent to AI providers unless you configure an API key and use an AI feature, or queue posts in AI Content. Search engine pings can be disabled in settings.
+No data is sent to AI providers unless you configure an API key and use an AI feature, or queue posts in AI Content. IndexNow notifications can be turned off in Features.
 
 = AI Providers =
 
@@ -577,27 +578,13 @@ Nothing else is sent: no user data, no visitor data and no passwords.
 * When "Cite one trusted external source" is on (Content defaults > Article), the AI suggests up to 3 source pages for each generated post. Before a link is added, Rank Bix SEO sends a HEAD request (or a small GET if HEAD is refused) to each suggested https URL to confirm the page exists. Only the request itself is sent: no post content, user data or cookies. Turn the option off to stop these checks.
 * Destinations: the third-party pages the AI suggested. Rank Bix SEO does not choose or control them.
 
-= Search Engine Pings =
-
-When a post is published and the Auto-ping setting is enabled, Rank Bix SEO sends a lightweight HTTP GET request to notify search engines of the updated sitemap.
-
-Only the public sitemap URL is transmitted. No post content, user data, or private content is sent.
-
-* Google Ping: `https://www.google.com/ping?sitemap=<your-sitemap-url>`
-* Bing Ping: `https://www.bing.com/ping?sitemap=<your-sitemap-url>`
-
-You can disable automatic pings at **Rank Bix SEO → Settings → Sitemap → Auto-pings Google & Bing on publish**.
-
-Google Privacy Policy: https://policies.google.com/privacy
-Microsoft Privacy Statement: https://privacy.microsoft.com/en-us/privacystatement
-
 = IndexNow =
 
 When the IndexNow feature is enabled and a post or page is published or updated, Rank Bix SEO sends a single HTTP POST request to the IndexNow API endpoint to notify participating search engines (Bing, Yandex, and others) of the updated URL.
 
 * Endpoint: `https://api.indexnow.org/indexnow`
 * Data sent: your site hostname, a plugin-generated verification key, the URL of the verification key file, and the URL of the published/updated post or page. No post content or user data is sent.
-* When: only on post/page publish or update, and only if IndexNow is enabled in **Rank Bix SEO → Settings → Tools → IndexNow**.
+* When: when content is published, updated, unpublished or deleted, and when you choose **Submit to IndexNow** from the Bulk actions menu of a post list (several URLs in one request). Only while the IndexNow module is on in **Rank Bix SEO → Features**.
 
 IndexNow is an open protocol. The `api.indexnow.org` endpoint is operated by Microsoft. Submitted URLs are shared with all IndexNow-participating search engines.
 
@@ -606,9 +593,9 @@ Microsoft Privacy Statement: https://privacy.microsoft.com/en-us/privacystatemen
 
 = Broken Link Checker =
 
-When the Broken Link Checker feature is enabled, Rank Bix SEO runs a background cron job that sends HTTP HEAD requests to external URLs found in your post content to check whether those links are still reachable.
+When the Broken Link Checker feature is enabled, Rank Bix SEO runs a background cron job that sends HTTP HEAD requests to external URLs found in your published content (posts, pages, products and custom post types) to check whether those links are still reachable. When a server refuses HEAD requests, it tries once more with a GET request for the first byte before reporting the link.
 
-* Data sent: a standard HTTP HEAD request to each external URL found in your published post content. No post content, user data, or authentication credentials are included in these requests. The requests appear as ordinary browser-like HEAD requests to the destination server.
+* Data sent: an HTTP HEAD request (and, when needed, a GET request for the first byte) to each external URL found in your published content. No post content, user data, or authentication credentials are included. Requests identify themselves with the user agent "Mozilla/5.0 (compatible; Rank Bix SEO link checker; +your site address)". Links to local network addresses are not checked.
 * When: only via a background WP-Cron job (runs twice daily, 5 posts per run). The feature is **disabled by default** and must be explicitly enabled in **Rank Bix SEO → Settings → Tools → Broken Link Checker**.
 * Destinations: any external URLs present in your own published post content. These are third-party URLs you have already linked to; Rank Bix SEO does not choose or control them.
 

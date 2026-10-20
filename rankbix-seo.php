@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.6
+ * Version:     1.2.7
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.6' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.7' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -35,6 +35,7 @@ define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
 $rankbix_seo_modules = [
     'includes/class-rankbix-seo-icons.php',
     'includes/class-rankbix-seo-content-extract.php',
+    'includes/class-rankbix-seo-indexing.php',
     'includes/class-rankbix-seo-ai-client.php',
     'includes/class-rankbix-seo-ai-providers.php',
     'includes/class-rankbix-seo-ai-content.php',
@@ -297,7 +298,8 @@ final class RankBixSEO {
             'rankbix_seo_duplicate_copy_meta' => 1,
             'rankbix_seo_duplicate_copy_seo_meta' => 0,
             'rankbix_seo_duplicate_copy_taxonomies' => 1,
-            'rankbix_seo_duplicate_keep_author' => 1,
+            'rankbix_seo_duplicate_keep_author' => 0, // a copy belongs to the person who made it
+            'rankbix_seo_ai_send_content'       => 0, // AI features send only the title until the site owner allows post content
         ];
         foreach ( $defaults as $key => $value ) {
             if ( false === get_option( $key ) ) {
@@ -315,7 +317,7 @@ final class RankBixSEO {
         // New feature defaults.
         $new_defaults = [
             'rankbix_seo_indexnow_enabled'    => 1,
-            'rankbix_seo_llmstxt_enabled'     => 1,
+            'rankbix_seo_llmstxt_enabled'     => 0, // optional file for AI agents; existing sites keep their setting
             'rankbix_seo_block_ai_crawlers'   => 0,
             'rankbix_seo_404_monitor_enabled' => 1,
             'rankbix_seo_broken_links_enabled' => 0,

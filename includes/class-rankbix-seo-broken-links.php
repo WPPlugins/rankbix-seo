@@ -30,6 +30,7 @@ class RankBixSEO_BrokenLinks {
 
         $cursor = (int) get_option( self::OPTION_CURSOR, 0 );
         $posts  = get_posts( [
+            'post_type'              => array_keys( RankBixSEO_Indexing::content_post_types() ), // posts, pages, products, custom post types
             'post_status'            => 'publish',
             'posts_per_page'         => self::BATCH_SIZE,
             'offset'                 => $cursor,
@@ -62,8 +63,8 @@ class RankBixSEO_BrokenLinks {
                 if ( strpos( $href, 'http' ) !== 0 || strpos( $href, $home ) === 0 ) continue;
                 if ( isset( $broken[ $href ] ) ) continue;
 
-                $resp = wp_remote_head( $href, [ 'timeout' => 8, 'redirection' => 3 ] );
-                $code = is_wp_error( $resp ) ? 0 : (int) wp_remote_retrieve_response_code( $resp );
+                $code = self::check_url( $href );
+                if ( null === $code ) continue; // could not be checked safely: not reported
 
                 if ( 0 === $code || $code >= 400 ) {
                     $broken[ $href ] = [
@@ -77,6 +78,36 @@ class RankBixSEO_BrokenLinks {
 
         update_option( self::OPTION_RESULTS, $broken, false );
         update_option( self::OPTION_CURSOR, $cursor + self::BATCH_SIZE, false );
+    }
+
+    /**
+     * HTTP status of a link: 0 when it cannot be reached, null when it may not be checked (an address
+     * WordPress refuses to request for safety, such as a local network host).
+     * Many servers answer HEAD with 403, 405 or 501 while the page works, so those get a second try with a
+     * GET for the first byte before the link is reported.
+     */
+    private static function check_url( string $url ): ?int {
+        if ( ! wp_http_validate_url( $url ) ) {
+            // wp_http_validate_url() also fails when the domain does not exist: that link is broken.
+            // Only an address that resolves to a local or private network is skipped.
+            $host = (string) wp_parse_url( $url, PHP_URL_HOST );
+            if ( '' === $host ) return null;
+            $ip = filter_var( $host, FILTER_VALIDATE_IP ) ? $host : gethostbyname( $host );
+            if ( $ip === $host && ! filter_var( $host, FILTER_VALIDATE_IP ) ) return 0; // domain does not resolve
+            return null;
+        }
+        $args = [
+            'timeout'     => 8,
+            'redirection' => 3,
+            'user-agent'  => 'Mozilla/5.0 (compatible; Rank Bix SEO link checker; +' . home_url( '/' ) . ')',
+        ];
+        $resp = wp_safe_remote_head( $url, $args );
+        $code = is_wp_error( $resp ) ? 0 : (int) wp_remote_retrieve_response_code( $resp );
+        if ( 0 === $code || in_array( $code, [ 400, 403, 405, 406, 429, 501 ], true ) ) {
+            $resp = wp_safe_remote_get( $url, $args + [ 'headers' => [ 'Range' => 'bytes=0-0' ], 'limit_response_size' => 1024 ] );
+            $code = is_wp_error( $resp ) ? 0 : (int) wp_remote_retrieve_response_code( $resp );
+        }
+        return $code;
     }
 
     public function ajax_clear(): void {
