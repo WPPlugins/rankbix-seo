@@ -49,6 +49,14 @@ class RankBixSEO_404Monitor {
         // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
         $referrer = isset( $_SERVER['HTTP_REFERER'] ) ? substr( esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ), 0, 255 ) : '';
 
+        // Ad and campaign tracking parameters would give the same missing page a new row for every click.
+        if ( false !== strpos( $uri, '?' ) ) {
+            $query = (string) wp_parse_url( $uri, PHP_URL_QUERY );
+            parse_str( $query, $params );
+            $tracking = array_filter( array_keys( $params ), static fn( $k ) => 0 === strpos( (string) $k, 'utm_' ) || in_array( $k, [ 'fbclid', 'gclid', 'gbraid', 'wbraid', 'msclkid', 'dclid', 'ttclid', 'twclid', 'li_fat_id', 'igshid', 'mc_cid', 'mc_eid', '_ga', '_gl' ], true ) );
+            if ( $tracking ) $uri = remove_query_arg( $tracking, $uri );
+        }
+
         // Allow Pro to normalize the URI (e.g. strip query params) before logging.
         $uri = substr( (string) apply_filters( 'rankbix_seo_404_uri', $uri ), 0, 255 );
 
@@ -90,7 +98,7 @@ class RankBixSEO_404Monitor {
 
     public function ajax_clear(): void {
         check_ajax_referer( 'rankbix_seo_clear_404s', 'nonce' );
-        if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Unauthorized' );
+        if ( ! rankbix_seo_can( '404_monitor' ) ) wp_send_json_error( 'Unauthorized' );
         global $wpdb;
         $table = esc_sql( $wpdb->prefix . self::TABLE );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -100,7 +108,7 @@ class RankBixSEO_404Monitor {
 
     public function handle_export_csv(): void {
         check_admin_referer( 'rankbix_seo_export_404s' );
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! rankbix_seo_can( '404_monitor' ) ) {
             wp_die( esc_html__( 'Permission denied.', 'rankbix-seo' ) );
         }
 

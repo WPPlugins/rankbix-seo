@@ -3,7 +3,19 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class RankBixSEO_OpenGraph {
 
+    private static ?self $instance = null;
+
+    /** The image already found for this page view. */
+    private static array $image_memo = [];
+
+    /** The one instance the plugin starts with. Use it instead of `new`, which would add the tags hook again. */
+    public static function instance(): self {
+        return self::$instance ?? new self();
+    }
+
     public function __construct() {
+        if ( null !== self::$instance ) return;
+        self::$instance = $this;
         add_action( 'wp_head', [ $this, 'output_tags' ], 2 );
     }
 
@@ -23,9 +35,18 @@ class RankBixSEO_OpenGraph {
     }
 
     private function get_og_data(): array {
-        $meta         = new RankBixSEO_Meta();
+        $meta         = RankBixSEO_Meta::instance();
         $title        = $meta->get_title();
         $desc         = $meta->get_description();
+        // A post's optional Social Title and Description replace the SEO ones in the social tags only.
+        $post = is_singular() ? get_queried_object() : null;
+        if ( $post instanceof WP_Post ) {
+            $sep     = (string) get_option( 'rankbix_seo_separator', '–' );
+            $og_title = trim( (string) get_post_meta( $post->ID, '_rankbix_seo_og_title', true ) );
+            $og_desc  = trim( (string) get_post_meta( $post->ID, '_rankbix_seo_og_description', true ) );
+            if ( '' !== $og_title ) $title = $meta->resolve_template( $og_title, $post, $sep, get_bloginfo( 'name' ) );
+            if ( '' !== $og_desc )  $desc  = $meta->resolve_template( $og_desc, $post, $sep, get_bloginfo( 'name' ) );
+        }
         $sitename     = get_bloginfo( 'name' );
         $twitter_card = get_option( 'rankbix_seo_twitter_card', 'summary_large_image' );
 
@@ -97,6 +118,14 @@ class RankBixSEO_OpenGraph {
     }
 
     public function get_og_image(): ?array {
+        $key = did_action( 'wp' ) ? ( is_singular() && isset( $GLOBALS['post'] ) ? 'p' . (int) $GLOBALS['post']->ID : 'q' . get_queried_object_id() ) : '';
+        if ( '' !== $key && array_key_exists( $key, self::$image_memo ) ) return self::$image_memo[ $key ];
+        $image = $this->find_og_image();
+        if ( '' !== $key ) self::$image_memo[ $key ] = $image;
+        return $image;
+    }
+
+    private function find_og_image(): ?array {
         if ( is_singular() ) {
             global $post;
 
@@ -147,8 +176,12 @@ class RankBixSEO_OpenGraph {
         return [ 'url' => $img[0], 'width' => $img[1], 'height' => $img[2] ];
     }
 
+    /** The page's canonical URL, as search engines and social sites should see it; the request path otherwise. */
     private function get_current_url(): string {
+        $canonical = class_exists( 'RankBixSEO_Canonical' ) ? RankBixSEO_Canonical::current_url() : '';
+        if ( '' !== $canonical ) return $canonical;
+        if ( is_search() ) return get_search_link();
         global $wp;
-        return home_url( add_query_arg( [], $wp->request ) );
+        return home_url( user_trailingslashit( (string) $wp->request ) );
     }
 }

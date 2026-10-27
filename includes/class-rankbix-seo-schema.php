@@ -3,8 +3,29 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class RankBixSEO_Schema {
 
+    /** The instance that prints the schema, for type_schema(). */
+    private static ?self $instance = null;
+
     public function __construct() {
+        self::$instance = $this;
         add_action( 'wp_head', [ $this, 'output_schema' ], 3 );
+    }
+
+    /**
+     * Review, Product or HowTo schema for the current post, built from the fields filled in on that post
+     * (rating, price, steps). Null when the post has no such data, so nothing invented is ever output.
+     * Used by Pro schema templates.
+     */
+    public static function type_schema( string $type ): ?array {
+        if ( ! self::$instance || ! is_singular() ) return null;
+        switch ( $type ) {
+            case 'review':  return self::$instance->review_schema();
+            case 'product':
+                $s = self::$instance->product_schema();
+                return ( $s && ( isset( $s['offers'] ) || isset( $s['review'] ) || isset( $s['aggregateRating'] ) ) ) ? $s : null; // a bare Product is not eligible
+            case 'howto':   return self::$instance->howto_schema();
+            default:        return null;
+        }
     }
 
     public function output_schema(): void {
@@ -34,6 +55,15 @@ class RankBixSEO_Schema {
             $org = $this->organization_schema();
             if ( $org ) {
                 $schemas[] = apply_filters( 'rankbix_seo_organization_schema', $org );
+            }
+        }
+
+        // A page that shows the Local Business block gets the matching schema too (the home page already has it).
+        if ( is_singular() && ! is_front_page() && has_block( 'rankbix-seo/local-business' ) ) {
+            $local = $this->local_business_schema();
+            if ( $local ) {
+                /** This filter is documented above. */
+                $schemas[] = apply_filters( 'rankbix_seo_local_business_schema', $local );
             }
         }
 
@@ -181,14 +211,14 @@ class RankBixSEO_Schema {
 
     private function article_schema(): array {
         global $post;
-        $og    = new RankBixSEO_OpenGraph();
+        $og    = RankBixSEO_OpenGraph::instance();
         $image = $og->get_og_image();
 
         $schema = [
             '@context'      => 'https://schema.org',
             '@type'         => 'Article',
             'headline'      => get_the_title( $post ),
-            'description'   => ( new RankBixSEO_Meta() )->get_description(),
+            'description'   => RankBixSEO_Meta::instance()->get_description(),
             'datePublished' => get_the_date( 'c', $post ),
             'dateModified'  => get_the_modified_date( 'c', $post ),
             'url'           => get_permalink( $post ),
@@ -226,7 +256,7 @@ class RankBixSEO_Schema {
             '@type'       => 'WebPage',
             'name'        => get_the_title( $post ),
             'url'         => get_permalink( $post ),
-            'description' => ( new RankBixSEO_Meta() )->get_description(),
+            'description' => RankBixSEO_Meta::instance()->get_description(),
         ];
     }
 
@@ -387,16 +417,40 @@ class RankBixSEO_Schema {
      * @param WP_Post $post
      * @return array<int,array{q:string,a:string}>
      */
+    /**
+     * Every block called $name in the content: also inside groups, columns and other blocks, and inside
+     * synced patterns (reusable blocks), so a FAQ or HowTo block placed in a layout still gets its schema.
+     */
+    private static function find_blocks( array $blocks, string $name, int $depth = 0 ): array {
+        $found = [];
+        foreach ( $blocks as $block ) {
+            $block_name = (string) ( $block['blockName'] ?? '' );
+            if ( $block_name === $name ) $found[] = $block;
+            if ( ! empty( $block['innerBlocks'] ) ) {
+                $found = array_merge( $found, self::find_blocks( (array) $block['innerBlocks'], $name, $depth ) );
+            }
+            if ( 'core/block' === $block_name && ! empty( $block['attrs']['ref'] ) && $depth < 3 ) {
+                $ref = get_post( (int) $block['attrs']['ref'] );
+                if ( $ref instanceof \WP_Post && 'wp_block' === $ref->post_type && 'publish' === $ref->post_status ) {
+                    $found = array_merge( $found, self::find_blocks( parse_blocks( $ref->post_content ), $name, $depth + 1 ) );
+                }
+            }
+        }
+        return $found;
+    }
+
+    /** True when the post may contain the block, directly or through a synced pattern (cheap text checks). */
+    private static function may_have_block( \WP_Post $post, string $name ): bool {
+        return function_exists( 'has_block' ) && ( has_block( $name, $post ) || has_block( 'core/block', $post ) );
+    }
+
     private function faq_items_from_blocks( \WP_Post $post ): array {
-        if ( ! function_exists( 'has_block' ) || ! has_block( 'rankbix-seo/faq', $post ) ) {
+        if ( ! self::may_have_block( $post, 'rankbix-seo/faq' ) ) {
             return [];
         }
 
         $items = [];
-        foreach ( parse_blocks( $post->post_content ) as $block ) {
-            if ( ( $block['blockName'] ?? '' ) !== 'rankbix-seo/faq' ) {
-                continue;
-            }
+        foreach ( self::find_blocks( parse_blocks( $post->post_content ), 'rankbix-seo/faq' ) as $block ) {
             foreach ( (array) ( $block['attrs']['items'] ?? [] ) as $it ) {
                 $q = trim( wp_strip_all_tags( $it['question'] ?? '' ) );
                 $a = trim( wp_strip_all_tags( $it['answer']   ?? '' ) );
@@ -414,17 +468,13 @@ class RankBixSEO_Schema {
      */
     private function howto_from_block_schema(): ?array {
         global $post;
-        if ( ! $post || ! function_exists( 'has_block' ) ) return null;
-        if ( ! has_block( 'rankbix-seo/howto', $post ) )   return null;
+        if ( ! $post instanceof \WP_Post || ! self::may_have_block( $post, 'rankbix-seo/howto' ) ) return null;
 
         $step_objs = [];
         $title     = get_the_title( $post );
         $totaltime = '';
 
-        foreach ( parse_blocks( $post->post_content ) as $block ) {
-            if ( ( $block['blockName'] ?? '' ) !== 'rankbix-seo/howto' ) {
-                continue;
-            }
+        foreach ( self::find_blocks( parse_blocks( $post->post_content ), 'rankbix-seo/howto' ) as $block ) {
             $attrs = $block['attrs'] ?? [];
             if ( ! empty( $attrs['title'] ) ) {
                 $title = trim( $attrs['title'] );
@@ -500,9 +550,12 @@ class RankBixSEO_Schema {
             '@type'       => 'Product',
             'name'        => get_the_title(),
             'url'         => get_permalink(),
-            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ),
-            'image'       => get_the_post_thumbnail_url( $post, 'large' ) ?: '',
+            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: wp_trim_words( RankBixSEO_ContentExtract::get( $post->ID, $post ), 40, '' ),
         ];
+        // The same image as social shares (own social image, featured image, first image, site default).
+        // An empty "image" is invalid for Google, so it is left out when there is none.
+        $image = RankBixSEO_OpenGraph::instance()->get_og_image();
+        if ( ! empty( $image['url'] ) ) $schema['image'] = $image['url'];
         if ( $brand ) $schema['brand'] = [ '@type' => 'Brand', 'name' => $brand ];
         if ( $price ) {
             $schema['offers'] = [

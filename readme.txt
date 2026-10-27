@@ -4,131 +4,120 @@ Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.7
+Stable tag: 1.2.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
 
-Lightweight WordPress SEO plugin - meta tags, AI posts and meta, XML sitemaps, schema, redirections, 404 monitoring, and more.
+Lightweight WordPress SEO plugin: meta tags, XML sitemaps, schema, redirects, 404 and broken link monitoring, and AI meta and post drafts.
 
 == Description ==
 
-**Rank Bix SEO** is the lightweight SEO plugin that gives you everything you need and nothing you don't. No bloat, no feature paywalls, no forced upgrades. Professional SEO tools that just work.
+**Rank Bix SEO** is a lightweight SEO plugin for WordPress. Set titles and descriptions, build sitemaps and schema, manage redirects and watch for 404s and broken links, all from one plugin that only loads what you switch on. Every core SEO feature is free, with no limits.
 
 [rankbix.com](https://rankbix.com/) | [Features](https://rankbix.com/features/) | [Pricing](https://rankbix.com/pricing/) | [Docs](https://rankbix.com/docs/) | [Support](https://rankbix.com/support/)
 
 https://www.youtube.com/watch?v=Rubuh5cTKt8
 
-= The SEO Plugin That Respects Your Site =
+= Get Every Page Right =
 
-Most SEO plugins are either too bloated, too complex, or lock essential features behind expensive plans. Rank Bix SEO is different. Every core feature is free, the codebase is lean, and you stay in control.
+* **SEO title and meta description** for every post, page, product and custom post type, with title templates and variables for the ones you leave empty
+* **SERP preview** for desktop and mobile, with the featured image, updated as you type
+* **Live SEO score** from 0 to 100, using the same 14 checks in the editor, the posts list, the score filters and the Bulk Editor: focus keyword in the title, description, URL, first paragraph and subheadings, keyword density, content length, image alt text, featured image, internal and outbound links, and title and description length. Page builder content counts too
+* **Focus keyword plus up to 4 secondary keywords**, and cornerstone content marking with a posts list filter
+* **Social title, description and image** for Facebook, LinkedIn and X, with a live preview of each card
+* **Robots controls per post**: noindex, nofollow, noarchive, nosnippet and max-snippet, plus a custom canonical URL
+* **Category, tag and author archives** each get their own SEO title, description and noindex
 
-= Multi-AI Meta Generator =
+= Sitemaps and Indexing =
 
-Generate SEO titles and meta descriptions using your own API keys - no middleman markup. Choose from **OpenAI (GPT-4o)**, **Claude (Anthropic)**, **Google Gemini**, **Groq**, **Cohere**, or any **OpenAI-compatible** service (OpenRouter, DeepSeek, Ollama and more). Generate one post at a time or run bulk generation across hundreds of posts in minutes.
+* XML sitemap index with a sitemap for each post type and taxonomy, image entries, and noindexed pages left out automatically
+* Google News sitemap and an HTML sitemap (block or shortcode)
+* hreflang alternates in the sitemap for Polylang and WPML sites
+* IndexNow: Bing, Yandex and other search engines are told when a page is published, updated or removed, plus bulk submit from the posts list
+* Noindex rules for search results, author and date archives, whole post types or taxonomies, and thin content under a word count you choose
+* Robots.txt editor with a URL tester, and llms.txt for AI crawlers
 
-= AI Content - Write SEO-Ready Blog Posts =
+= Schema (Structured Data) =
 
-A new module that writes complete draft posts with your own AI key, one at a time or on a schedule. Turn it on in **Features**, then open **Rank Bix > AI Content**. It uses the same API keys as the AI Meta Generator, so nothing is entered twice.
+* WebSite, WebPage, Article and BreadcrumbList added automatically, and Organization and LocalBusiness from your settings
+* FAQ, How-to, Product and Review schema from the editor or from blocks, including blocks placed inside groups, columns and synced patterns
+* JSON-LD only: no microdata and no scripts
 
-* **Generate** - Enter a focus keyword (optionally a title, or click Suggest titles). Rank Bix plans the outline, SEO title, meta description, slug, tags, category and FAQs, writes each section, creates featured and inline images, and saves a draft with native blocks, Rank Bix SEO fields, FAQ schema and an SEO score
+= Redirects and Monitoring =
+
+* Redirect manager for 301, 302, 307, 308 and 410, with hit counts, notes, CSV import and export, and warnings about loops and chains
+* Automatic 301 redirect when you change a post's URL
+* 404 Monitor that groups repeat hits, leaves out ad tracking parameters, and exports to CSV
+* Broken Link Checker that lists each broken link, its status and every post it appears in
+
+= Content and Images =
+
+* Bulk SEO Editor: titles, descriptions, focus keywords and noindex for many posts on one screen
+* Image SEO: alt text and titles filled in automatically from your templates, including images that have an empty alt
+* Image Alt Audit with bulk fill
+* Table of Contents (block, shortcode or automatic) and Breadcrumbs (block, shortcode or template function)
+* Duplicate any post or page in one click
+
+= Blocks =
+
+Breadcrumbs, Table of Contents, FAQ, How-to, Local Business (address, tap-to-call phone, opening hours and a directions link), HTML Sitemap and Cookie Settings Link, for the block editor and block themes.
+
+= Site Tools =
+
+* **Cookie Bar** with Google Consent Mode v2 and Matomo support, scripts held until consent, and a floating button, shortcode or block so visitors can change their choice
+* **Header and footer code** for analytics and tracking tags, with display conditions and a per-post switch to turn it off
+* **Import** from Yoast SEO, Rank Math, All in One SEO and SEOPress: post titles, descriptions, keywords, canonicals, noindex and social fields, plus category, tag and author SEO where the source plugin has it
+* **Export and import** all Rank Bix settings between sites
+* Redirect attachment pages to their post or file, and add an original source link to RSS feeds
+
+= AI Meta Generator =
+
+Write SEO titles and meta descriptions with your own API key, so you pay your provider directly and nothing in between. Works with **OpenAI**, **Anthropic (Claude)**, **Google Gemini**, **Groq**, **Cohere** and any **OpenAI-compatible** service such as OpenRouter, DeepSeek or a local Ollama server. Generate from the post editor, the Elementor panel or the Bulk Editor, one post at a time.
+
+= AI Content: SEO-Ready Draft Posts =
+
+Write complete draft posts with the same API keys, one at a time or on a schedule. Turn it on in **Features**, then open **Rank Bix > AI Content**.
+
+* **Generate** - Enter a focus keyword (and a title, or click Suggest titles). Rank Bix plans the outline, SEO title, meta description, slug, tags, category and FAQs, writes each section, creates featured and inline images, and saves a draft with native blocks, Rank Bix SEO fields, FAQ schema and an SEO score
 * **Queue** - Add up to 50 keywords and get one draft every 15 minutes up to once a week, written in the background with WordPress cron
-* **History & logs** - Every post has a step-by-step log with timings and the model used. Filter by status and retry stopped posts from where they stopped
+* **History and logs** - Every post has a step-by-step log with timings and the model used. Filter by status and retry stopped posts from where they stopped
 * **Content defaults** - Brand, audience, tone, language, words to avoid, article length, sections, FAQs, category, images and one checked trusted source link
-* **Connection test** - Check each AI provider with one click
 * **No timeouts** - Each part of a post is its own small request, so long posts work on any hosting
 * **Safe by default** - Posts are saved as drafts, a daily limit protects your API bill, and if one provider is rate limited or out of quota another connected provider takes over
 
-= Live SEO Score and Keyword Analysis =
+= Privacy =
 
-A live SEO score ring shows a 0-100 score as you write. See keyword density, whether your focus keyword appears in the title and description, content word count, reading time, and internal/external link counts - all updated in real time without running a separate analysis tool.
+Rank Bix SEO has no tracking and sends no usage data. It only contacts an outside service when you switch on a feature that needs one (AI, IndexNow or the Broken Link Checker), and the **External Services** section below lists exactly what is sent and when.
 
-= SERP Preview =
+= Built for Developers =
 
-See exactly how your page will look in Google search results before you publish. Switch between **Desktop** and **Mobile** previews. Featured image thumbnail shown alongside the snippet - just like Google displays it.
+* Built and checked with the official WordPress Plugin Check
+* Module-based: switch off what you do not use, and its code does not load
+* Admin-only code never loads on visitors' page views, and no front-end scripts are added unless a feature needs one
+* Filters and actions for titles, descriptions, robots, canonicals, schema, sitemaps and more, plus shortcodes and template functions
+* Works with posts, pages, WooCommerce products, all public custom post types, and Elementor
+* PHP 7.4 or later, WordPress 6.0 or later
 
-= Everything Else You Need =
+= Need More? Rank Bix SEO Pro =
 
-**Sitemaps**
+[Rank Bix SEO Pro](https://rankbix.com/pricing/) adds tools for agencies and busy sites:
 
-* XML Sitemap with sitemap index and per post-type sub-sitemaps
-* Google News Sitemap
-* HTML Sitemap shortcode
-* Auto-ping search engines on publish via IndexNow, plus bulk submit from the post list
-
-**Schema / Structured Data**
-
-* Article, Product, Review, HowTo, FAQ, BreadcrumbList, LocalBusiness
-* JSON-LD output - no microdata, no render-blocking scripts
-
-**Social and Open Graph**
-
-* Open Graph tags for Facebook and LinkedIn
-* Twitter / X Cards
-* Custom OG image per post
-
-**Redirections and Monitoring**
-
-* Redirections Manager (301, 302, 307, 308) with auto-redirect on slug change
-* 404 Monitor with CSV export
-* Broken Link Checker
-
-**Content and Images**
-
-* Bulk SEO Editor - update titles and descriptions across all posts
-* Image SEO - auto alt text and title on upload
-* Image Alt Audit with bulk auto-fill
-* Duplicate Page
-
-**Technical SEO**
-
-* Canonical URLs
-* Robots.txt editor and URL tester
-* LLMs.txt for AI crawlers
-* Breadcrumbs block, shortcode and template function
-* Table of Contents block and shortcode
-* Redirect attachment pages to their post or file
-* Original source link in RSS feeds
-* Export and import all settings between sites
-* Header & Footer code injector - inject scripts, styles, and tracking codes into the head, body, or footer of every page
-* Cookie Bar - cookie consent banner with Google Consent Mode v2 and Matomo, script blocking until consent, and a way for visitors to change or withdraw consent
-* Import from Yoast SEO, Rank Math, All in One SEO, and SEOPress
-
-= Why Developers Trust Rank Bix SEO =
-
-* Passes the official WordPress Plugin Check (PCP) with no errors or warnings
-* Module-based - enable only what you need
-* Zero frontend scripts unless a feature requires them
-* Developer-friendly shortcodes and template functions
-* Works with posts, pages, WooCommerce products, and all public custom post types
-
-= Need More? Upgrade to Pro =
-
-[Rank Bix SEO Pro](https://rankbix.com/pricing/) adds powerful features for agencies and power users:
-
-* **GSC Performance** - Real Google Search Console data inside WordPress
-* **Site Audit** - Automated technical SEO crawl of your entire site
-* **Rank Tracker** - Monitor keyword positions over time
-* **Schema Templates and Rules** - Reusable JSON-LD templates with auto-assignment by post type
-* **Client Reports** - Branded SEO reports for agency clients
+* **GSC Performance** - Google Search Console clicks, impressions and positions inside WordPress, including a box on each post
+* **Site Audit** - SEO checks across all your posts, a single-page analyzer, and orphan pages that nothing links to
+* **Rank Tracker** - Daily keyword positions from your Search Console data
+* **Schema Templates and Rules** - Reusable JSON-LD and schema assigned by post type, plus Recipe, Event, Job Posting, Course and Software App types
+* **Client Reports** - Branded SEO reports for clients
 * **White Label** - Rebrand the plugin for client sites
-* **Role Manager** - Control SEO access by user role
-* **WooCommerce SEO** - Enhanced product schema, OG tags, and breadcrumbs
-* **Multi-location** - Schema-rich location pages for multi-location businesses
-* **AI Alt Text Generator** - Bulk AI-generated image alt text
-* **AI Content Pro** - Internal links, review and scheduled publishing, topic ideas, refresh old posts, and an editable writing prompt (uses your own AI API key)
-* **Advanced Redirections, .htaccess Editor, Video Sitemap, and more**
+* **Role Manager** - Choose which roles can edit SEO fields and use Rank Bix screens
+* **WooCommerce SEO** - Richer product schema (brand, GTIN, MPN, price ranges for variable products) and product Open Graph tags
+* **Multiple locations** - Location details with map coordinates and opening hours, added to your LocalBusiness schema
+* **AI tools** - Bulk AI titles and descriptions, AI image alt text, and AI Content with internal links, review and scheduled publishing, topic ideas and refreshing old posts
+* **Internal link suggestions**, advanced redirects (wildcard and regex), a safe .htaccess editor, a video sitemap and more
 
 = Translations =
 
-Rank Bix SEO is translation-ready and currently available in the following languages:
-
-* **English (US)** - default
-* **Hindi (hi_IN)** - हिन्दी
-* **Korean (ko_KR)** - 한국어
-* **Portuguese (Brazil) (pt_BR)** - Português (Brasil)
-
-All translations are community-contributed at [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/rankbix-seo/). Thank you to every contributor who has helped make this plugin accessible worldwide.
+Rank Bix SEO is ready for translation. Korean, Hindi, Portuguese (Brazil), German and other translations are in progress at [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/rankbix-seo/), and anyone can help. Thank you to every translator who has contributed so far.
 
 == Installation ==
 
@@ -296,21 +285,66 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Screenshots ==
 
-1. Rank Bix SEO dashboard with module status, quick actions, published content counts, and site information.
-2. General SEO settings for homepage metadata, title separator, content analysis, breadcrumbs, and title templates.
-3. Social settings for Open Graph and Twitter Cards with default social image and Twitter card type.
-4. Sitemap status screen with active XML sitemap URL, Google Search Console action, and included sitemap content.
-5. Advanced settings for webmaster verification tags, robots.txt rules, AI provider API keys, and preferred AI models.
-6. Local Business schema settings for business name, type, phone, address, city, and country code.
-7. Redirections manager with 301, 302, and 307 redirect support, notes, CSV import/export, and redirect hit tracking.
-8. XML sitemap settings with format options, post type and taxonomy exclusions, and the News sitemap link.
-9. Bulk SEO Editor for editing SEO titles, meta descriptions, focus keywords, noindex status, and SEO scores across posts.
-10. Duplicate Page settings for user roles, post types, clone link location, redirect behavior, status, and copy options.
-11. Post editor SEO meta box with SEO title, meta description, canonical URL, focus keyword, schema, AI meta tools, social preview, and readability tabs.
-12. Post listing with SEO Score column showing a colour-coded score badge for each post - green for good (70+), orange for OK (40–69), red for poor, and grey when no focus keyword is set.
-13. WordPress Plugin Check (PCP) results showing Rank Bix SEO passing all checks across General, Plugin Repo, Security, Performance, and Accessibility categories with no errors or warnings found.
+1. Dashboard with the average SEO score, the three things to fix next, content counts, SEO scores by post type and module status.
+2. Content Manager: edit SEO titles, meta descriptions, focus keywords and noindex for many posts at once, with SEO coverage bars and a score for every post.
+3. Image SEO: find images with missing alt text, add it inline or fill in every missing one at once.
+4. Duplicate Page settings: who can copy, which post types, where the link appears, and what is copied.
+5. AI Content: write an SEO-ready draft from a focus keyword with your own AI key, or queue several posts on a schedule.
+6. Redirections: add 301, 302, 307, 308 and 410 redirects, import or export them as CSV, and see hits for each one.
+7. 404 Monitor: missing pages with hit counts, a 14-day chart and a one-click redirect for each URL.
+8. Header & Footer: add scripts and tracking codes to the head, body or footer, on all pages or only chosen page types.
+9. Cookie Bar: a consent banner with Google Consent Mode v2 and Matomo support that holds scripts until the visitor agrees.
+10. Features: turn each module on or off. Disabled modules do not load at all.
+11. Settings: homepage SEO, title separator, content analysis and title and description templates for every post type.
+12. Import SEO: move titles, descriptions, focus keywords, canonical URLs, noindex settings and social images from Yoast SEO, Rank Math, All in One SEO or SEOPress, with a preview first.
+13. SEO meta box in the post editor: focus keyword with a live SEO score, Google search preview for desktop and mobile, and SEO title and meta description with length guides.
+14. Light and dark mode: switch every Rank Bix screen with one click.
 
 == Changelog ==
+
+= 1.2.8 =
+
+**New Features**
+
+* **Local Business block** - Show your business name, address, a tap-to-call phone number, opening hours in plain words (Mo-Fr 09:00-17:00 becomes Monday - Friday 09:00 - 17:00) and a Get directions link, from your Local Business settings. Choose which parts to show in the block sidebar. A page with the block also gets LocalBusiness schema; the home page already has it.
+* **HTML Sitemap block** - The [rankbix_seo_sitemap] list as a block, with switches for pages, posts, categories and tags, 1 to 4 columns, and title or date order.
+* **Cookie Settings Link block** - A link or a button in your theme's button style that reopens the cookie banner, so visitors can change or withdraw consent. Handy in block theme footers.
+* All three show a live preview in the editor and load their small stylesheet only on pages that use them.
+* **Category, tag and author SEO** - Every category, tag, custom taxonomy term and author archive can have its own SEO title, meta description and noindex, set on its edit screen (author archives on the user profile, for administrators). Empty fields use your templates as before, and noindexed archives are left out of the XML and HTML sitemaps. The importer brings these over from Yoast, Rank Math and SEOPress.
+* **Social Title and Social Description** - Optional fields in the Social tab of the SEO box, for the title and description shown when a post is shared on Facebook, LinkedIn and X. Empty fields use the SEO title and meta description, as before. The importer brings them over from Yoast, Rank Math, AIOSEO and SEOPress.
+* **Broken links list** - The Broken Link Checker now shows each broken link with its status, every post it appears in (with edit links) and when it was checked.
+
+**Improvements**
+
+* **Hold scripts by category** - Script handles held in the Cookie Bar settings can name their consent category, for example facebook-pixel:marketing, so a marketing script waits for marketing consent. A handle on its own still waits for analytics consent, as before.
+* **Developer hooks for the Cookie Bar** - New filters rankbix_seo_cookie_held_scripts, rankbix_seo_cookie_banner_replaced and rankbix_seo_hf_consent_category let a theme or another plugin choose which scripts wait for which consent category.
+* **Cleaner uninstall** - When you choose to delete all data on uninstall, the consent log and rank tracking tables and their daily tasks from Rank Bix SEO Pro are removed too.
+* **New screenshots** - Updated screenshots of every main screen, plus light and dark mode.
+* **Faster pages** - Admin-only code (AI Content, Bulk Editor, Importer, Image Audit and more) no longer loads when visitors view your pages, each page's title, description and social image are worked out once instead of up to three times, the HTML sitemap is cached until your content changes, and the thin content word count is saved with each post.
+* **One SEO score everywhere** - The score ring, the posts list column, the score filters and the Bulk Editor now use the same 14 checks, including keyword in subheadings and keyword density, and count page builder content.
+* **Cleaner 404 log** - Ad and campaign tracking parameters (utm_, fbclid, gclid and similar) are left out, so one missing page is one row.
+* **Better importing** - Posts are found by any SEO field, not only a title, the social image is imported, and Yoast, Rank Math and AIOSEO variables are turned into real text.
+* **Developer hooks** - rankbix_seo_user_can and rankbix_seo_user_can_edit_meta let an add-on give other roles access to Rank Bix screens and the SEO box.
+
+**Fixes**
+
+* The News sitemap no longer gives a not found error.
+* Empty alt="" attributes are filled by automatic alt text, and alt text containing a dollar sign is kept as written.
+* Redirects keep query strings and #anchors, export includes every redirect, 410 redirects import without a destination, and redirects stop when the module is off.
+* A redirect that points to its own page no longer loops on sites installed in a subfolder.
+* A setting saved for the first time while another page was still loading could be read as empty for up to 12 hours. Fixed.
+* The Broken Link Checker re-checks the links it found, removes links that work again or were removed from the post, and reports a link that is in several posts against all of them.
+* Image Audit no longer skips images between batches.
+* Duplicated posts keep custom fields that contain quotes or backslashes.
+* An AI writing job that keeps being interrupted stops after 6 tries with a clear message, instead of retrying forever.
+* No more "add_theme_support was called incorrectly" notice in the debug log on every page view.
+* The HTML Sitemap block's Newest first order now really lists the newest posts first.
+* Sites using Polylang or WPML no longer list translated pages twice in the XML sitemap.
+* Product schema uses the same image as social shares and leaves the image out when there is none, instead of an empty value Google reports as invalid.
+* FAQ and How-to blocks placed inside groups, columns or synced patterns now get their schema too.
+* The og:url tag now matches the page's canonical address (including a custom canonical), so social shares count for one address.
+* Table of contents links always land on their heading, including headings with their own anchor and repeated titles, and a new heading id never repeats an existing one.
+* IndexNow sends one ping per change, only for real public pages (never menus, templates or noindexed pages), now includes custom post types, and uses the real address when a post is unpublished.
 
 = 1.2.7 =
 
@@ -438,6 +472,9 @@ For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelo
 
 == Upgrade Notice ==
 
+= 1.2.8 =
+Recommended update. Category, tag and author SEO, new blocks, social title and description fields, a list of broken links, one SEO score on every screen, faster pages and many fixes. Safe to update; your settings are unchanged.
+
 = 1.2.7 =
 Recommended update. The sitemap now includes products and custom post types and leaves out noindexed pages, canonical fixes for blog and paginated pages, a single robots tag, and security hardening.
 
@@ -516,7 +553,7 @@ Initial release.
 
 == External Services ==
 
-Rank Bix SEO optionally connects to third-party AI services and to the IndexNow API.
+Rank Bix SEO optionally connects to third-party AI services, to the IndexNow API, and (for the Broken Link Checker) to the websites your posts link to.
 
 No data is sent to AI providers unless you configure an API key and use an AI feature, or queue posts in AI Content. IndexNow notifications can be turned off in Features.
 
@@ -577,6 +614,15 @@ Nothing else is sent: no user data, no visitor data and no passwords.
 
 * When "Cite one trusted external source" is on (Content defaults > Article), the AI suggests up to 3 source pages for each generated post. Before a link is added, Rank Bix SEO sends a HEAD request (or a small GET if HEAD is refused) to each suggested https URL to confirm the page exists. Only the request itself is sent: no post content, user data or cookies. Turn the option off to stop these checks.
 * Destinations: the third-party pages the AI suggested. Rank Bix SEO does not choose or control them.
+
+= Broken Link Checker =
+
+When the Broken Link Checker is switched on (it is off by default), Rank Bix SEO checks the external links in your published posts in the background with WP-Cron, a few posts at a time.
+
+* Destinations: the external websites your posts link to. Rank Bix SEO does not choose or control them.
+* What is sent: a HEAD request to each linked address (or a GET for the first byte when a site refuses HEAD), with a user agent that names Rank Bix SEO and your site address. No post content, user data or cookies are sent.
+* Addresses on private or local networks are never requested.
+* Turn it off in Rank Bix SEO > Features to stop all checks.
 
 = IndexNow =
 

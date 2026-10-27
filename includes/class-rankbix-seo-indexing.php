@@ -36,9 +36,40 @@ final class RankBixSEO_Indexing {
         if ( $threshold < 1 || 'publish' !== $post->post_status ) return false;
         if ( ! in_array( $post->post_type, (array) apply_filters( 'rankbix_seo_thin_content_post_types', [ 'post' ] ), true ) ) return false;
         if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === (int) $post->ID ) return false;
+        [ $words, $empty ] = self::thin_word_count( $post );
+        return $words < $threshold && ( $words > 0 || $empty );
+    }
+
+    /**
+     * Word count used by the thin content rule, and whether the text is empty. Counting means extracting
+     * the text (page builders included), so the result is saved with the post and counted again only after
+     * the post changes: page views and sitemaps then read one value instead of parsing every post.
+     *
+     * @return array{0: int, 1: bool}
+     */
+    /** Page builders keep their content in these fields, which may change without a new modified date. */
+    const BUILDER_KEYS = [ '_elementor_data', '_fl_builder_data', '_bricks_page_elements', '_bricks_data', 'ct_builder_shortcodes' ];
+
+    /** Forget a saved word count when a page builder saves new content. */
+    public static function init(): void {
+        $forget = static function ( $meta_id, $post_id, $key ): void {
+            if ( in_array( $key, self::BUILDER_KEYS, true ) ) delete_post_meta( (int) $post_id, '_rankbix_seo_words' );
+        };
+        add_action( 'added_post_meta', $forget, 10, 3 );
+        add_action( 'updated_post_meta', $forget, 10, 3 );
+    }
+
+    private static function thin_word_count( WP_Post $post ): array {
+        $stamp = (string) $post->post_modified_gmt;
+        $saved = explode( '|', (string) get_post_meta( $post->ID, '_rankbix_seo_words', true ) );
+        if ( 3 === count( $saved ) && $saved[2] === $stamp ) {
+            return [ (int) $saved[0], '1' === $saved[1] ];
+        }
         $text  = RankBixSEO_ContentExtract::get( $post->ID, $post );
         $words = str_word_count( $text );
-        return $words < $threshold && ( $words > 0 || '' === trim( $text ) );
+        $empty = '' === trim( $text );
+        update_post_meta( $post->ID, '_rankbix_seo_words', $words . '|' . ( $empty ? '1' : '0' ) . '|' . $stamp );
+        return [ $words, $empty ];
     }
 
     /** True when this post must not be indexed: its own noindex box, its post type, or the thin content rule. */

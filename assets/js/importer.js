@@ -73,6 +73,7 @@
                     res.style.color = '#27ae60';
                     var d = data.data;
                     var parts = ['Imported ' + d.imported + ' of ' + d.total + ' posts.'];
+                    if (d.terms > 0 || d.authors > 0) parts.push('Also ' + (d.terms || 0) + ' categories, tags or other terms and ' + (d.authors || 0) + ' author archives.');
                     if (d.skipped > 0) parts.push(d.skipped + ' skipped (already had data).');
                     if (d.errors  > 0) parts.push(d.errors  + ' error(s).');
                     res.textContent = parts.join(' ');

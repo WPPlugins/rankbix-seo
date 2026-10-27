@@ -31,28 +31,63 @@ class RankBixSEO_TOC {
         if ( ! $content ) return (string) $content;
         if ( ! is_singular() ) return $content;
         global $post;
-        $post_id = $post ? (int) $post->ID : 0;
-        $levels  = (array) apply_filters( 'rankbix_seo_toc_heading_levels', range( 2, 6 ), $post_id );
-        $levels  = array_values( array_unique( array_filter( array_map( 'intval', $levels ), fn( $l ) => $l >= 1 && $l <= 6 ) ) );
-        sort( $levels );
-        if ( empty( $levels ) ) return $content;
-        $tags     = implode( '|', array_map( fn( $l ) => 'h' . $l, $levels ) );
-        $used_ids = [];
+        $post_id  = $post ? (int) $post->ID : 0;
+        $headings = $this->heading_ids( $content, $post_id );
+        if ( ! $headings ) return $content;
+        $i = 0;
         return preg_replace_callback(
-            '/<(' . $tags . ')([^>]*)>(.*?)<\/(?:' . $tags . ')>/is',
-            function ( $m ) use ( &$used_ids ) {
-                if ( strpos( $m[2], 'id=' ) !== false ) return $m[0];
-                $id    = $this->slugify( wp_strip_all_tags( $m[3] ) );
-                $base  = $id;
-                $count = 1;
-                while ( in_array( $id, $used_ids, true ) ) {
-                    $id = $base . '-' . $count++;
-                }
-                $used_ids[] = $id;
-                return '<' . $m[1] . $m[2] . ' id="' . esc_attr( $id ) . '">' . $m[3] . '</' . $m[1] . '>';
+            $this->heading_pattern( self::id_levels( $post_id ) ),
+            function ( $m ) use ( $headings, &$i ) {
+                $h = $headings[ $i++ ] ?? null;
+                if ( ! $h || $h['has_id'] ) return $m[0];
+                return '<' . $m[1] . $m[2] . ' id="' . esc_attr( $h['id'] ) . '">' . $m[3] . '</' . $m[1] . '>';
             },
             $content
         );
+    }
+
+    /** Heading levels that get an id (rankbix_seo_toc_heading_levels, default h2 to h6). */
+    private static function id_levels( int $post_id ): array {
+        $levels = (array) apply_filters( 'rankbix_seo_toc_heading_levels', range( 2, 6 ), $post_id );
+        $levels = array_values( array_unique( array_filter( array_map( 'intval', $levels ), static fn( $l ) => $l >= 1 && $l <= 6 ) ) );
+        sort( $levels );
+        return $levels;
+    }
+
+    private function heading_pattern( array $levels ): string {
+        $tags = implode( '|', array_map( static fn( $l ) => 'h' . $l, $levels ?: [ 2 ] ) );
+        return '/<(' . $tags . ')([^>]*)>(.*?)<\/(?:' . $tags . ')>/is';
+    }
+
+    /**
+     * Every heading in the content with the id it has or will get. The headings and the table of contents
+     * both use this list, so a link always lands on its heading: an id the heading already has (such as a
+     * block editor anchor) is kept and linked to, and repeated titles are numbered the same way in both.
+     *
+     * @return array<int, array{level: int, text: string, id: string, has_id: bool}>
+     */
+    private function heading_ids( string $content, int $post_id ): array {
+        $levels = self::id_levels( $post_id );
+        if ( ! $levels ) return [];
+        preg_match_all( $this->heading_pattern( $levels ), $content, $matches, PREG_SET_ORDER );
+        $list = [];
+        $used = [];
+        foreach ( $matches as $m ) {
+            $own = preg_match( '/\sid\s*=\s*(["\'])([^"\']+)\1/i', $m[2], $idm ) ? $idm[2] : '';
+            if ( '' !== $own ) $used[ $own ] = true; // existing ids are taken first, so a new one never repeats them
+            $list[] = [ 'level' => (int) substr( $m[1], 1 ), 'text' => $m[3], 'id' => $own, 'has_id' => '' !== $own ];
+        }
+        foreach ( $list as &$h ) {
+            if ( $h['has_id'] ) continue;
+            $base = $this->slugify( wp_strip_all_tags( $h['text'] ) );
+            $id   = $base;
+            $n    = 1;
+            while ( isset( $used[ $id ] ) ) $id = $base . '-' . $n++;
+            $used[ $id ] = true;
+            $h['id']     = $id;
+        }
+        unset( $h );
+        return $list;
     }
 
     public function render_shortcode( array $atts ): string {
@@ -87,8 +122,9 @@ class RankBixSEO_TOC {
 
     public function build_toc( string $content, int $depth = 3, int $min = 2, string $title = 'Table of Contents', int $cols = 1, bool $collapsible = false, int $post_id = 0 ): string {
         $default_levels = range( 2, min( 1 + $depth, 6 ) );
-        $levels         = (array) apply_filters( 'rankbix_seo_toc_heading_levels', $default_levels, $post_id );
-        $headings       = $this->extract_headings( $content, $levels );
+        $levels         = array_map( 'intval', (array) apply_filters( 'rankbix_seo_toc_heading_levels', $default_levels, $post_id ) );
+        // Ids come from the whole page (as the headings get them), then the list keeps the TOC's levels.
+        $headings       = array_values( array_filter( $this->heading_ids( $content, $post_id ), static fn( $h ) => in_array( $h['level'], $levels, true ) ) );
 
         $exclude = (array) apply_filters( 'rankbix_seo_toc_exclude_patterns', [], $post_id );
         if ( ! empty( $exclude ) ) {
@@ -106,7 +142,6 @@ class RankBixSEO_TOC {
         $inline_style = (string) apply_filters( 'rankbix_seo_toc_inline_style', '', $post_id );
         $style_attr   = '' !== $inline_style ? ' style="' . esc_attr( $inline_style ) . '"' : '';
 
-        $used_ids   = [];
         $col_class  = $cols >= 2 ? ' cols-' . $cols : '';
         $coll_class = $collapsible ? ' collapsible' : '';
         $html       = '<div class="rankbix-seo-toc' . $col_class . $coll_class . '" id="rankbix-seo-toc"' . $style_attr . '>';
@@ -129,13 +164,7 @@ class RankBixSEO_TOC {
         foreach ( $headings as $h ) {
             $level = (int) $h['level'];
             $text  = wp_strip_all_tags( $h['text'] );
-            $id    = $this->slugify( $text );
-            $base  = $id;
-            $count = 1;
-            while ( in_array( $id, $used_ids, true ) ) {
-                $id = $base . '-' . $count++;
-            }
-            $used_ids[] = $id;
+            $id    = $h['id'];
 
             if ( $level > $prev_level ) {
                 $html .= '<ol>';
@@ -158,19 +187,6 @@ class RankBixSEO_TOC {
         $html .= '</div>';
 
         return $html;
-    }
-
-    private function extract_headings( string $content, array $levels = [2, 3, 4] ): array {
-        $levels = array_values( array_unique( array_filter( array_map( 'intval', $levels ), fn( $l ) => $l >= 1 && $l <= 6 ) ) );
-        sort( $levels );
-        if ( empty( $levels ) ) return [];
-        $tags = implode( '|', array_map( fn( $l ) => 'h' . $l, $levels ) );
-        preg_match_all( '/<(' . $tags . ')([^>]*)>(.*?)<\/(?:' . $tags . ')>/is', $content, $matches, PREG_SET_ORDER );
-        $headings = [];
-        foreach ( $matches as $m ) {
-            $headings[] = [ 'level' => (int) substr( $m[1], 1 ), 'text' => $m[3] ];
-        }
-        return $headings;
     }
 
     private function slugify( string $text ): string {

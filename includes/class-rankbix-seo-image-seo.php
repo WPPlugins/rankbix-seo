@@ -13,11 +13,31 @@ class RankBixSEO_ImageSEO {
      * Fill alt attribute when an image is inserted into the editor via the media dialog.
      */
     public function fill_missing_alt( string $html, int $id ): string {
-        if ( ! preg_match( '/alt=["\'].+["\']/', $html ) ) {
-            $alt  = $this->get_best_alt( $id );
-            $html = preg_replace( '/alt=["\']["\']/', 'alt="' . esc_attr( $alt ) . '"', $html );
+        if ( ! self::has_alt_text( $html ) ) {
+            $alt = $this->get_best_alt( $id );
+            if ( $alt ) $html = self::add_alt( $html, $alt );
         }
         return $html;
+    }
+
+    /**
+     * Whether an <img> tag (or its attributes) has real alt text. alt="" or alt=" " counts as missing,
+     * and attributes that merely end in "alt" (data-alt) are ignored.
+     */
+    private static function has_alt_text( string $html ): bool {
+        return (bool) preg_match( '/(?<![\w-])alt\s*=\s*(?:"[^"]*[^"\s][^"]*"|\'[^\']*[^\'\s][^\']*\')/i', $html );
+    }
+
+    /** Put alt text on the first <img> in $html, replacing an empty alt. Plain string insert: no regex back-references. */
+    private static function add_alt( string $html, string $alt ): string {
+        $html = self::strip_empty_alt( $html );
+        $pos  = stripos( $html, '<img' );
+        return false === $pos ? $html : substr_replace( $html, '<img alt="' . esc_attr( $alt ) . '"', $pos, 4 );
+    }
+
+    /** Remove an empty alt attribute, so the filled one is not added twice. */
+    private static function strip_empty_alt( string $tag ): string {
+        return (string) preg_replace( '/\s*(?<![\w-])alt\s*=\s*(["\'])\s*\1/i', '', $tag );
     }
 
     /**
@@ -48,7 +68,7 @@ class RankBixSEO_ImageSEO {
         preg_match( '/src=["\']([^"\']+)["\']/', $tag, $src_match );
 
         // Most images already have alt and title, so check first and do no lookup at all for them.
-        $needs_alt   = ! preg_match( '/alt=["\'].+["\']/', $attrs ); // same check as before, so output does not change
+        $needs_alt   = ! self::has_alt_text( $attrs );
         $needs_title = ! preg_match( '/\btitle=/i', $attrs );
         $title_tpl   = $needs_title ? (string) get_option( 'rankbix_seo_img_title_template', '' ) : '';
         if ( ! $needs_alt && ! $needs_title ) return $tag;
@@ -71,8 +91,7 @@ class RankBixSEO_ImageSEO {
         if ( $needs_alt ) {
             $alt = $this->resolve_alt( $attachment_id, $src_match[1] ?? '' );
             if ( $alt ) {
-                $tag = preg_replace( '/alt=["\']["\']/', '', $tag );
-                $tag = str_replace( '<img', '<img alt="' . esc_attr( $alt ) . '"', $tag );
+                $tag = self::add_alt( $tag, $alt );
             }
         }
 
@@ -85,7 +104,7 @@ class RankBixSEO_ImageSEO {
             }
             if ( ! $title_val ) {
                 // Fallback: copy from the alt attribute already in the tag.
-                preg_match( '/alt=["\']([^"\']+)["\']/', $tag, $alt_m );
+                preg_match( '/(?<![\w-])alt=["\']([^"\']+)["\']/', $tag, $alt_m );
                 $title_val = $alt_m[1] ?? '';
             }
             if ( $title_val ) {
@@ -115,7 +134,9 @@ class RankBixSEO_ImageSEO {
         if ( $attachment_id ) {
             $alt = get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
             if ( $alt ) return $alt;
-            return $this->generate_alt( $attachment_id );
+            $alt = $this->generate_alt( $attachment_id );
+            if ( $alt ) return $alt;
+            // The media item is gone (or gives no text): fall back to the file name below.
         }
 
         // No attachment ID  -  derive from the URL filename.

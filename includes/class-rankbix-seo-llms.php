@@ -22,7 +22,8 @@ class RankBixSEO_LLMsTxt {
         add_filter( 'robots_txt',        [ $this, 'add_ai_rules' ], 15, 2 );
 
         // Write the physical file on init if it is missing (covers in-place upgrades).
-        add_action( 'init', [ $this, 'ensure_file' ] );
+        // Creating a missing file is admin work: page views never try (the fallback below serves /llms.txt).
+        if ( ! rankbix_seo_is_page_view() ) add_action( 'init', [ $this, 'ensure_file' ] );
 
         // Regenerate whenever the content or enabled toggle is saved.
         add_action( 'update_option_' . self::OPTION_CONTENT, [ $this, 'refresh_file' ] );

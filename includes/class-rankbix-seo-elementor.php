@@ -30,6 +30,7 @@ class Rankbix_SEO_Elementor {
     }
 
     private static function is_supported_post( int $post_id ): bool {
+        if ( ! apply_filters( 'rankbix_seo_user_can_edit_meta', true ) ) return false; // see RankBixSEO_Meta::register_meta_box()
         if ( ! $post_id ) return false;
         $excluded = [ 'elementor_library', 'e-landing-page', 'e-floating-buttons' ];
         return ! in_array( get_post_type( $post_id ), $excluded, true );
@@ -110,7 +111,7 @@ class Rankbix_SEO_Elementor {
         check_ajax_referer( 'rankbix_elementor_save', 'nonce' );
 
         $post_id = absint( $_POST['post_id'] ?? 0 );
-        if ( ! $post_id || ! current_user_can( 'edit_post', $post_id ) ) {
+        if ( ! $post_id || ! current_user_can( 'edit_post', $post_id ) || ! apply_filters( 'rankbix_seo_user_can_edit_meta', true ) ) {
             wp_send_json_error( 'Unauthorized' );
         }
 

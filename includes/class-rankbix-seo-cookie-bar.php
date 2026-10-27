@@ -31,10 +31,32 @@ class RankBixSEO_CookieBar {
         return array_values( array_unique( array_merge( [ 'analytics', 'marketing' ], array_map( 'sanitize_key', $extra ) ) ) );
     }
 
-    /** Script handles (from the theme or other plugins) held until consent, from the settings screen. */
-    private static function held_handles(): array {
-        $raw = (string) self::get_settings()['handles'];
-        return array_values( array_filter( array_map( 'sanitize_key', preg_split( '/[\s,]+/', $raw ) ?: [] ) ) );
+    /**
+     * Script handles (from the theme or other plugins) held until consent, from the settings screen, as
+     * handle => category. Each entry is "handle" (analytics) or "handle:category".
+     */
+    private static function held_scripts(): array {
+        $out = [];
+        foreach ( preg_split( '/[\s,]+/', (string) self::get_settings()['handles'] ) ?: [] as $entry ) {
+            $parts  = explode( ':', $entry, 2 );
+            $handle = sanitize_key( $parts[0] );
+            if ( '' === $handle ) continue;
+            $out[ $handle ] = isset( $parts[1] ) && '' !== sanitize_key( $parts[1] ) ? sanitize_key( $parts[1] ) : 'analytics';
+        }
+        /**
+         * Filter the scripts held until consent, as handle => consent category.
+         *
+         * @param array<string,string> $scripts
+         */
+        return (array) apply_filters( 'rankbix_seo_cookie_held_scripts', $out );
+    }
+
+    /**
+     * True when another component (Rank Bix Pro's full consent banner) draws the banner and the Consent
+     * Mode defaults instead of this simple bar.
+     */
+    private static function replaced(): bool {
+        return (bool) apply_filters( 'rankbix_seo_cookie_banner_replaced', false );
     }
 
     public static function get_settings(): array {
@@ -51,8 +73,10 @@ class RankBixSEO_CookieBar {
 
     /** Scripts listed under "Hold these scripts" load only after consent, like Header & Footer scripts. */
     public function hold_enqueued_script( string $tag, string $handle ): string {
-        if ( is_admin() || ! in_array( $handle, self::held_handles(), true ) ) return $tag;
-        return self::block_scripts( $tag );
+        if ( is_admin() ) return $tag;
+        $held = self::held_scripts();
+        if ( ! isset( $held[ $handle ] ) ) return $tag;
+        return self::block_scripts( $tag, $held[ $handle ] );
     }
 
     /**
@@ -70,6 +94,7 @@ class RankBixSEO_CookieBar {
      * All consent types start as denied; the cookie bar JS grants them on accept.
      */
     public function output_gcm_defaults(): void {
+        if ( self::replaced() ) return;
         $s = self::get_settings();
         if ( ! $s['gcm'] ) return;
         echo "<script>\nwindow.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}\ngtag('consent','default',{'analytics_storage':'denied','ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied','wait_for_update':500});\ngtag('set','ads_data_redaction',true);\n</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -109,6 +134,7 @@ class RankBixSEO_CookieBar {
     }
 
     public function output_banner(): void {
+        if ( self::replaced() ) return;
         $s = self::get_settings();
 
         $position = 'top' === $s['position'] ? 'top' : 'bottom';
@@ -397,7 +423,7 @@ class RankBixSEO_CookieBar {
                     <th><label for="rbx-cb-handles"><?php esc_html_e( 'Hold these scripts', 'rankbix-seo' ); ?></label></th>
                     <td>
                         <textarea id="rbx-cb-handles" name="cbsetting[handles]" rows="3" class="large-text code" placeholder="google-analytics, facebook-pixel"><?php echo esc_textarea( $s['handles'] ); ?></textarea>
-                        <p class="description"><?php esc_html_e( 'WordPress script handles from your theme or other plugins, separated by commas or new lines. They load only after the visitor accepts, in their original order. Use this for tracking scripts that nothing else on the page depends on.', 'rankbix-seo' ); ?></p>
+                        <p class="description"><?php esc_html_e( 'WordPress script handles from your theme or other plugins, separated by commas or new lines. They load only after the visitor accepts, in their original order. Add :marketing to a handle (for example facebook-pixel:marketing) for a marketing script. Use this for tracking scripts that nothing else on the page depends on.', 'rankbix-seo' ); ?></p>
                     </td>
                 </tr>
                 <tr>

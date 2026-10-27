@@ -1977,6 +1977,92 @@ body.rbs-theme-dark .rbp-audit-table tbody td:nth-child(4) {
 }
 }
 
+/* from rankbix-seo-pro/pro/assets/css/cookie-consent-admin.css */
+body.rbs-theme-dark .rbx-pro-mode {
+    border: 1px solid #2a3445;
+    background: #161c25;
+}
+body.rbs-theme-dark .rbx-pro-mode span {
+    color: #a3b0c2;
+}
+body.rbs-theme-dark .rbx-pro-mode strong {
+    color: #e8edf4;
+}
+body.rbs-theme-dark .rbx-pro-mode:has(input:checked) {
+    background: #1b2230;
+}
+body.rbs-theme-dark .rbx-pro-tabs {
+    background: #1b2230;
+}
+body.rbs-theme-dark .rbx-pro-tab {
+    color: #a3b0c2;
+}
+body.rbs-theme-dark .rbx-pro-tab:hover {
+    color: #e8edf4;
+}
+body.rbs-theme-dark .rbx-pro-tab.is-active {
+    background: #161c25;
+    color: #5a9dff;
+}
+body.rbs-theme-dark .rbx-pro-subhead {
+    color: #e8edf4;
+}
+body.rbs-theme-dark .rbx-pro-field__label {
+    color: #e8edf4;
+}
+body.rbs-theme-dark #rbx-pro-logo-preview {
+    border: 1px solid #2a3445;
+    background: #161c25;
+}
+body.rbs-theme-dark .rbx-pro-inline-msg {
+    color: #34d399;
+}
+body.rbs-theme-dark .rbx-pro-cat {
+    border: 1px solid #2a3445;
+    background: #161c25;
+}
+body.rbs-theme-dark .rbx-pro-cookie-remove {
+    color: #f87171;
+}
+body.rbs-theme-dark .rbx-pro-found {
+    background: #33270f;
+    border: 1px solid #6b5216;
+}
+body.rbs-theme-dark .rbx-pro-log-stats div {
+    border: 1px solid #2a3445;
+    background: #161c25;
+}
+body.rbs-theme-dark .rbx-pro-log-stats strong {
+    color: #e8edf4;
+}
+body.rbs-theme-dark .rbx-pro-log-stats span {
+    color: #a3b0c2;
+}
+body.rbs-theme-dark .rankbix-seo-pager-gap {
+    color: #a3b0c2;
+}
+body.rbs-theme-dark .rbx-pro-preview-card {
+    border-top: 1px solid #2a3445;
+}
+body.rbs-theme-dark .rbx-pro-preview-stage {
+    background: #1b2230;
+    border: 1px solid #2a3445;
+}
+body.rbs-theme-dark .rbx-pro-preview-stage iframe {
+    background: #161c25;
+}
+@media (max-width: 782px) {
+body.rbs-theme-dark .rbx-pro-cookies tr,
+body.rbs-theme-dark .rbx-pro-log-table tr {
+    border: 1px solid #2a3445;
+    background: #161c25;
+}
+body.rbs-theme-dark .rbx-pro-cookies td[data-label]::before,
+body.rbs-theme-dark .rbx-pro-log-table td[data-label]::before {
+    color: #a3b0c2;
+}
+}
+
 /* from rankbix-seo-pro/pro/assets/css/gsc.css */
 body.rbs-theme-dark .rbp-gsc-page-tabs {
     border-bottom: 2px solid #2a3445;
@@ -2235,9 +2321,6 @@ body.rbs-theme-dark .rbs-toast--disabled .rbs-toast-icon {
 }
 body.rbs-theme-dark .rbs-toast-text span {
     color: #a3b0c2;
-}
-body.rbs-theme-dark .rankbix-pro-extra-kw-section {
-    border-top: 1px solid #2a3445;
 }
 body.rbs-theme-dark .rankbix-pro-kw-score--green {
     background: #12301f;

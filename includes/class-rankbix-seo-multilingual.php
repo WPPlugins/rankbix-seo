@@ -5,10 +5,9 @@
  * Handles two things:
  *  1. Registers SEO meta keys with the active translation plugin so translated
  *     posts start with pre-filled fields the translator can then localise.
- *  2. Injects xhtml:link hreflang alternates into the XML sitemap for every URL
- *     that has a translated counterpart, including adding the translated post URLs
- *     themselves as <url> entries (language plugins filter get_posts() to the
- *     default language only, so translated posts must be injected after the fact).
+ *  2. Adds xhtml:link hreflang alternates to every XML sitemap URL that has a
+ *     translated counterpart. Translated posts are already sitemap URLs of their own,
+ *     because the sitemap reads posts straight from the database in every language.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -22,6 +21,8 @@ class RankBixSEO_Multilingual {
     private const TRANSLATABLE_KEYS = [
         '_rankbix_seo_title',
         '_rankbix_seo_description',
+        '_rankbix_seo_og_title',
+        '_rankbix_seo_og_description',
         '_rankbix_seo_focus_keyword',
         '_rankbix_seo_focus_keywords_extra',
     ];
@@ -67,7 +68,6 @@ class RankBixSEO_Multilingual {
         // Add hreflang data to each sitemap URL entry.
         add_filter( 'rankbix_seo_sitemap_url', [ $this, 'sitemap_hreflang_polylang' ], 10, 2 );
         // Inject translated post URLs that were excluded by Polylang's language filter.
-        add_filter( 'rankbix_seo_sitemap_sub_urls', [ $this, 'inject_translated_urls' ], 10, 1 );
         // Bust the sitemap cache whenever a translation is saved.
         add_action( 'pll_save_post', [ $this, 'bust_sitemap_caches' ] );
     }
@@ -122,7 +122,6 @@ class RankBixSEO_Multilingual {
                 continue;
             }
             $hreflang = str_replace( '_', '-', $lang->locale );
-            // post_id is stored so inject_translated_urls can get accurate lastmod.
             $xhtml[] = [ 'hreflang' => $hreflang, 'href' => $href, 'post_id' => $translated_id ];
             if ( $lang->slug === $default_slug ) {
                 $default_href = $href;
@@ -147,7 +146,6 @@ class RankBixSEO_Multilingual {
         // WPML registers custom field translation via its admin UI (WPML > Settings >
         // Custom Fields Translation)  -  there is no programmatic filter equivalent.
         add_filter( 'rankbix_seo_sitemap_url',      [ $this, 'sitemap_hreflang_wpml' ], 10, 2 );
-        add_filter( 'rankbix_seo_sitemap_sub_urls', [ $this, 'inject_translated_urls' ], 10, 1 );
         add_action( 'wpml_translation_job_saved',   [ $this, 'bust_sitemap_caches' ] );
     }
 
@@ -194,70 +192,11 @@ class RankBixSEO_Multilingual {
      * Shared: inject missing translated URLs and cache busting
      * ------------------------------------------------------------------ */
 
-    /**
-     * Polylang and WPML both hook pre_get_posts to constrain queries to the
-     * current (default) language. This means build_sub_data()'s get_posts() call
-     * only returns default-language posts  -  translated posts never appear as
-     * <url> entries in the sitemap at all.
-     *
-     * This filter runs after build_sub_data() and injects a <url> entry for every
-     * translated post referenced in xhtml_links that is not already a <loc>. Each
-     * injected entry carries its own full xhtml_links set (same alternates as the
-     * source) so Google sees reciprocal hreflang on every language version.
+    /*
+     * Translated posts need no extra entries: the sitemap reads every published post of each type straight
+     * from the database (no language filter), so each translation is already listed once, with its own
+     * hreflang alternates from the filters above. (Adding them again here listed them twice.)
      */
-    public function inject_translated_urls( array $urls ): array {
-        if ( empty( $urls ) ) {
-            return $urls;
-        }
-
-        // Index existing locs to skip duplicates.
-        $existing_locs = [];
-        foreach ( $urls as $url ) {
-            if ( ! empty( $url['loc'] ) ) {
-                $existing_locs[ $url['loc'] ] = true;
-            }
-        }
-
-        $extra = [];
-        foreach ( $urls as $url ) {
-            if ( empty( $url['xhtml_links'] ) ) {
-                continue;
-            }
-            foreach ( $url['xhtml_links'] as $alt ) {
-                // x-default is an alias, not a standalone URL entry.
-                if ( $alt['hreflang'] === 'x-default' ) {
-                    continue;
-                }
-                $href = $alt['href'];
-                if ( isset( $existing_locs[ $href ] ) ) {
-                    continue;
-                }
-                $existing_locs[ $href ] = true;
-
-                // Get accurate lastmod from the translated post if we have its ID.
-                $post_id = ! empty( $alt['post_id'] ) ? (int) $alt['post_id'] : 0;
-                if ( $post_id && get_post_meta( $post_id, '_rankbix_seo_noindex', true ) === '1' ) {
-                    continue;
-                }
-                if ( $post_id && get_post( $post_id ) && ! empty( get_post( $post_id )->post_password ) ) {
-                    continue;
-                }
-                $lastmod = $post_id
-                    ? (string) get_the_modified_date( 'Y-m-d', $post_id )
-                    : ( $url['lastmod'] ?? '' );
-
-                $extra[] = [
-                    'loc'         => $href,
-                    'lastmod'     => $lastmod,
-                    'priority'    => $url['priority'] ?? '0.6',
-                    'changefreq'  => $url['changefreq'] ?? 'weekly',
-                    'xhtml_links' => $url['xhtml_links'],
-                ];
-            }
-        }
-
-        return array_merge( $urls, $extra );
-    }
 
     /**
      * Clear all sitemap transients when a translation is created or updated.

@@ -314,3 +314,15 @@
 .rbx-site-block-title { font-weight: 600; color: #1e293b; }
 .rbx-site-block-sample { margin-top: 6px; color: #016AEA; }
 .rbx-site-block-note { margin-top: 6px; color: #64748b; }
+
+/* ----------------------------------------------------------
+   Local Business block (front end and editor preview)
+   ---------------------------------------------------------- */
+.rbx-local { display: grid; gap: .5em; font-style: normal; }
+.rbx-local p, .rbx-local address, .rbx-local ul { margin: 0; }
+.rbx-local__name { font-weight: 700; font-size: 1.1em; }
+.rbx-local__address { font-style: normal; line-height: 1.5; }
+.rbx-local__hours { list-style: none; padding: 0; display: grid; gap: .2em; }
+.rbx-local__days { font-weight: 600; }
+.rbx-local__days::after { content: ":"; }
+.rbx-local__phone a, .rbx-local__map a { font-weight: 600; }

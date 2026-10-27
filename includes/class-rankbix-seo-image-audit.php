@@ -102,7 +102,9 @@ class RankBixSEO_ImageAudit {
             }
         }
 
-        $next_offset   = $offset + $query->post_count;
+        // Filled images leave the "missing alt" set, so only the ones left unfilled are skipped next time.
+        // Moving on by the whole batch would jump over images that still need alt text.
+        $next_offset   = $offset + ( $query->post_count - $filled );
         $all_remaining = $query->post_count === $batch_size; // might be more
 
         wp_send_json_success( [
@@ -506,7 +508,7 @@ class RankBixSEO_ImageAudit {
                             totalFilled + ' <?php echo esc_js( __( 'images updated. Reload to see the results.', 'rankbix-seo' ) ); ?>'
                         );
                     } else {
-                        $('#rbx-bulk-status').text(r.data.next_offset + ' <?php echo esc_js( __( 'processed…', 'rankbix-seo' ) ); ?>');
+                        $('#rbx-bulk-status').text(totalFilled + ' <?php echo esc_js( __( 'images updated so far…', 'rankbix-seo' ) ); ?>');
                         processBatch(r.data.next_offset);
                     }
                 });
@@ -557,7 +559,9 @@ class RankBixSEO_ImageAudit {
     }
 
     private function clean_filename( string $name ): string {
-        $name = preg_replace( '/[-_]+/', ' ', pathinfo( $name, PATHINFO_FILENAME ) );
+        // Remove an image file extension only: pathinfo() would also cut titles such as "Version 2.5 launch".
+        $name = preg_replace( '/\.(?:jpe?g|png|gif|webp|avif|svg|bmp|tiff?|heic|ico)$/i', '', trim( $name ) );
+        $name = preg_replace( '/[-_]+/', ' ', (string) $name );
         $name = preg_replace( '/\s+\d{4,}$/', '', (string) $name );
         return ucfirst( trim( (string) $name ) );
     }

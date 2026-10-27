@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.7
+ * Version:     1.2.8
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,23 +27,16 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.7' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.8' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
 
 $rankbix_seo_modules = [
     'includes/class-rankbix-seo-icons.php',
-    'includes/class-rankbix-seo-content-extract.php',
     'includes/class-rankbix-seo-indexing.php',
-    'includes/class-rankbix-seo-ai-client.php',
-    'includes/class-rankbix-seo-ai-providers.php',
-    'includes/class-rankbix-seo-ai-content.php',
-    'includes/class-rankbix-seo-ai-jobs.php',
-    'includes/class-rankbix-seo-ai-writer.php',
-    'includes/class-rankbix-seo-ai-generate.php',
+    'includes/class-rankbix-seo-archive-seo.php',
     'includes/class-rankbix-seo-blocks.php',
-    'includes/class-rankbix-seo-image-audit.php',
     'includes/class-rankbix-seo-meta.php',
     'includes/class-rankbix-seo-sitemap.php',
     'includes/class-rankbix-seo-opengraph.php',
@@ -55,8 +48,6 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-robots.php',
     'includes/class-rankbix-seo-admin.php',
     'includes/class-rankbix-seo-toc.php',
-    'includes/class-rankbix-seo-bulk-editor.php',
-    'includes/class-rankbix-seo-importer.php',
     'includes/class-rankbix-seo-news-sitemap.php',
     'includes/class-rankbix-seo-duplicate.php',
     'includes/class-rankbix-seo-header-footer.php',
@@ -66,11 +57,41 @@ $rankbix_seo_modules = [
     'includes/class-rankbix-seo-llms.php',
     'includes/class-rankbix-seo-404-monitor.php',
     'includes/class-rankbix-seo-broken-links.php',
-    'includes/class-rankbix-seo-dashboard-widget.php',
     'includes/class-rankbix-seo-multilingual.php',
-    'includes/class-rankbix-seo-elementor.php',
-    'includes/class-rankbix-seo-settings-transfer.php',
 ];
+
+/**
+ * Whether this request is a visitor's page view, not the admin, AJAX, cron, the REST API or WP-CLI.
+ * Code only the admin or background work needs is not loaded or started on page views.
+ */
+function rankbix_seo_is_page_view(): bool {
+    static $page_view = null;
+    if ( null !== $page_view ) return $page_view;
+    $uri       = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only searched for the REST prefix
+    $rest      = false !== strpos( $uri, '/' . rest_get_url_prefix() . '/' ) || isset( $_GET['rest_route'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only check
+    $cron      = wp_doing_cron() || isset( $_GET['doing_wp_cron'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- ALTERNATE_WP_CRON runs events inside a page request
+    $page_view = ! ( is_admin() || wp_doing_ajax() || $cron || $rest || ( defined( 'WP_CLI' ) && WP_CLI ) || ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) );
+    return $page_view;
+}
+
+// Classes used only by the admin, AJAX, cron or the REST API: loaded the first time they are used.
+spl_autoload_register( static function ( string $class ): void {
+    static $lazy = [
+        'RankBixSEO_AI_Client'           => 'includes/class-rankbix-seo-ai-client.php',
+        'RankBixSEO_AI_Providers'        => 'includes/class-rankbix-seo-ai-providers.php',
+        'RankBixSEO_AI_Content'          => 'includes/class-rankbix-seo-ai-content.php',
+        'RankBixSEO_AI_Jobs'             => 'includes/class-rankbix-seo-ai-jobs.php',
+        'RankBixSEO_AI_Writer'           => 'includes/class-rankbix-seo-ai-writer.php',
+        'RankBixSEO_AI_Generate'         => 'includes/class-rankbix-seo-ai-generate.php',
+        'RankBixSEO_BulkEditor'          => 'includes/class-rankbix-seo-bulk-editor.php',
+        'RankBixSEO_Importer'            => 'includes/class-rankbix-seo-importer.php',
+        'RankBixSEO_ImageAudit'          => 'includes/class-rankbix-seo-image-audit.php',
+        'RankBixSEO_DashboardWidget'     => 'includes/class-rankbix-seo-dashboard-widget.php',
+        'RankBixSEO_Settings_Transfer'   => 'includes/class-rankbix-seo-settings-transfer.php',
+        'RankBixSEO_ContentExtract'      => 'includes/class-rankbix-seo-content-extract.php',
+    ];
+    if ( isset( $lazy[ $class ] ) ) require_once RANKBIX_SEO_DIR . $lazy[ $class ];
+} );
 
 // First, before any module reads a setting: skip the database query for Rank Bix options this site never saved.
 require_once RANKBIX_SEO_DIR . 'includes/class-rankbix-seo-missing-options.php';
@@ -78,6 +99,10 @@ RankBixSEO_Missing_Options::boot();
 
 foreach ( $rankbix_seo_modules as $rankbix_seo_module ) {
     require_once RANKBIX_SEO_DIR . $rankbix_seo_module;
+}
+// The Elementor editor panel (it starts itself once Elementor has loaded) is only needed outside page views.
+if ( ! rankbix_seo_is_page_view() ) {
+    require_once RANKBIX_SEO_DIR . 'includes/class-rankbix-seo-elementor.php';
 }
 
 // Allow our hardcoded SVG icons through wp_kses_post().
@@ -125,6 +150,22 @@ foreach ( [ 'edit_attachment', 'delete_attachment', 'wp_update_attachment_metada
     add_filter( $rankbix_seo_hook, static function ( $v = null ) { delete_transient( 'rankbix_seo_og_default_img' ); return $v; } );
 }
 unset( $rankbix_seo_hook );
+
+/**
+ * Whether the current user may use a Rank Bix screen. Administrators always can; other roles only when an
+ * add-on grants it through the `rankbix_seo_user_can` filter (the Pro Role Manager does).
+ *
+ * @param string $area 'redirections', '404_monitor', 'settings' or 'bulk_editor'.
+ */
+function rankbix_seo_can( string $area ): bool {
+    if ( current_user_can( 'manage_options' ) ) return true;
+    return is_user_logged_in() && (bool) apply_filters( 'rankbix_seo_user_can', false, $area );
+}
+
+/** The capability to register a Rank Bix screen with: one the current user has when they may use it. */
+function rankbix_seo_cap( string $area ): string {
+    return rankbix_seo_can( $area ) && ! current_user_can( 'manage_options' ) ? 'read' : 'manage_options';
+}
 
 function rankbix_seo_module( string $slug, bool $default = true ): bool {
     static $cache = null;
@@ -186,6 +227,8 @@ final class RankBixSEO {
     public function init(): void {
 
         new RankBixSEO_Multilingual();
+        RankBixSEO_Indexing::init();
+        RankBixSEO_Archive_SEO::init();
         new RankBixSEO_Meta();
         new RankBixSEO_OpenGraph();
         new RankBixSEO_Schema();
@@ -193,10 +236,16 @@ final class RankBixSEO {
         new RankBixSEO_ImageSEO();
         new RankBixSEO_Canonical();
         new RankBixSEO_Admin();
-        new RankBixSEO_BulkEditor();
-        if ( rankbix_seo_module( 'image_audit' ) ) new RankBixSEO_ImageAudit();
-        new RankBixSEO_Importer();
-        new RankBixSEO_DashboardWidget();
+        if ( rankbix_seo_is_page_view() ) {
+            // Admin screens are not needed on a page view, but a post saved from the front end must still
+            // refresh the Bulk Editor's coverage numbers (the class loads only when a save happens).
+            add_action( 'save_post', [ 'RankBixSEO_BulkEditor', 'clear_coverage_transients' ], 10, 2 );
+        } else {
+            new RankBixSEO_BulkEditor();
+            if ( rankbix_seo_module( 'image_audit' ) ) new RankBixSEO_ImageAudit();
+            new RankBixSEO_Importer();
+            new RankBixSEO_DashboardWidget();
+        }
 
         if ( rankbix_seo_module( 'sitemap' ) )            new RankBixSEO_Sitemap();
         if ( rankbix_seo_module( 'news_sitemap' ) )        new RankBixSEO_NewsSitemap();
@@ -211,7 +260,7 @@ final class RankBixSEO {
         if ( rankbix_seo_module( 'keyword_analysis' ) )    new RankBixSEO_Keywords();
         if ( rankbix_seo_module( 'header_footer' ) )       new RankBixSEO_HeaderFooter();
         if ( rankbix_seo_module( 'cookiebar', false ) )     new RankBixSEO_CookieBar();
-        if ( rankbix_seo_module( 'ai_content', false ) )    new RankBixSEO_AI_Content();
+        if ( rankbix_seo_module( 'ai_content', false ) && ! rankbix_seo_is_page_view() ) new RankBixSEO_AI_Content(); // admin, AJAX and the cron queue
         if ( is_admin() )                                   RankBixSEO_AI_Providers::init();
         if ( is_admin() )                                   RankBixSEO_Settings_Transfer::init();
 

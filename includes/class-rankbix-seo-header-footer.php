@@ -173,7 +173,7 @@ class RankBixSEO_HeaderFooter {
         ];
         foreach ( $cond_fields as $opt => $val ) {
             $safe = in_array( $val, $valid_conds, true ) ? $val : 'all';
-            update_option( $opt, $safe, false );
+            update_option( $opt, $safe, true ); // read on every page view, like the code fields above
         }
 
         wp_send_json_success();
@@ -190,7 +190,7 @@ class RankBixSEO_HeaderFooter {
         if ( ! $this->passes_condition( $cond ) ) return;
         $code = (string) get_option( self::OPT_HEAD, '' );
         if ( '' !== $code ) {
-            if ( rankbix_seo_module( 'cookiebar', false ) ) $code = RankBixSEO_CookieBar::block_scripts( $code );
+            if ( rankbix_seo_module( 'cookiebar', false ) ) $code = RankBixSEO_CookieBar::block_scripts( $code, (string) apply_filters( 'rankbix_seo_hf_consent_category', 'analytics', 'head' ) );
             echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         }
     }
@@ -200,7 +200,7 @@ class RankBixSEO_HeaderFooter {
         if ( ! $this->passes_condition( $cond ) ) return;
         $code = (string) get_option( self::OPT_BODY, '' );
         if ( '' !== $code ) {
-            if ( rankbix_seo_module( 'cookiebar', false ) ) $code = RankBixSEO_CookieBar::block_scripts( $code );
+            if ( rankbix_seo_module( 'cookiebar', false ) ) $code = RankBixSEO_CookieBar::block_scripts( $code, (string) apply_filters( 'rankbix_seo_hf_consent_category', 'analytics', 'body' ) );
             echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         }
     }
@@ -210,7 +210,7 @@ class RankBixSEO_HeaderFooter {
         if ( ! $this->passes_condition( $cond ) ) return;
         $code = (string) get_option( self::OPT_FOOTER, '' );
         if ( '' !== $code ) {
-            if ( rankbix_seo_module( 'cookiebar', false ) ) $code = RankBixSEO_CookieBar::block_scripts( $code );
+            if ( rankbix_seo_module( 'cookiebar', false ) ) $code = RankBixSEO_CookieBar::block_scripts( $code, (string) apply_filters( 'rankbix_seo_hf_consent_category', 'analytics', 'footer' ) );
             echo "\n" . $code . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         }
     }

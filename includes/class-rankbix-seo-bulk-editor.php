@@ -9,7 +9,7 @@ class RankBixSEO_BulkEditor {
         add_action( 'admin_menu', [ $this, 'add_menu' ] );
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue' ] );
         add_action( 'wp_ajax_rankbix_seo_bulk_save', [ $this, 'ajax_save' ] );
-        add_action( 'save_post', [ $this, 'clear_coverage_transients' ], 10, 2 );
+        add_action( 'save_post', [ __CLASS__, 'clear_coverage_transients' ], 10, 2 );
     }
 
     /**
@@ -17,7 +17,7 @@ class RankBixSEO_BulkEditor {
      * The transients are keyed by type+status, so it is simpler to wipe them all
      * than to reconstruct every possible key. They are cheap to rebuild on next load.
      */
-    public function clear_coverage_transients( $post_id = 0, $post = null ): void {
+    public static function clear_coverage_transients( $post_id = 0, $post = null ): void {
         if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
             return;
         }
@@ -466,70 +466,6 @@ class RankBixSEO_BulkEditor {
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
     private static function quick_score( WP_Post $post, string $title, string $desc, string $kw ): int {
-        // Same fallback as RankBixSEO_Meta::get_score_checks(): empty fields use the post type templates.
-        if ( '' === trim( $title ) ) $title = RankBixSEO_Meta::auto_title( $post );
-        if ( '' === trim( $desc ) )  $desc  = RankBixSEO_Meta::auto_description( $post );
-        $kw_l      = mb_strtolower( trim( $kw ) );
-        $title_l   = mb_strtolower( trim( $title ) );
-        $desc_l    = mb_strtolower( trim( $desc ) );
-        $raw       = RankBixSEO_ContentExtract::get_html( $post->ID, $post );
-        $content_l = mb_strtolower( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
-        $tlen      = mb_strlen( $title_l );
-        $dlen      = mb_strlen( $desc_l );
-        $words     = RankBixSEO_ContentExtract::word_count( $content_l );
-
-        // First paragraph  -  fall back to first 300 chars when no <p> tag found
-        if ( preg_match( '/<p[^>]*>(.*?)<\/p>/si', $raw, $m ) ) {
-            $first_p = mb_strtolower( wp_strip_all_tags( $m[1] ) );
-        } else {
-            $first_p = substr( $content_l, 0, 300 );
-        }
-
-        $img_count = (int) preg_match_all( '/<img/i', $raw );
-        $alt_count = (int) preg_match_all( '#alt=["\'][^"\']+["\']#i', $raw );
-
-        $int_links = 0;
-        preg_match_all( '#href=["\']([^"\']+)["\']#i', $raw, $href_m );
-        $home = home_url();
-        foreach ( $href_m[1] ?? [] as $h ) {
-            if ( strpos( $h, $home ) === 0 || ( isset( $h[0] ) && $h[0] === '/' ) ) {
-                $int_links++;
-            }
-        }
-
-        // Count outbound links  -  same logic as RankBixSEO_Meta::count_outbound_links().
-        $ext_links = 0;
-        $home      = home_url();
-        foreach ( $href_m[1] ?? [] as $h ) {
-            if ( strpos( $h, 'http' ) === 0 && strpos( $h, $home ) !== 0 ) {
-                $ext_links++;
-            }
-        }
-
-        // Checks must match get_score_checks() in class-rankbix-seo-meta.php exactly.
-        $checks = [];
-        if ( $kw_l === '' ) {
-            $checks[] = false; // No focus keyword set  -  penalty to match meta class scoring.
-        }
-        if ( $kw_l !== '' ) {
-            $checks[] = strpos( $title_l, $kw_l ) !== false;
-            $checks[] = strpos( $desc_l, $kw_l ) !== false;
-            $is_special_page = ( (int) get_option( 'page_on_front' ) === $post->ID || (int) get_option( 'page_for_posts' ) === $post->ID );
-            if ( ! $is_special_page ) {
-                $checks[] = strpos( $post->post_name, str_replace( ' ', '-', $kw_l ) ) !== false;
-            }
-            $checks[] = strpos( $content_l, $kw_l ) !== false;
-            $checks[] = strpos( $first_p, $kw_l ) !== false;
-        }
-        $checks[] = $words >= 300;
-        $checks[] = $img_count === 0 || $alt_count >= $img_count;
-        $checks[] = has_post_thumbnail( $post->ID );
-        $checks[] = $int_links >= 1;
-        $checks[] = $ext_links >= 1;
-        $checks[] = $tlen >= 50 && $tlen <= 60;
-        $checks[] = $dlen >= 120 && $dlen <= 160;
-
-        $total = count( $checks );
-        return $total > 0 ? (int) round( ( count( array_filter( $checks ) ) / $total ) * 100 ) : 0;
+        return RankBixSEO_Meta::score( $post, $title, $desc, $kw ); // the same score as the posts list and the editor
     }
 }

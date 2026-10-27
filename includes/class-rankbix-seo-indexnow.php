@@ -10,12 +10,10 @@ class RankBixSEO_IndexNow {
         add_action( 'init',              [ $this, 'add_rewrite_rule' ] );
         add_filter( 'query_vars',        [ $this, 'add_query_var' ] );
         add_action( 'template_redirect', [ $this, 'serve_key_file' ] );
-        add_action( 'publish_post',       [ $this, 'ping' ] );
-        add_action( 'publish_page',       [ $this, 'ping' ] );
-        add_action( 'save_post',          [ $this, 'ping_on_update' ], 10, 3 );
-        add_action( 'wp_trash_post',      [ $this, 'ping_on_remove' ] );
-        add_action( 'before_delete_post', [ $this, 'ping_on_remove' ] );
-        add_action( 'transition_post_status', [ $this, 'ping_on_unpublish' ], 10, 3 );
+        // Every change of a published page is noted once, and all of them are sent together at the end.
+        add_action( 'transition_post_status', [ $this, 'on_status_change' ], 10, 3 );
+        add_action( 'wp_trash_post',          [ $this, 'ping_on_remove' ] );
+        add_action( 'before_delete_post',     [ $this, 'ping_on_remove' ] );
         if ( is_admin() ) {
             add_action( 'admin_init',    [ $this, 'register_bulk_action' ] );
             add_action( 'admin_notices', [ $this, 'bulk_notice' ] );
@@ -126,44 +124,58 @@ class RankBixSEO_IndexNow {
         exit;
     }
 
+    /** URLs to send at the end of this request. */
+    private array $queue = [];
+
+    /** Kept for code that called it: queues the post's URL. */
     public function ping( int $post_id ): void {
-        $this->do_ping( $post_id );
+        $post = get_post( $post_id );
+        if ( $post instanceof WP_Post ) $this->queue_post( $post );
     }
 
+    /** Before trashing or deleting, while the post still has its public URL. */
     public function ping_on_remove( int $post_id ): void {
         $post = get_post( $post_id );
         if ( $post instanceof WP_Post && 'publish' === $post->post_status ) {
-            $this->do_ping( $post_id );
+            $this->queue_post( $post );
         }
-    }
-
-    public function ping_on_unpublish( string $new_status, string $old_status, WP_Post $post ): void {
-        if ( 'publish' !== $old_status ) return;
-        if ( in_array( $new_status, [ 'draft', 'pending', 'private' ], true ) ) {
-            $this->do_ping( $post->ID );
-        }
-    }
-
-    public function ping_on_update( int $post_id, WP_Post $post, bool $update ): void {
-        if ( $update && 'publish' === $post->post_status ) {
-            $this->do_ping( $post_id );
-        }
-    }
-
-    private function do_ping( int $post_id ): void {
-        if ( ! get_option( self::OPTION_ENABLED, 1 ) ) return;
-        $url = get_permalink( $post_id );
-        if ( ! $url ) return;
-        $this->submit( [ $url ] );
     }
 
     /**
-     * Send URLs to IndexNow in one request (the API takes up to 10,000).
-     * Non-blocking by default; when $wait is true, returns the HTTP status code or a WP_Error.
-     *
-     * @param string[] $urls
-     * @return int|WP_Error
+     * Published, updated while published, or unpublished (back to draft, pending, private or scheduled).
+     * Trash is handled by ping_on_remove(), before WordPress changes the slug.
      */
+    public function on_status_change( string $new_status, string $old_status, WP_Post $post ): void {
+        if ( 'publish' === $new_status ) {
+            $this->queue_post( $post );
+        } elseif ( 'publish' === $old_status && 'trash' !== $new_status ) {
+            $was = clone $post;
+            $was->post_status = 'publish'; // the URL search engines know, not the ?p= link of a draft
+            $this->queue_post( $was, false );
+        }
+    }
+
+    /**
+     * Queues the URL of a real public page: a content post type, no password, and (for a page that is
+     * live) not noindexed. Menus, templates, styles and other internal post types are never sent.
+     */
+    private function queue_post( WP_Post $post, bool $live = true ): void {
+        if ( ! get_option( self::OPTION_ENABLED, 1 ) ) return;
+        if ( wp_is_post_revision( $post ) || wp_is_post_autosave( $post ) ) return;
+        if ( ! isset( RankBixSEO_Indexing::content_post_types()[ $post->post_type ] ) || '' !== $post->post_password ) return;
+        if ( $live && RankBixSEO_Indexing::post_noindex( $post ) ) return;
+        $url = get_permalink( $post );
+        if ( ! $url ) return;
+        if ( ! $this->queue ) add_action( 'shutdown', [ $this, 'send_queue' ] );
+        $this->queue[ $url ] = true;
+    }
+
+    /** Sends everything queued in this request in one IndexNow call. */
+    public function send_queue(): void {
+        if ( $this->queue ) $this->submit( array_keys( $this->queue ) );
+        $this->queue = [];
+    }
+
     public function submit( array $urls, bool $wait = false ) {
         $urls = array_slice( array_values( array_unique( $urls ) ), 0, 10000 );
         if ( ! $urls ) return 0;

@@ -41,6 +41,14 @@ foreach ( [ '_rankbix_seo_%', '_rankbix_pro_%' ] as $rankbix_seo_meta_key_like )
 }
 
 /**
+ * Delete the SEO title, description and noindex of terms and author archives (term meta and user meta)
+ */
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->termmeta} WHERE meta_key LIKE %s", $wpdb->esc_like( '_rankbix_seo_' ) . '%' ) );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( '_rankbix_seo_' ) . '%' ) );
+
+/**
  * Drop custom tables
  */
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
@@ -52,6 +60,12 @@ $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_seo_404_log" );
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_seo_ai_jobs" );
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_pro_audit_issues" );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_pro_consent_log" );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_rank_tracking" );
+wp_clear_scheduled_hook( 'rankbix_rt_daily' );
+wp_clear_scheduled_hook( 'rankbix_pro_consent_log_cleanup' );
 wp_clear_scheduled_hook( 'rankbix_seo_ai_run_queue' );
 wp_clear_scheduled_hook( 'rankbix_seo_ai_maintenance' );
 delete_option( 'rankbix_seo_404_table_ready' );

@@ -12,7 +12,9 @@ if ( ! defined( 'ABSPATH' ) ) exit;
  *
  * Safety: a name is dropped from the list the moment that option is added (added_option fires for
  * add_option() and for update_option() on a new option), and the list is re-checked against the
- * database from the admin at most every 12 hours.
+ * database from the admin at most every 12 hours. Every change re-reads the stored list first, so a
+ * request that started earlier cannot put back a name another request has just removed, and a name is
+ * only added after checking that the option still does not exist.
  */
 final class RankBixSEO_Missing_Options {
 
@@ -50,27 +52,44 @@ final class RankBixSEO_Missing_Options {
     public static function forget( $option ): void {
         if ( ! isset( self::$list['names'][ $option ] ) ) return;
         unset( self::$list['names'][ $option ] );
-        self::save();
+        $stored = self::stored();
+        unset( $stored['names'][ $option ] );
+        self::save( $stored );
     }
 
     /** At the end of a request, add any Rank Bix option WordPress found missing this time. */
     public static function learn(): void {
         $not = wp_cache_get( 'notoptions', 'options' );
         if ( ! is_array( $not ) ) $not = [];
-        $changed = ! self::$loaded; // store the (possibly empty) list once so reading it never queries
+        $new = [];
         foreach ( $not as $name => $unused ) {
             $name = (string) $name;
             if ( self::OPTION === $name || isset( self::$list['names'][ $name ] ) ) continue;
             if ( 0 !== strpos( $name, 'rankbix_' ) ) continue;
-            self::$list['names'][ $name ] = 1;
-            $changed = true;
+            $new[] = $name;
         }
-        if ( $changed ) self::save();
+        if ( ! $new && self::$loaded ) return;
+
+        // Another request may have created one of these since it was found missing: keep only real misses.
+        if ( $new ) {
+            global $wpdb;
+            $ph    = implode( ',', array_fill( 0, count( $new ), '%s' ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $ph is one %s per name, values bound by prepare()
+            $exist = (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name IN ($ph)", $new ) );
+            $new   = array_diff( $new, $exist );
+        }
+        $stored = self::stored(); // the latest list, not the copy this request started with
+        foreach ( $new as $name ) {
+            $stored['names'][ $name ] = 1;
+        }
+        self::$list = $stored;
+        self::save( $stored ); // also stores the (possibly empty) list once, so reading it never queries
     }
 
     /** From the admin, at most every 12 hours, drop names that exist after all (e.g. added by SQL). */
     public static function verify(): void {
         if ( time() - self::$list['checked'] < 12 * HOUR_IN_SECONDS ) return;
+        self::$list = self::stored();
         self::$list['checked'] = time();
         if ( self::$list['names'] ) {
             global $wpdb;
@@ -83,11 +102,29 @@ final class RankBixSEO_Missing_Options {
                 wp_cache_delete( 'notoptions', 'options' ); // let WordPress read it normally again
             }
         }
-        self::save();
+        self::save( self::$list );
     }
 
-    private static function save(): void {
+    /** The list as stored right now, read from the database rather than this request's cached copy. */
+    private static function stored(): array {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- must bypass the copy cached at the start of the request
+        $raw   = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::OPTION ) );
+        // Keep WordPress's own copy in step, so update_option() compares against what is really stored.
+        $all = wp_load_alloptions();
+        if ( null !== $raw && isset( $all[ self::OPTION ] ) && $all[ self::OPTION ] !== $raw ) {
+            $all[ self::OPTION ] = $raw;
+            wp_cache_set( 'alloptions', $all, 'options' );
+        }
+        $saved = null === $raw ? null : maybe_unserialize( $raw );
+        if ( ! is_array( $saved ) || ! isset( $saved['names'] ) || ! is_array( $saved['names'] ) ) {
+            return [ 'names' => [], 'checked' => 0 ];
+        }
+        return [ 'names' => $saved['names'], 'checked' => (int) ( $saved['checked'] ?? 0 ) ];
+    }
+
+    private static function save( array $list ): void {
         self::$loaded = true;
-        update_option( self::OPTION, self::$list, true );
+        update_option( self::OPTION, $list, true );
     }
 }

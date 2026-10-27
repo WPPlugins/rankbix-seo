@@ -65,7 +65,7 @@ class RankBixSEO_Canonical {
     }
 
     public function output_canonical(): void {
-        $url = $this->get_canonical_url();
+        $url = self::current_url();
         if ( $url ) {
             echo '<link rel="canonical" href="' . esc_url( $url ) . '">' . "\n";
         }
@@ -89,7 +89,8 @@ class RankBixSEO_Canonical {
         return is_string( $url ) ? $url : '';
     }
 
-    private function get_canonical_url(): string {
+    /** The canonical URL of the current page ('' when it has none). Open Graph uses it for og:url. */
+    public static function current_url(): string {
         $paged = max( 1, (int) get_query_var( 'paged' ) );
 
         if ( is_singular() ) {

@@ -272,7 +272,9 @@ class RankBixSEO_Duplicate {
             }
 
             foreach ( $values as $value ) {
-                add_post_meta( $to_id, $meta_key, maybe_unserialize( $value ) );
+                // add_post_meta() unslashes its value: slash it first, or JSON such as Elementor's
+                // _elementor_data loses its backslashes and the copied page breaks.
+                add_post_meta( $to_id, $meta_key, wp_slash( maybe_unserialize( $value ) ) );
             }
         }
 

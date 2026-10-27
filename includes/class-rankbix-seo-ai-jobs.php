@@ -20,6 +20,8 @@ class RankBixSEO_AI_Jobs {
     const LOCK_SECONDS = 900;
     const CRON_BUDGET  = 20;
     const MAX_ATTEMPTS = 3;
+    /** Normal retries never save more than this; only steps cut off mid-call (host time or memory limits) get here. */
+    const MAX_INTERRUPTED = 6;
     const MAX_LOG      = 300;
     const FINAL        = [ 'done', 'failed', 'cancelled' ];
 
@@ -205,6 +207,22 @@ class RankBixSEO_AI_Jobs {
                 $job['started_at'] = current_time( 'mysql', true );
             }
             $job['status'] = 'running';
+
+            // A step that keeps being cut off before it can record its result would otherwise repeat the
+            // same paid AI request forever: stop the job instead.
+            if ( (int) $job['attempts'] >= self::MAX_INTERRUPTED ) {
+                $job['status']      = 'failed';
+                $job['error']       = __( 'Stopped: this step was interrupted several times, usually by the server\'s time or memory limit. Try a shorter post or ask your host to raise the PHP time limit.', 'rankbix-seo' );
+                $job['finished_at'] = current_time( 'mysql', true );
+                self::log( $job, 'error', $job['error'], [ 'step' => $step ] );
+                self::save( $job );
+                self::unlock( $id, $token );
+                return self::state( $job );
+            }
+            // Count the attempt before calling the provider, so a step that dies mid-call has used it up.
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $wpdb->update( self::table(), [ 'attempts' => (int) $job['attempts'] + 1 ], [ 'id' => $id ] );
 
             $result = RankBixSEO_AI_Writer::run( $job, $step );
             $ms     = (int) round( ( microtime( true ) - $start ) * 1000 );

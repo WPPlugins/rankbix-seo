@@ -103,6 +103,10 @@ class RankBixSEO_Sitemap {
             delete_transient( 'rankbix_seo_sitemap_sub_' . $type ); // pre-1.2.7 single-file cache
         }
         delete_transient( self::PAGES_KEY );
+        foreach ( (array) get_transient( 'rankbix_seo_html_sm_keys' ) as $html_key ) {
+            delete_transient( (string) $html_key );
+        }
+        delete_transient( 'rankbix_seo_html_sm_keys' );
     }
 
     /** URLs per sitemap file (rankbix_seo_sitemap_per_page filter, 1 to 50,000). */
@@ -118,7 +122,8 @@ class RankBixSEO_Sitemap {
      * Rewrite rules
      * ------------------------------------------------------------- */
 
-    const SUB_RULE = '^([a-z0-9_-]+?)-sitemap([0-9]*)\\.xml/?$';
+    /** "news-sitemap.xml" is left to the News Sitemap's own rule, which is registered later. */
+    const SUB_RULE = '^(?!news-sitemap)([a-z0-9_-]+?)-sitemap([0-9]*)\\.xml/?$';
 
     public function add_rewrite_rules(): void {
         add_rewrite_rule( '^sitemap_index\\.xml/?$', 'index.php?rankbix_seo_sitemap=index', 'top' );
@@ -350,10 +355,20 @@ class RankBixSEO_Sitemap {
      *
      * @return array<int, string> term_id => post_modified_gmt ('' when unknown)
      */
+    /** Terms with posts, by name, without those noindexed on their own (for the HTML sitemap). */
+    private static function indexed_terms( string $taxonomy ) {
+        $terms = get_terms( [ 'taxonomy' => $taxonomy, 'hide_empty' => true, 'orderby' => 'name', 'order' => 'ASC' ] );
+        if ( is_wp_error( $terms ) ) return $terms;
+        $hidden = RankBixSEO_Archive_SEO::noindexed_term_ids( $taxonomy );
+        return $hidden ? array_values( array_filter( $terms, static fn( $t ) => ! in_array( (int) $t->term_id, $hidden, true ) ) ) : $terms;
+    }
+
     private static function term_dates( string $taxonomy ): array {
         global $wpdb;
         $terms = get_terms( [ 'taxonomy' => $taxonomy, 'hide_empty' => true, 'fields' => 'ids', 'orderby' => 'term_id', 'order' => 'ASC' ] );
         if ( is_wp_error( $terms ) || ! $terms ) return [];
+        $terms = array_diff( array_map( 'intval', $terms ), RankBixSEO_Archive_SEO::noindexed_term_ids( $taxonomy ) ); // noindexed on their own
+        if ( ! $terms ) return [];
         $out = array_fill_keys( array_map( 'intval', $terms ), '' );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one grouped query per taxonomy, result cached with the sitemap
         $rows = $wpdb->get_results( $wpdb->prepare(
@@ -615,21 +630,42 @@ class RankBixSEO_Sitemap {
         return $this->build_html( $atts );
     }
 
+    /**
+     * The HTML sitemap, cached for a day per set of options and language. The cache is cleared with the XML
+     * sitemaps: when a post is published, updated or unpublished, or a sitemap or noindex setting changes.
+     */
     private function build_html( array $atts = [] ): string {
-        $show_pages      = isset( $atts['show_pages'] )      ? '0' !== $atts['show_pages']      : true;
-        $show_posts      = isset( $atts['show_posts'] )      ? '0' !== $atts['show_posts']      : true;
-        $show_categories = isset( $atts['show_categories'] ) ? '0' !== $atts['show_categories'] : true;
-        $show_tags       = isset( $atts['show_tags'] )       ? '0' !== $atts['show_tags']       : true;
-        $columns         = isset( $atts['columns'] )         ? max( 1, min( 4, (int) $atts['columns'] ) ) : 2;
-        $orderby         = ( isset( $atts['orderby'] ) && $atts['orderby'] === 'date' ) ? 'date' : 'title';
-        $excluded_ids    = (array) apply_filters( 'rankbix_seo_sitemap_exclude_ids', [] );
-
+        $columns = isset( $atts['columns'] ) ? max( 1, min( 4, (int) $atts['columns'] ) ) : 2;
         if ( function_exists( 'wp_enqueue_style' ) ) {
             wp_enqueue_style( 'rankbix-seo-frontend', RANKBIX_SEO_URL . 'assets/css/frontend.css', [], RANKBIX_SEO_VERSION );
             $inline  = '.rankbix-seo-html-sitemap .rankbix-seo-sm-grid{grid-template-columns:repeat(' . esc_attr( (string) $columns ) . ',1fr);}';
             $inline .= '@media(max-width:600px){.rankbix-seo-html-sitemap .rankbix-seo-sm-grid{grid-template-columns:1fr;}}';
             wp_add_inline_style( 'rankbix-seo-frontend', $inline );
         }
+
+        $lang = function_exists( 'pll_current_language' ) ? (string) pll_current_language() : (string) apply_filters( 'wpml_current_language', '' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML's own hook
+        $key  = 'rankbix_seo_html_sm_' . md5( wp_json_encode( [ $atts, (array) apply_filters( 'rankbix_seo_sitemap_exclude_ids', [] ), $lang, get_locale() ] ) );
+        $html = get_transient( $key );
+        if ( is_string( $html ) ) return $html;
+
+        $html = $this->build_html_uncached( $atts );
+        set_transient( $key, $html, DAY_IN_SECONDS );
+        $keys = (array) get_transient( 'rankbix_seo_html_sm_keys' );
+        if ( ! in_array( $key, $keys, true ) ) {
+            $keys[] = $key;
+            set_transient( 'rankbix_seo_html_sm_keys', array_slice( $keys, -50 ), DAY_IN_SECONDS );
+        }
+        return $html;
+    }
+
+    private function build_html_uncached( array $atts ): string {
+        $show_pages      = isset( $atts['show_pages'] )      ? '0' !== $atts['show_pages']      : true;
+        $show_posts      = isset( $atts['show_posts'] )      ? '0' !== $atts['show_posts']      : true;
+        $show_categories = isset( $atts['show_categories'] ) ? '0' !== $atts['show_categories'] : true;
+        $show_tags       = isset( $atts['show_tags'] )       ? '0' !== $atts['show_tags']       : true;
+        $orderby         = ( isset( $atts['orderby'] ) && $atts['orderby'] === 'date' ) ? 'date' : 'title';
+        $excluded_ids    = (array) apply_filters( 'rankbix_seo_sitemap_exclude_ids', [] );
+        $order           = 'date' === $orderby ? 'DESC' : 'ASC'; // "Newest first" for dates, A to Z for titles
 
         ob_start();
         echo '<div class="rankbix-seo-html-sitemap">';
@@ -638,7 +674,7 @@ class RankBixSEO_Sitemap {
             $all = [];
             $_o  = 0;
             do {
-                $_b  = get_posts( [ 'post_type' => 'page', 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 500, 'offset' => $_o, 'orderby' => $orderby, 'order' => 'ASC' ] );
+                $_b  = get_posts( [ 'post_type' => 'page', 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 500, 'offset' => $_o, 'orderby' => $orderby, 'order' => $order, 'update_post_term_cache' => false ] );
                 $all = array_merge( $all, $_b );
                 $_o += 500;
             } while ( count( $_b ) === 500 );
@@ -658,7 +694,7 @@ class RankBixSEO_Sitemap {
             $all = [];
             $_o  = 0;
             do {
-                $_b  = get_posts( [ 'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 500, 'offset' => $_o, 'orderby' => $orderby, 'order' => 'ASC' ] );
+                $_b  = get_posts( [ 'post_type' => 'post', 'post_status' => 'publish', 'has_password' => false, 'posts_per_page' => 500, 'offset' => $_o, 'orderby' => $orderby, 'order' => $order, 'update_post_term_cache' => false ] );
                 $all = array_merge( $all, $_b );
                 $_o += 500;
             } while ( count( $_b ) === 500 );
@@ -675,7 +711,7 @@ class RankBixSEO_Sitemap {
         }
 
         if ( $show_categories ) {
-            $cats = get_terms( [ 'taxonomy' => 'category', 'hide_empty' => true, 'orderby' => 'name', 'order' => 'ASC' ] );
+            $cats = RankBixSEO_Indexing::taxonomy_noindex( 'category' ) ? [] : self::indexed_terms( 'category' );
             if ( ! is_wp_error( $cats ) && ! empty( $cats ) ) {
                 echo '<div class="rankbix-seo-sm-section"><h3>' . esc_html__( 'Categories', 'rankbix-seo' ) . '</h3><ul class="rankbix-seo-sm-cat-list">';
                 foreach ( $cats as $cat ) {
@@ -686,7 +722,7 @@ class RankBixSEO_Sitemap {
         }
 
         if ( $show_tags ) {
-            $tags = get_terms( [ 'taxonomy' => 'post_tag', 'hide_empty' => true, 'orderby' => 'name', 'order' => 'ASC' ] );
+            $tags = RankBixSEO_Indexing::taxonomy_noindex( 'post_tag' ) ? [] : self::indexed_terms( 'post_tag' );
             if ( ! is_wp_error( $tags ) && ! empty( $tags ) ) {
                 echo '<div class="rankbix-seo-sm-section"><h3>' . esc_html__( 'Tags', 'rankbix-seo' ) . '</h3><div class="rankbix-seo-sm-grid">';
                 foreach ( $tags as $tag ) {

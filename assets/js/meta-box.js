@@ -492,13 +492,18 @@
         var tv = (title && title.value) ? title.value : rmsAutoSeo.title();
         var dv = (desc && desc.value) ? desc.value : rmsAutoSeo.desc();
 
+        // Social cards: the optional Social Title and Description win over the SEO fields.
+        var ogt = document.getElementById('rankbix_seo_og_title');
+        var ogd = document.getElementById('rankbix_seo_og_desc');
+        var st  = (ogt && ogt.value.trim()) ? ogt.value : (tv || d.postTitle);
+        var sd  = (ogd && ogd.value.trim()) ? ogd.value : dv;
         ['rankbix_seo_fb_title', 'rankbix_seo_tw_title', 'rankbix_seo_li_title'].forEach(function(id) {
             var el = document.getElementById(id);
-            if (el) el.textContent = tv || d.postTitle;
+            if (el) el.textContent = st;
         });
         ['rankbix_seo_fb_desc', 'rankbix_seo_tw_desc'].forEach(function(id) {
             var el = document.getElementById(id);
-            if (el) el.textContent = dv;
+            if (el) el.textContent = sd;
         });
 
         // Desktop SERP preview
