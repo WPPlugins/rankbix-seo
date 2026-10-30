@@ -180,7 +180,7 @@ class RankBixSEO_HeaderFooter {
     }
 
     public function sanitize_code( string $code ): string {
-        $code = preg_replace( '/<\?(?:php|=)?\b.*?\?>/is', '', $code ) ?? $code;
+        $code = preg_replace( '/<\?(?:php\b|=)?.*?\?>/is', '', $code ) ?? $code; // PHP blocks, including the short echo form
         $code = str_replace( [ '<?', '?>' ], '', $code );
         return $code;
     }
@@ -206,6 +206,8 @@ class RankBixSEO_HeaderFooter {
     }
 
     public function output_footer(): void {
+        // Themes without wp_body_open() never print the "after <body>" code: it goes here instead of being lost.
+        if ( ! did_action( 'wp_body_open' ) ) $this->output_body();
         $cond = (string) get_option( self::OPT_FOOTER_COND, 'all' );
         if ( ! $this->passes_condition( $cond ) ) return;
         $code = (string) get_option( self::OPT_FOOTER, '' );

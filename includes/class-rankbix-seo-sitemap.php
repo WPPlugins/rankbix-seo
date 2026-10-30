@@ -191,7 +191,7 @@ class RankBixSEO_Sitemap {
             header( 'Content-Type: application/xml; charset=UTF-8' );
             header( 'X-Robots-Tag: noindex' );
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            echo $this->inject_xsl_pi( $this->build_index_xml() );
+            echo $this->inject_stylesheet_pi( $this->build_index_xml() );
             exit;
         }
 
@@ -229,7 +229,7 @@ class RankBixSEO_Sitemap {
             header( 'Content-Type: application/xml; charset=UTF-8' );
             header( 'X-Robots-Tag: noindex' );
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            echo $this->inject_xsl_pi( $xml );
+            echo $this->inject_stylesheet_pi( $xml );
             exit;
         }
 
@@ -246,14 +246,21 @@ class RankBixSEO_Sitemap {
     }
 
     /* ---------------------------------------------------------------
-     * Inject XSL stylesheet PI  -  browsers render the XSL; bots ignore it.
-     * The PI is added at serve time so cached XML stays clean.
+     * Stylesheet PIs  -  browsers show the sitemap as a table; bots ignore them.
+     * The XSL table (with links) is used while the browser supports XSLT. Chrome and Edge remove XSLT
+     * from version 158 (November 2026); they then fall back to the CSS table instead of raw XML.
+     * The PIs are added at serve time so cached XML stays clean.
      * ------------------------------------------------------------- */
 
-    private function inject_xsl_pi( string $xml ): string {
-        $xsl_url = esc_url( RANKBIX_SEO_URL . 'assets/sitemap.xsl' );
-        $pi      = '<?xml-stylesheet type="text/xsl" href="' . $xsl_url . '"?>';
-        return str_replace( '<?xml version="1.0" encoding="UTF-8"?>', '<?xml version="1.0" encoding="UTF-8"?>' . $pi, $xml );
+    /** The processing instructions that style a sitemap in a browser. Also used by the news and video sitemaps. */
+    public static function stylesheet_pi(): string {
+        $xsl = esc_url( add_query_arg( 'ver', RANKBIX_SEO_VERSION, RANKBIX_SEO_URL . 'assets/sitemap.xsl' ) );
+        $css = esc_url( add_query_arg( 'ver', RANKBIX_SEO_VERSION, RANKBIX_SEO_URL . 'assets/sitemap.css' ) );
+        return '<?xml-stylesheet type="text/xsl" href="' . $xsl . '"?><?xml-stylesheet type="text/css" href="' . $css . '"?>';
+    }
+
+    private function inject_stylesheet_pi( string $xml ): string {
+        return str_replace( '<?xml version="1.0" encoding="UTF-8"?>', '<?xml version="1.0" encoding="UTF-8"?>' . self::stylesheet_pi(), $xml );
     }
 
     /* ---------------------------------------------------------------
@@ -543,7 +550,7 @@ class RankBixSEO_Sitemap {
                     $xml .= '    <image:image>' . "\n";
                     $xml .= '      <image:loc>' . esc_url( $img['loc'] ) . '</image:loc>' . "\n";
                     if ( ! empty( $img['title'] ) ) {
-                        $xml .= '      <image:title>' . esc_html( $img['title'] ) . '</image:title>' . "\n";
+                        $xml .= '      <image:title>' . esc_xml( RankBixSEO_Meta::readable( $img['title'] ) ) . '</image:title>' . "\n"; // HTML entities such as &nbsp; are invalid XML
                     }
                     $xml .= '    </image:image>' . "\n";
                 }

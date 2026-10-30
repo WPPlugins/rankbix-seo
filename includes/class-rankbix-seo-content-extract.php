@@ -12,6 +12,9 @@
  *  - Beaver Builder              (_fl_builder_data serialised meta)
  *  - Bricks Builder              (_bricks_data / _bricks_page_elements meta)
  *  - Oxygen Builder              (ct_builder_shortcodes meta)
+ *  - Kirki, Breakdance, Oxygen 6, Brizy, Thrive, Zion, Themify and other builders whose data cannot be read
+ *    directly: the published page is read once (from admin, AJAX, cron or WP-CLI only) and the text of its
+ *    main area is kept with the post until the post changes. See from_rendered_page().
  *
  * All results are cached per post ID for the lifetime of the request so
  * multiple callers (keyword analysis, audit, score, schema, …) pay the
@@ -88,7 +91,8 @@ class RankBixSEO_ContentExtract {
              ?: self::from_elementor( $post_id )
              ?: self::from_beaver_builder( $post_id )
              ?: self::from_bricks( $post_id )
-             ?: self::from_oxygen( $post_id );
+             ?: self::from_oxygen( $post_id )
+             ?: self::from_rendered_page( $post );
 
         return self::$html_cache[ $post_id ] = (string) $html;
     }
@@ -410,6 +414,96 @@ class RankBixSEO_ContentExtract {
     /* ------------------------------------------------------------------
      * Helper
      * ------------------------------------------------------------------ */
+
+    /* ------------------------------------------------------------------
+     * Builders whose data cannot be read: the published page itself
+     * ------------------------------------------------------------------ */
+
+    /** Post meta that holds the main HTML of the rendered page, with the post's modified time it belongs to. */
+    const RENDER_META = '_rankbix_seo_rendered';
+
+    /** Added to the page request so that request never tries to read itself. */
+    const RENDER_FLAG = 'rankbix_seo_render';
+
+    /** Builders that keep the page outside post_content in a format we do not read: their marker meta keys. */
+    const RENDER_MARKERS = [
+        'kirki', 'kirki_editor_mode',                            // Kirki
+        '_breakdance_data', 'breakdance_data', '_oxygen_data',    // Breakdance, Oxygen 6
+        'brizy', 'brizy_post_uid',                               // Brizy
+        'tve_updated_post', 'tcb_editor_enabled',                // Thrive Architect
+        '_zionbuilder_page_elements',                            // Zion Builder
+        '_themify_builder_settings_json',                        // Themify Builder
+        'ct_builder_json',                                       // Oxygen 4 JSON
+    ];
+
+    /**
+     * HTML of the main area of the published page, for builders listed in RENDER_MARKERS. The page is requested only
+     * from admin, AJAX, cron or WP-CLI (never while a visitor's page is being built, which would request itself), and
+     * the result is kept with the post until its modified time changes. Page views only read that saved copy.
+     */
+    private static function from_rendered_page( \WP_Post $post ): string {
+        if ( 'publish' !== $post->post_status || '' !== $post->post_password ) return '';
+        $uses_builder = false;
+        foreach ( self::RENDER_MARKERS as $key ) {
+            if ( metadata_exists( 'post', $post->ID, $key ) ) { $uses_builder = true; break; }
+        }
+        /**
+         * Filter whether the published page is read to find the content of this post.
+         *
+         * @param bool    $uses_builder True when a builder that keeps content outside post_content was found.
+         * @param WP_Post $post         The post.
+         */
+        if ( ! apply_filters( 'rankbix_seo_read_rendered_page', $uses_builder, $post ) ) return '';
+
+        $stamp = (string) $post->post_modified_gmt;
+        $saved = get_post_meta( $post->ID, self::RENDER_META, true );
+        if ( is_array( $saved ) && ( $saved['stamp'] ?? '' ) === $stamp ) return (string) ( $saved['html'] ?? '' );
+
+        $may_request = ( is_admin() || wp_doing_ajax() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) )
+            && empty( $_GET[ self::RENDER_FLAG ] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only
+        if ( ! $may_request || get_transient( 'rankbix_seo_render_wait_' . $post->ID ) ) return '';
+
+        $res = wp_remote_get( add_query_arg( self::RENDER_FLAG, '1', get_permalink( $post ) ), [
+            'timeout'     => 10,
+            'redirection' => 3,
+            'sslverify'   => (bool) apply_filters( 'https_local_ssl_verify', false ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WP core hook name.
+        ] );
+        $html = ( ! is_wp_error( $res ) && 200 === (int) wp_remote_retrieve_response_code( $res ) )
+            ? self::main_html( (string) wp_remote_retrieve_body( $res ) )
+            : '';
+        if ( '' === $html ) {
+            set_transient( 'rankbix_seo_render_wait_' . $post->ID, 1, 10 * MINUTE_IN_SECONDS ); // do not retry on every request
+            return '';
+        }
+        update_post_meta( $post->ID, self::RENDER_META, [ 'stamp' => $stamp, 'html' => mb_substr( $html, 0, 300000 ) ] );
+        return $html;
+    }
+
+    /** The main content of a full page: <main>, else <article>, else <body>, without header, footer, menus and scripts. */
+    private static function main_html( string $page ): string {
+        if ( '' === trim( $page ) || ! class_exists( 'DOMDocument' ) ) return '';
+        $doc  = new \DOMDocument();
+        $prev = libxml_use_internal_errors( true );
+        $doc->loadHTML( '<?xml encoding="UTF-8">' . $page );
+        libxml_clear_errors();
+        libxml_use_internal_errors( $prev );
+        $xp = new \DOMXPath( $doc );
+        $drop = '//script|//style|//noscript|//template|//svg|//iframe|//form|//header|//footer|//nav|//aside'
+            . '|//*[@id="wpadminbar"]|//*[@id="comments"]|//*[@role="banner" or @role="contentinfo" or @role="navigation" or @role="complementary"]'
+            . '|//*[contains(concat(" ", normalize-space(@class), " "), " screen-reader-text ")]';
+        foreach ( iterator_to_array( $xp->query( $drop ) ) as $node ) {
+            if ( $node->parentNode ) $node->parentNode->removeChild( $node );
+        }
+        $main = $xp->query( '//main|//*[@role="main"]' )->item( 0 )
+            ?: $xp->query( '//article' )->item( 0 )
+            ?: $doc->getElementsByTagName( 'body' )->item( 0 );
+        if ( ! $main ) return '';
+        $html = '';
+        foreach ( $main->childNodes as $child ) {
+            $html .= $doc->saveHTML( $child );
+        }
+        return self::is_sufficient( wp_strip_all_tags( $html ) ) ? $html : '';
+    }
 
     private static function is_sufficient( string $text ): bool {
         return mb_strlen( trim( $text ) ) >= self::MIN_CHARS;

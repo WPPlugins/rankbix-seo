@@ -86,6 +86,7 @@ $rankbix_seo_all_options = array(
     'rankbix_seo_noindex_archives',
     'rankbix_seo_noindex_search',
     'rankbix_seo_robots_extra',
+    'rankbix_seo_robots_txt',
     'rankbix_seo_breadcrumb_sep',
     'rankbix_seo_schema_type',
     'rankbix_seo_local_name',

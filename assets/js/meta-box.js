@@ -80,7 +80,7 @@
         fill.className = 'rbs-len-fill ' + (len > max ? 'bad' : (len >= warn ? 'good' : 'warn'));
     };
 
-    // Keyword density chip — computed live from post content
+    // Keyword density chip - computed live from post content
     function rmsUpdateKDChip() {
         var kw   = document.getElementById('rankbix_seo_focus');
         var chip = document.getElementById('rbs_kd_chip');
@@ -90,8 +90,7 @@
         var content = rmsGetContent();
         var words   = content.split(/\s+/).filter(function(w) { return w.length > 0; });
         if (!words.length) { chip.style.display = 'none'; return; }
-        var re      = new RegExp('\\b' + kwVal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi');
-        var density = (((content.match(re) || []).length / words.length) * 100).toFixed(1);
+        var density = ((rmsKeywordCount(content, kwVal) / words.length) * 100).toFixed(1);
         chip.textContent = 'KD: ' + density + '%';
         chip.style.display = '';
         var d2 = parseFloat(density);
@@ -118,7 +117,7 @@
         });
     };
 
-    // Mini score ring — updated after each analysis run
+    // Mini score ring - updated after each analysis run
     function rmsUpdateScoreRing(checks, score) {
         var fill = document.getElementById('rbs_mb_ring_fill');
         var num  = document.getElementById('rbs_mb_score_num');
@@ -288,7 +287,7 @@
         });
     }
 
-    // Populate the provider/model select — fetch from server only when the AI tab is opened.
+    // Populate the provider/model select - fetch from server only when the AI tab is opened.
     function rmsPopulateModels() {
         var sel = document.getElementById('rankbix_seo_ai_provider_model');
         if (!sel || typeof d === 'undefined') return;
@@ -558,7 +557,7 @@
         var ogIdInput = document.getElementById('rankbix_seo_og_image_id');
         var selectedImage = '';
 
-        // 1) OG preview wrap — visible when PHP resolved any image (custom OG, featured, or default).
+        // 1) OG preview wrap - visible when PHP resolved any image (custom OG, featured, or default).
         //    Use getAttribute('src') to get the raw value; element.src resolves missing attr to page URL.
         var ogPreviewWrap = document.getElementById('rankbix_seo_og_preview_wrap');
         var ogPreviewImg  = document.getElementById('rankbix_seo_og_preview_img');
@@ -597,7 +596,7 @@
         }
 
         // Validate: reject admin-page URLs and non-image URLs.
-        // NOTE: Do NOT fall back to the current card DOM — that creates a circular
+        // NOTE: Do NOT fall back to the current card DOM - that creates a circular
         // self-reference that prevents the placeholder from ever appearing after Remove.
         function isLikelyImageUrl(u) {
             if (!u || typeof u !== 'string') return false;
@@ -668,7 +667,7 @@
         });
     })();
 
-    // Schema type switching — works with any panel registered via do_action('rankbix_seo_schema_panels')
+    // Schema type switching - works with any panel registered via do_action('rankbix_seo_schema_panels')
     window.rmsSchemaType = function(val) {
         document.querySelectorAll('.rankbix-seo-schema-panel').forEach(function(el) {
             el.classList.remove('visible');
@@ -796,31 +795,89 @@
         });
     }
 
-    function rmsGetContent() {
+    /**
+     * Counts the keyword as a whole word in any language. \b only knows a-z, so it never matched keywords
+     * in Hindi, Arabic and other scripts.
+     */
+    function rmsKeywordCount(text, kw) {
+        if (!kw) return 0;
+        var escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        try {
+            return (String(text).toLowerCase().match(new RegExp('(?:^|[^\\p{L}\\p{M}\\p{N}])' + escaped + '(?=$|[^\\p{L}\\p{M}\\p{N}])', 'gu')) || []).length;
+        } catch (e) { // very old browsers without Unicode regex support
+            return (String(text).toLowerCase().match(new RegExp('\\b' + escaped + '\\b', 'g')) || []).length;
+        }
+    }
+
+    /** The post's HTML from the block or classic editor, or '' when only the saved plain text is available. */
+    function rmsGetContentHtml() {
         if (typeof wp !== 'undefined' && wp.data && wp.data.select) {
             try {
                 var html = wp.data.select('core/editor').getEditedPostContent();
-                if (html && html.trim()) {
-                    var tmp = document.createElement('div');
-                    tmp.innerHTML = html;
-                    return tmp.textContent || tmp.innerText || '';
-                }
+                if (html && html.trim()) return html;
             } catch(e) {}
         }
         if (typeof tinymce !== 'undefined') {
             var ed = tinymce.get('content');
-            if (ed && !ed.isHidden()) {
-                var tmp2 = document.createElement('div');
-                tmp2.innerHTML = ed.getContent();
-                return tmp2.textContent || tmp2.innerText || '';
-            }
+            if (ed && !ed.isHidden()) return ed.getContent();
         }
-        return d.postContent || '';
+        return '';
+    }
+
+    /** Plain text of some HTML, with a space between blocks so the last word of one never joins the first of the next. */
+    function rmsHtmlToText(html) {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = String(html).replace(/<\/(p|li|h[1-6]|td|th|div|blockquote|figcaption|dd|dt|pre|tr|section|article)>|<br\s*\/?>/gi, ' $&');
+        return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function rmsGetContent() {
+        var html = rmsGetContentHtml();
+        return html ? rmsHtmlToText(html) : (d.postContent || '');
+    }
+
+    /**
+     * The prose that readability is measured on: paragraphs, list items, quotes and captions, each ending a
+     * sentence. Headings, tables, code and shortcodes are left out, because they are not sentences.
+     */
+    function rmsReadableText() {
+        var html = rmsGetContentHtml();
+        if (!html) return (d.postContent || '').replace(/\[[^\]]*\]/g, ' ');
+        var root = document.createElement('div');
+        root.innerHTML = html;
+        root.querySelectorAll('h1,h2,h3,h4,h5,h6,table,pre,code,script,style,noscript,svg,iframe,figure > img').forEach(function(el) { el.parentNode && el.parentNode.removeChild(el); });
+        var blocks = [];
+        root.querySelectorAll('p,li,blockquote,figcaption,dd,dt').forEach(function(el) {
+            if (el.querySelector('p,li,blockquote')) return; // its inner blocks are read on their own
+            var t = rmsHtmlToText(el.innerHTML).replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+            if (t) blocks.push(/[.!?…:;\u0964\u0965\u061F\u06D4\u3002\uFF01\uFF1F]["'”’)]*$/.test(t) ? t : t + '.'); // a block always ends its sentence
+        });
+        if (!blocks.length) return rmsHtmlToText(html).replace(/\[[^\]]*\]/g, ' ');
+        return blocks.join('\n');
+    }
+
+    /**
+     * Letters in a word, for LIX. Vowel signs count (in Hindi and other Indian scripts they are written
+     * sounds), but the virama that joins two consonants and the nukta dot do not.
+     */
+    var rmsNotLetters = String.fromCharCode(0x094D, 0x09CD, 0x0A4D, 0x0ACD, 0x0B4D, 0x0BCD, 0x0C4D, 0x0CCD, 0x0D4D, 0x093C, 0x09BC, 0x0A3C, 0x0ABC, 0x0B3C, 0x0CBC);
+    function rmsLetterCount(word) {
+        try {
+            return (String(word).match(new RegExp('[\\p{L}\\p{M}]', 'gu')) || []).filter(function(c) { return rmsNotLetters.indexOf(c) === -1; }).length;
+        } catch (e) {
+            return String(word).replace(/[^A-Za-z]/g, '').length;
+        }
+    }
+
+    /** Words for readability: tokens with at least one letter or digit. Web and email addresses are not words. */
+    function rmsWords(text) {
+        return String(text).split(/\s+/).filter(function(w) { return !/^[(\["']*(?:https?:\/\/|www\.)|@[^\s]+\./i.test(w) && /[0-9A-Za-zÀ-￿]/.test(w); });
     }
 
     // Readability analysis
     window.rmsRunReadability = function() {
         var content = rmsGetContent();
+        var prose   = rmsReadableText();
         if (!content || !content.trim()) {
             var errEl = document.getElementById('rankbix_seo_read_error');
             if (errEl) { errEl.textContent = 'No content to analyse.'; errEl.style.display = 'block'; }
@@ -832,40 +889,73 @@
         var resultsEl = document.getElementById('rankbix_seo_read_results');
         var checksEl  = document.getElementById('rankbix_seo_read_checks');
 
-        var sentences = content.replace(/([.!?])\s+/g, '$1\n').split('\n').filter(function(s) { return s.trim().length > 5; });
-        var words     = content.split(/\s+/).filter(function(w) { return w.length > 0; });
+        // Sentences end at . ! ? and at the end of every paragraph or list item.
+        var sentences = prose.replace(/([.!?\u2026\u0964\u0965\u061F\u06D4]+["'\u201d\u2019)]*)\s+/g, '$1\n').replace(/([\u3002\uFF01\uFF1F])/g, '$1\n').split('\n').map(function(s) { return s.trim(); }).filter(function(s) { return rmsWords(s).length > 1; });
+        var words     = rmsWords(sentences.join(' '));
         var syllables = 0;
         words.forEach(function(w) { syllables += rmsCountSyllables(w); });
+        // The Flesch formula is for English: text that is mostly in another script is not scored.
+        var latin     = words.filter(function(w) { return /[A-Za-z]/.test(w); }).length;
+        var english   = words.length > 0 && latin / words.length >= 0.6;
 
         var flesch = 0;
-        if (sentences.length > 0 && words.length > 0) {
-            flesch = 206.835 - 1.015 * (words.length / sentences.length) - 84.6 * (syllables / words.length);
+        if (english && sentences.length > 0) {
+            flesch = 206.835 - 1.015 * (words.length / sentences.length) - 84.6 * (syllables / latin);
             flesch = Math.max(0, Math.min(100, Math.round(flesch)));
         }
 
-        if (scoreEl) { scoreEl.textContent = flesch; scoreEl.style.color = flesch >= 60 ? '#2e7d32' : (flesch >= 40 ? '#e65100' : '#c62828'); }
+        // Other languages: LIX, a readability index made for any language. It uses sentence length and the
+        // share of long words (more than 6 letters), so it needs no English syllable rules. Lower is easier.
+        var lix = 0, lixGrade = '';
+        if (!english && words.length > 0 && sentences.length > 0) {
+            var longWords = words.filter(function(w) { return rmsLetterCount(w) > 6; }).length;
+            lix = Math.round(words.length / sentences.length + (longWords * 100) / words.length);
+            lixGrade = lix < 30 ? 'Very Easy' : (lix < 40 ? 'Easy' : (lix < 50 ? 'Standard' : (lix < 60 ? 'Difficult' : 'Very Difficult')));
+        }
 
         var grade = flesch >= 90 ? 'Very Easy' : (flesch >= 70 ? 'Easy' : (flesch >= 60 ? 'Standard' : (flesch >= 50 ? 'Fairly Difficult' : 'Difficult')));
-        if (labelEl) labelEl.textContent = grade;
+        if (scoreEl) {
+            scoreEl.textContent = english ? flesch : (lixGrade ? lix : '-');
+            scoreEl.style.color = english ? (flesch >= 60 ? '#2e7d32' : (flesch >= 40 ? '#e65100' : '#c62828'))
+                                          : (!lixGrade ? '' : (lix < 40 ? '#2e7d32' : (lix < 50 ? '#e65100' : '#c62828')));
+        }
+        if (labelEl) labelEl.textContent = english ? grade : (lixGrade || 'Not measured');
+        var subEl = document.getElementById('rankbix_seo_read_sub');
+        if (subEl) subEl.textContent = english ? 'Flesch Score' : 'LIX Score';
+        var tipEl = document.getElementById('rankbix_seo_read_tip');
+        if (tipEl) tipEl.innerHTML = english
+            ? '<strong>Flesch Reading Ease:</strong> 90-100 = Very Easy, 70-80 = Easy, 60-70 = Standard, 50-60 = Fairly Difficult, 0-50 = Difficult. Higher is easier.'
+            : '<strong>LIX readability index:</strong> under 30 = Very Easy, 30-40 = Easy, 40-50 = Standard, 50-60 = Difficult, over 60 = Very Difficult. Lower is easier. Used for languages other than English, where the Flesch score does not work.';
 
         var avgWords = words.length / Math.max(1, sentences.length);
-        var longSentExamples = sentences.filter(function(s) { return s.split(' ').length > 20; });
+        // Every long sentence, longest first, with its word count.
+        var longSentExamples = sentences.map(function(s) { return { text: s, words: rmsWords(s).length }; })
+            .filter(function(s) { return s.words > 20; })
+            .sort(function(a, b) { return b.words - a.words; });
         var longSents = longSentExamples.length;
-        var passiveExamples = sentences.filter(function(s) { return /\b(was|were|is|are|been|being)\s+\w+ed\b/gi.test(s); });
-        var passiveCount = (content.match(/\b(was|were|is|are|been|being)\s+\w+ed\b/gi) || []).length;
-        var transitWords = (content.match(/\b(however|therefore|furthermore|additionally|moreover|consequently|nevertheless|meanwhile|subsequently|thus|hence|accordingly|besides|likewise|similarly|also|although|whereas|conversely|alternatively|notwithstanding|nonetheless)\b/gi) || []).length;
+        var passiveExamples = sentences.filter(function(s) { return /\b(was|were|is|are|been|being)\s+\w+ed\b/i.test(s); });
+        var passiveCount = (prose.match(/\b(was|were|is|are|been|being)\s+\w+ed\b/gi) || []).length;
+        var transitWords = (prose.match(/\b(however|therefore|furthermore|additionally|moreover|consequently|nevertheless|meanwhile|subsequently|thus|hence|accordingly|besides|likewise|similarly|also|although|whereas|conversely|alternatively|notwithstanding|nonetheless)\b/gi) || []).length;
 
         var kw = document.getElementById('rankbix_seo_focus');
         var kwVal = kw ? kw.value.trim().toLowerCase() : '';
-        var kwCount = kwVal ? (content.toLowerCase().match(new RegExp('\\b' + kwVal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g')) || []).length : 0;
+        var kwCount = rmsKeywordCount(content, kwVal);
         var kwDensity = words.length > 0 && kwVal ? ((kwCount / words.length) * 100).toFixed(1) : null;
 
         var checks = [
-            { pass: flesch >= 60,      type: 'reading_ease',       text: 'Reading ease score: ' + flesch + ' (' + grade + ')',                                                         examples: [] },
+            english
+                ? { pass: flesch >= 60, type: 'reading_ease', text: 'Reading ease score: ' + flesch + ' (' + grade + '), from ' + words.length + ' words in ' + sentences.length + ' sentences. Headings, tables and code are not counted', examples: [] }
+                : ( lixGrade
+                    ? { pass: lix < 50, type: 'reading_ease', text: 'Readability (LIX): ' + lix + ' (' + lixGrade + '), from ' + words.length + ' words in ' + sentences.length + ' sentences. Lower is easier; aim for under 50', examples: [] }
+                    : { pass: true, type: 'reading_ease', text: 'Readability: not enough text to measure', examples: [] } ),
             { pass: avgWords <= 20,    type: 'avg_sentence_length', text: 'Average sentence length: ' + Math.round(avgWords) + ' words' + (avgWords > 20 ? ' (aim for under 20)' : ''), examples: [] },
             { pass: longSents === 0,   type: 'long_sentences',      text: 'Long sentences (>20 words): ' + longSents + (longSents > 0 ? ' found' : ' (good)'),                          examples: longSentExamples },
-            { pass: passiveCount <= 2, type: 'passive_voice',       text: 'Passive voice: ' + passiveCount + ' instances' + (passiveCount > 2 ? ' (try to reduce)' : ''),               examples: passiveExamples },
-            { pass: transitWords >= 3, type: 'transition_words',    text: 'Transition words: ' + transitWords + (transitWords < 3 ? ' (add more for flow)' : ' (good)'),               examples: [] },
+            english
+                ? { pass: passiveCount <= 2, type: 'passive_voice', text: 'Passive voice: ' + passiveCount + ' instances' + (passiveCount > 2 ? ' (try to reduce)' : ''), examples: passiveExamples }
+                : { pass: true, type: 'passive_voice', text: 'Passive voice: not measured for this language', examples: [] },
+            english
+                ? { pass: transitWords >= 3, type: 'transition_words', text: 'Transition words: ' + transitWords + (transitWords < 3 ? ' (add more for flow)' : ' (good)'), examples: [] }
+                : { pass: true, type: 'transition_words', text: 'Transition words: not measured for this language', examples: [] },
         ];
 
         if (kwDensity !== null) {
@@ -887,9 +977,12 @@
                 if (hasDetail) {
                     row += '<div id="' + detailId + '" class="rankbix-seo-check-detail" style="display:none">'
                         + '<div class="rankbix-seo-check-detail-inner">'
-                        + c.examples.slice(0, 3).map(function(s) {
-                            return '<p>' + s.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</p>';
+                        + c.examples.slice(0, 10).map(function(s) {
+                            var text = typeof s === 'string' ? s : s.text;
+                            var safe = text.trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                            return '<p>' + (typeof s === 'string' ? '' : '<strong>' + s.words + ' words:</strong> ') + safe + '</p>';
                         }).join('')
+                        + (c.examples.length > 10 ? '<p><em>' + (c.examples.length - 10) + ' more</em></p>' : '')
                         + '</div></div>';
                 }
                 return row;
@@ -899,11 +992,24 @@
         if (resultsEl) resultsEl.style.display = 'block';
     };
 
+    /**
+     * English syllables by rule: silent "e" and "-es"/"-ed" endings are not counted, spoken ones ("pages",
+     * "wanted", "simple") are, and vowel pairs said as two syllables ("media", "actual") count twice.
+     */
     function rmsCountSyllables(word) {
         word = word.toLowerCase().replace(/[^a-z]/g, '');
         if (!word) return 0;
-        var count = word.match(/[aeiouy]+/g);
-        return count ? count.length : 1;
+        if (word.length <= 3) return 1;
+        word = word.replace(/que$/, 'k').replace(/([^aeiouy])les$/, '$1le');
+        word = word.replace(/([^aeiouy])e(ly|ment|ful|ness|less)$/, '$1$2'); // conversely, management: silent "e" before a suffix
+        if (/[^aeiouy]le$/.test(word)) { /* simple, little: the "le" is spoken */ }
+        else if (/(?:[sxzgc]|ch|sh)es$/.test(word)) word = word.replace(/es$/, 'iz');
+        else if (/[td]ed$/.test(word)) word = word.replace(/ed$/, 'id');
+        else word = word.replace(/(?:es|ed|e)$/, '');
+        word = word.replace(/^y/, '');
+        var groups = word.match(/[aeiouy]{1,2}/g);
+        var count  = (groups ? groups.length : 0) + (word.match(/[^tscx]ia|[^gq]ua(?!g)|ea$|ie(?=r$)|[^tscgx]io|eo(?!p)/g) || []).length; // not "-tial", "-cial", "-tion"
+        return Math.max(1, count);
     }
 
     // Internal link suggestions
@@ -1006,7 +1112,7 @@
         rmsUpdateKwIndicators();
     })();
 
-    // TOC column picker — keep .active class in sync with radio selection
+    // TOC column picker - keep .active class in sync with radio selection
     document.querySelectorAll('.rbs-toc-col-picker input[type="radio"]').forEach(function(radio) {
         radio.addEventListener('change', function() {
             var picker = this.closest('.rbs-toc-col-picker');

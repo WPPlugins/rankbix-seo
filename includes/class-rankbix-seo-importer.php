@@ -345,11 +345,12 @@ class RankBixSEO_Importer {
             'sep' => '%sep%', 'separator' => '%sep%', 'separator_sa' => '%sep%',
             'sitename' => '%site_name%', 'site_title' => '%site_name%', 'sitetitle' => '%site_name%',
             'currentyear' => '%year%', 'current_year' => '%year%', 'year' => '%year%',
+            'page' => '%page%', 'pagenumber' => '%page%', 'page_number' => '%page%',
             'sitedesc' => get_bloginfo( 'description' ), 'tagline' => get_bloginfo( 'description' ),
         ];
         $swap = static fn( $m ) => $map[ strtolower( $m[1] ) ] ?? ''; // anything else has no equivalent and is left out
         $text = (string) preg_replace_callback( '/%%([a-z0-9_]+)%%/i', $swap, $text );
-        $text = (string) preg_replace_callback( '/%([a-z_]+)(?:\([^)]*\))?%/i', static fn( $m ) => in_array( '%' . strtolower( $m[1] ) . '%', [ '%term_title%', '%author%', '%sep%', '%site_name%', '%year%' ], true ) ? $m[0] : $swap( $m ), $text );
+        $text = (string) preg_replace_callback( '/%([a-z_]+)(?:\([^)]*\))?%/i', static fn( $m ) => in_array( '%' . strtolower( $m[1] ) . '%', [ '%term_title%', '%author%', '%sep%', '%site_name%', '%year%', '%page%' ], true ) ? $m[0] : $swap( $m ), $text );
         // Tidy what removed variables leave behind: doubled separators and a separator at either end.
         $text = (string) preg_replace( '/(?:\s*%sep%\s*){2,}/', ' %sep% ', $text );
         $text = (string) preg_replace( '/^(?:\s*%sep%)+|(?:%sep%\s*)+$/', '', $text );

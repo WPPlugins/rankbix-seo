@@ -1,0 +1,75 @@
+/*
+ * Rank Bix SEO: how a sitemap looks when a person opens it in a browser.
+ * Linked with <?xml-stylesheet type="text/css"?>, which every browser supports (Chrome and Edge are removing XSLT).
+ * Search engines ignore it and read the XML. CSS cannot create links, so URLs are shown as text.
+ */
+@namespace image url("http://www.google.com/schemas/sitemap-image/1.1");
+@namespace xhtml url("http://www.w3.org/1999/xhtml");
+
+urlset, sitemapindex {
+    --bg: #f0f2f7; --card: #fff; --alt: #f6f8ff; --line: #e8eaf0; --text: #1e1e2e; --muted: #667085;
+    --accent: #3558d6; --badge: #e8eef9;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; margin: 0; padding: 0 0 48px;
+    background: var(--bg); color: var(--text);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    counter-reset: rows;
+}
+@media (prefers-color-scheme: dark) {
+    urlset, sitemapindex {
+        --bg: #11131a; --card: #1a1d27; --alt: #1f2330; --line: #2a2f3d; --text: #e6e8ef; --muted: #9aa3b5;
+        --accent: #8ea6ff; --badge: #263056;
+    }
+}
+
+/* Banner */
+urlset::before, sitemapindex::before {
+    content: "XML Sitemap";
+    order: -2; align-self: stretch; display: block;
+    padding: 32px 16px 28px; margin-bottom: 24px;
+    background: linear-gradient(135deg, #3558d6 0%, #2343b8 100%); color: #fff;
+    font-size: 26px; font-weight: 700; letter-spacing: -.3px; text-align: center;
+}
+
+/* Summary card above the rows (::after comes last in the document, so the counter holds the total) */
+urlset::after, sitemapindex::after {
+    order: -1; display: block; box-sizing: border-box; width: min(1100px, calc(100% - 32px));
+    padding: 18px 24px; background: var(--card); color: var(--muted);
+    border-radius: 12px 12px 0 0; border-bottom: 1px solid var(--line); white-space: pre-line;
+}
+urlset::after {
+    content: "This sitemap lists " counter(rows) " URLs.\A Search engines read the XML behind this page; this view is for people. Made by Rank Bix SEO.";
+}
+sitemapindex::after {
+    content: "This sitemap index lists " counter(rows) " sitemaps. Open one by copying its address.\A Search engines read the XML behind this page; this view is for people. Made by Rank Bix SEO.";
+}
+
+/* One row per URL or sitemap */
+url, sitemap {
+    display: grid; grid-template-columns: minmax(0, 1fr) 90px 210px; align-items: center; column-gap: 16px;
+    box-sizing: border-box; width: min(1100px, calc(100% - 32px));
+    padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--line);
+    counter-increment: rows; counter-reset: imgs;
+}
+sitemap { grid-template-columns: minmax(0, 1fr) 210px; }
+url:nth-of-type(even), sitemap:nth-of-type(even) { background: var(--alt); }
+url:last-of-type, sitemap:last-of-type { border-radius: 0 0 12px 12px; border-bottom: 0; }
+
+url > *, sitemap > * { display: none; } /* news, video and hreflang details stay in the XML only */
+url > loc, sitemap > loc { display: block; grid-column: 1; grid-row: 1; color: var(--accent); word-break: break-all; user-select: all; }
+url > lastmod, sitemap > lastmod { display: block; grid-row: 1; grid-column: -2; text-align: right; color: var(--muted); font-size: 13px; white-space: nowrap; }
+url > lastmod::before, sitemap > lastmod::before { content: "Updated "; opacity: .7; }
+
+/* Image count: every image adds one, the last one shows the total */
+url > image|image { display: block; grid-column: 2; grid-row: 1; justify-self: center; font-size: 0; counter-increment: imgs; }
+url > image|image:last-of-type::after {
+    content: counter(imgs) " img"; display: inline-block; padding: 2px 8px; border-radius: 4px;
+    background: var(--badge); color: var(--accent); font-size: 12px; font-weight: 600;
+}
+xhtml|link { display: none; }
+
+@media (max-width: 640px) {
+    url, sitemap { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 16px; row-gap: 4px; }
+    url > lastmod, sitemap > lastmod { grid-row: 2; grid-column: 1 / -1; text-align: left; }
+    urlset::after, sitemapindex::after { padding: 16px; }
+}

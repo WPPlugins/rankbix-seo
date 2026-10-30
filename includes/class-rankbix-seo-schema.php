@@ -3,6 +3,24 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class RankBixSEO_Schema {
 
+    /**
+     * JSON-LD for a <script> tag. Text values are turned into readable characters first (WordPress titles carry
+     * entities such as &#8217; and the separator may be "&ndash;", which JSON would show literally), and
+     * JSON_HEX_TAG keeps any "<" from closing the script tag.
+     */
+    public static function json( $data ): string {
+        // Empty values ("description": "", "telephone": "") are left out: Google reports them as errors.
+        $clean = static function ( $v ) use ( &$clean ) {
+            if ( is_array( $v ) ) {
+                $list = array_keys( $v ) === range( 0, count( $v ) - 1 );
+                $v    = array_filter( array_map( $clean, $v ), static fn( $x ) => null !== $x && '' !== $x && [] !== $x && ! ( is_array( $x ) && [ '@type' ] === array_keys( $x ) ) ); // an object with only a type says nothing
+                return $list ? array_values( $v ) : $v; // a list stays a JSON array
+            }
+            return is_string( $v ) ? trim( html_entity_decode( $v, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) : $v;
+        };
+        return (string) wp_json_encode( $clean( $data ), JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+    }
+
     /** The instance that prints the schema, for type_schema(). */
     private static ?self $instance = null;
 
@@ -32,7 +50,7 @@ class RankBixSEO_Schema {
         global $post;
         $schemas = [];
 
-        if ( is_front_page() || is_home() ) {
+        if ( is_front_page() ) { // not the posts page of a site with a static front page
             /**
              * Filter the WebSite schema array.
              *
@@ -86,7 +104,7 @@ class RankBixSEO_Schema {
                     $schemas[] = apply_filters( 'rankbix_seo_review_schema', $s, $post );
                 }
             } elseif ( $schema_type === 'product' ) {
-                $s = $this->product_schema();
+                $s = self::type_schema( 'product' ); // only with a price or rating: a bare Product is a Search Console error
                 if ( $s ) {
                     /**
                      * Filter the Product schema array for the current post.
@@ -126,7 +144,7 @@ class RankBixSEO_Schema {
                          * @param WP_Post $post   Current post object.
                          */
                         $schemas[] = apply_filters( 'rankbix_seo_article_schema', $this->article_schema(), $post );
-                    } elseif ( is_singular( 'page' ) ) {
+                    } elseif ( ! is_attachment() ) { // pages and custom post types
                         /**
                          * Filter the WebPage schema array for the current page.
                          *
@@ -162,7 +180,7 @@ class RankBixSEO_Schema {
             }
         }
 
-        if ( ! is_front_page() && ! is_home() ) {
+        if ( ! is_front_page() ) {
             $breadcrumb = $this->breadcrumb_schema();
             if ( $breadcrumb ) {
                 /**
@@ -188,7 +206,7 @@ class RankBixSEO_Schema {
 
         foreach ( $schemas as $schema ) {
             if ( ! $schema ) continue;
-            echo '<script type="application/ld+json">' . wp_json_encode( $schema, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . '</script>' . "\n";
+            echo '<script type="application/ld+json">' . self::json( $schema ) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- self::json() is wp_json_encode() with JSON_HEX_TAG
         }
     }
 
@@ -227,11 +245,7 @@ class RankBixSEO_Schema {
                 'name'  => get_the_author_meta( 'display_name', $post->post_author ),
                 'url'   => get_author_posts_url( $post->post_author ),
             ],
-            'publisher'     => [
-                '@type' => 'Organization',
-                'name'  => get_bloginfo( 'name' ),
-                'url'   => home_url( '/' ),
-            ],
+            'publisher'     => self::publisher(),
         ];
 
         if ( $image ) {
@@ -247,6 +261,18 @@ class RankBixSEO_Schema {
         if ( $cats ) $schema['articleSection'] = $cats[0]->name;
 
         return $schema;
+    }
+
+    /** The publisher of articles: the Organization from Settings (name, address, logo) when set, else the site. */
+    private static function publisher(): array {
+        $publisher = [
+            '@type' => 'Organization',
+            'name'  => get_option( 'rankbix_seo_org_name', '' ) ?: get_bloginfo( 'name' ),
+            'url'   => get_option( 'rankbix_seo_org_url', '' ) ?: home_url( '/' ),
+        ];
+        $logo = (int) get_option( 'rankbix_seo_org_logo', 0 ) ? wp_get_attachment_image_url( (int) get_option( 'rankbix_seo_org_logo', 0 ), 'full' ) : '';
+        if ( $logo ) $publisher['logo'] = [ '@type' => 'ImageObject', 'url' => $logo ];
+        return $publisher;
     }
 
     private function webpage_schema(): array {
@@ -301,6 +327,8 @@ class RankBixSEO_Schema {
     private function local_business_schema(): ?array {
         $name = get_option( 'rankbix_seo_local_name', '' );
         if ( ! $name ) return null;
+        // Google requires an address: without a street or city nothing is output rather than an invalid block.
+        if ( '' === trim( get_option( 'rankbix_seo_local_address', '' ) . get_option( 'rankbix_seo_local_city', '' ) ) ) return null;
 
         $schema = [
             '@context'  => 'https://schema.org',
@@ -441,6 +469,7 @@ class RankBixSEO_Schema {
 
     /** True when the post may contain the block, directly or through a synced pattern (cheap text checks). */
     private static function may_have_block( \WP_Post $post, string $name ): bool {
+        if ( RankBixSEO_Meta::content_locked( $post ) ) return false; // a locked post's content stays private
         return function_exists( 'has_block' ) && ( has_block( $name, $post ) || has_block( 'core/block', $post ) );
     }
 
@@ -532,7 +561,7 @@ class RankBixSEO_Schema {
             'author'        => [ '@type' => 'Person', 'name' => $author ],
             'itemReviewed'  => [ '@type' => 'Thing', 'name' => $item ],
             'reviewRating'  => [ '@type' => 'Rating', 'ratingValue' => (float) $rating, 'bestRating' => 5, 'worstRating' => 1 ],
-            'description'   => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ),
+            'description'   => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: ( RankBixSEO_Meta::content_locked( $post ) ? '' : wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ) ),
         ];
     }
 
@@ -550,21 +579,30 @@ class RankBixSEO_Schema {
             '@type'       => 'Product',
             'name'        => get_the_title(),
             'url'         => get_permalink(),
-            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: wp_trim_words( RankBixSEO_ContentExtract::get( $post->ID, $post ), 40, '' ),
+            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: ( RankBixSEO_Meta::content_locked( $post ) ? '' : wp_trim_words( RankBixSEO_ContentExtract::get( $post->ID, $post ), 40, '' ) ),
         ];
         // The same image as social shares (own social image, featured image, first image, site default).
         // An empty "image" is invalid for Google, so it is left out when there is none.
         $image = RankBixSEO_OpenGraph::instance()->get_og_image();
         if ( ! empty( $image['url'] ) ) $schema['image'] = $image['url'];
         if ( $brand ) $schema['brand'] = [ '@type' => 'Brand', 'name' => $brand ];
-        if ( $price ) {
+        $gtin = (string) get_post_meta( $post->ID, '_rankbix_seo_product_gtin', true );
+        $mpn  = (string) get_post_meta( $post->ID, '_rankbix_seo_product_mpn', true );
+        if ( '' !== $gtin ) $schema['gtin'] = $gtin;
+        if ( '' !== $mpn )  $schema['mpn']  = $mpn;
+        $price = self::price( (string) $price );
+        if ( null !== $price ) {
             $schema['offers'] = [
                 '@type'         => 'Offer',
-                'price'         => (float) $price,
+                'price'         => $price,
                 'priceCurrency' => strtoupper( $currency ),
                 'availability'  => 'https://schema.org/' . $avail,
                 'url'           => get_permalink(),
             ];
+            $condition = (string) get_post_meta( $post->ID, '_rankbix_seo_product_condition', true );
+            if ( in_array( $condition, [ 'NewCondition', 'UsedCondition', 'RefurbishedCondition', 'DamagedCondition' ], true ) ) {
+                $schema['offers']['itemCondition'] = 'https://schema.org/' . $condition;
+            }
         }
         if ( $rating ) {
             $review_count = (int) get_post_meta( $post->ID, '_rankbix_seo_review_count', true );
@@ -580,6 +618,27 @@ class RankBixSEO_Schema {
             }
         }
         return $schema;
+    }
+
+    /**
+     * A typed price as a schema number: "1,299.00", "1.299,00", "12,50", "£9.99" and "0" all work. Null when
+     * there is no number, so a wrong price is never published.
+     */
+    public static function price( string $raw ): ?string {
+        $p = (string) preg_replace( '/[^0-9.,]/', '', $raw );
+        if ( '' === $p || ! preg_match( '/[0-9]/', $p ) ) return null;
+        $dot   = strrpos( $p, '.' );
+        $comma = strrpos( $p, ',' );
+        if ( false !== $dot && false !== $comma ) {
+            // Both: the last one is the decimal mark.
+            $p = $dot > $comma ? str_replace( ',', '', $p ) : str_replace( [ '.', ',' ], [ '', '.' ], $p );
+        } elseif ( false !== $comma ) {
+            // Only commas: "12,50" is a decimal, "1,299" and "1,299,000" are thousands.
+            $p = ( 1 === substr_count( $p, ',' ) && strlen( $p ) - $comma - 1 <= 2 ) ? str_replace( ',', '.', $p ) : str_replace( ',', '', $p );
+        } elseif ( substr_count( $p, '.' ) > 1 ) {
+            $p = str_replace( '.', '', $p ); // "1.299.000"
+        }
+        return is_numeric( $p ) ? (string) ( 0 + $p ) : null;
     }
 
     private function howto_schema(): ?array {
@@ -606,7 +665,7 @@ class RankBixSEO_Schema {
             '@context'    => 'https://schema.org',
             '@type'       => 'HowTo',
             'name'        => get_the_title(),
-            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ),
+            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: ( RankBixSEO_Meta::content_locked( $post ) ? '' : wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ) ),
             'step'        => $step_objs,
         ];
         if ( $totaltime && preg_match( '/^P[0-9YMWDTHS]+$/', $totaltime ) ) $schema['totalTime'] = $totaltime;

@@ -96,8 +96,17 @@ class RankBixSEO_Canonical {
         if ( is_singular() ) {
             global $post;
             $custom = $post instanceof WP_Post ? (string) get_post_meta( $post->ID, '_rankbix_seo_canonical', true ) : '';
+            // A page with a post list on /page/2/. On a static front page WordPress keeps that number in "page"
+            // (the <!--nextpage--> variable), and its own canonical would then give /2/, which is a 404.
+            $split     = (int) get_query_var( 'page' );
+            $list_page = $paged > 1 ? $paged : 0;
+            if ( ! $list_page && $split > 1 && is_front_page() && $post instanceof WP_Post && false === strpos( $post->post_content, '<!--nextpage-->' ) ) {
+                $list_page = $split;
+            }
             if ( '' !== $custom ) {
                 $url = $custom;
+            } elseif ( $list_page && $post instanceof WP_Post ) {
+                $url = self::paged_url( self::link( get_permalink( $post ) ), $list_page );
             } else {
                 // WordPress's own canonical: handles posts split with <!--nextpage--> and comment pages.
                 $url = $post instanceof WP_Post ? ( self::link( wp_get_canonical_url( $post ) ) ?: self::link( get_permalink( $post ) ) ) : '';

@@ -14,6 +14,21 @@ final class RankBixSEO_Indexing {
         'wp_navigation', 'wp_block', 'bricks_template', 'ct_template', 'fl-builder-template', 'breakdance_template',
         'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page', 'jet-popup', 'jet-engine',
         'jet-theme-core', 'oceanwp_library', 'astra-advanced-hook', 'kadence_element', 'gp_elements', 'et_pb_layout',
+        // More builder and theme template types (Oxygen 6, Breakdance, Divi, Elementor, Beaver Themer, Brizy, Themify, Thrive)
+        'oxygen_template', 'oxy_template', 'breakdance_header', 'breakdance_footer', 'breakdance_popup', 'breakdance_block',
+        'et_template', 'et_theme_builder', 'et_header_layout', 'et_body_layout', 'et_footer_layout', 'elementor_snippet',
+        'elementor_font', 'elementor_icons', 'fl-theme-layout', 'brizy_template', 'brizy-global-block', 'tbuilder_layout',
+        'tbuilder_layout_part', 'tcb_symbol', 'jet-woo-builder', 'jet-menu', 'spectra-popup', 'elementskit_template',
+        // Checked in the plugin code (October 2026): Kirki, ElementsKit, Happy Addons, Elementor Header & Footer,
+        // Essential Addons, Templately, Zion Builder, GreenShift, SureForms
+        'kirki_post', 'kirki_symbol', 'kirki_global_data', 'elementskit_content', 'ha_library', 'elementor-hf',
+        'ea_theme_builder', 'templately_library', 'zion_template', 'gspbstylebook', 'sureforms_form',
+        // Paid builders and themes, by their documented names: Oxygen 6, Breakdance, Avada, WPBakery, Cornerstone,
+        // Thrive, Convert Pro, AnyWhere Elementor, Blocksy, Kadence Pro, JetSmartFilters
+        'oxygen_header', 'oxygen_footer', 'oxygen_block', 'oxygen_popup', 'breakdance_global_block', 'fusion_template',
+        'fusion_element', 'fusion_tb_section', 'awb_off_canvas', 'templatera', 'vc_grid_item', 'vcv_templates',
+        'cs_template', 'cs_global_block', 'tcb_lightbox', 'thrive_template', 'cp_popups', 'ae_global_templates',
+        'ct_content_block', 'kadence_conversions', 'jet-smart-filters',
     ];
 
     /** Noindex set for a whole post type in Settings > Robots & Indexing. */
@@ -79,14 +94,66 @@ final class RankBixSEO_Indexing {
         return self::post_is_thin( $post );
     }
 
-    /** Post types that are real pages of the site: public, viewable, not a builder template. */
+    /**
+     * Post types that are real pages of the site: public, viewable, not a builder template. A public type that is
+     * hidden from both site search and menus is treated as a template too: that is how builders register their
+     * template libraries, so ones not listed in TEMPLATE_TYPES are still left out.
+     */
     public static function content_post_types(): array {
         $types = [];
         foreach ( get_post_types( [ 'public' => true ], 'objects' ) as $name => $obj ) {
             if ( in_array( $name, self::TEMPLATE_TYPES, true ) || ! is_post_type_viewable( $obj ) ) continue;
+            if ( ! empty( $obj->exclude_from_search ) && empty( $obj->show_in_nav_menus ) ) continue;
             $types[ $name ] = $obj;
         }
         return $types;
+    }
+
+    /**
+     * Post types counted in SEO scores, the dashboard, the site audit and client reports, so every screen counts the
+     * same posts: real pages of the site (content_post_types) that the SEO box is turned on for.
+     *
+     * @return string[]
+     */
+    public static function scored_post_types(): array {
+        $types   = array_keys( self::content_post_types() );
+        $enabled = get_option( 'rankbix_seo_enabled_post_types' );
+        if ( is_array( $enabled ) ) {
+            $types = array_intersect( $types, $enabled );
+        }
+        $types = array_diff( $types, (array) apply_filters( 'rankbix_seo_excluded_post_types', [ 'attachment', 'rankbix_schema_tpl' ] ) );
+        /**
+         * Filter the post types counted in SEO scores and reports.
+         *
+         * @param string[] $types Post type names.
+         */
+        return array_values( array_unique( (array) apply_filters( 'rankbix_seo_scored_post_types', array_values( $types ) ) ) );
+    }
+
+    /**
+     * SQL condition for "counted in scores and reports": published, not password protected, and a scored post type.
+     * Drafts, private posts and templates never count.
+     *
+     * @param string $alias Table alias of wp_posts in the query, or '' for no alias.
+     */
+    public static function scored_where( string $alias = 'p' ): string {
+        $col   = '' === $alias ? '' : preg_replace( '/[^a-z0-9_]/i', '', $alias ) . '.';
+        $types = self::scored_post_types();
+        if ( ! $types ) return '1 = 0';
+        $in = "'" . implode( "','", array_map( 'esc_sql', $types ) ) . "'";
+        return "{$col}post_status = 'publish' AND {$col}post_password = '' AND {$col}post_type IN ($in)";
+    }
+
+    /**
+     * SQL condition for "has an SEO score": the post has a focus keyword. Without one every keyword check fails, so
+     * the number says nothing about the page; such posts show as "No score yet" and are left out of averages.
+     *
+     * @param string $alias Table alias of wp_posts in the query.
+     */
+    public static function has_keyword_where( string $alias = 'p' ): string {
+        global $wpdb;
+        $col = preg_replace( '/[^a-z0-9_]/i', '', $alias );
+        return "EXISTS (SELECT 1 FROM {$wpdb->postmeta} rbkw WHERE rbkw.post_id = {$col}.ID AND rbkw.meta_key = '_rankbix_seo_focus_keyword' AND rbkw.meta_value != '')";
     }
 
     /** Taxonomies with archive pages: public and viewable, except post formats. */

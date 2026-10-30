@@ -4,7 +4,7 @@ Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.8
+Stable tag: 1.2.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -298,9 +298,47 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 11. Settings: homepage SEO, title separator, content analysis and title and description templates for every post type.
 12. Import SEO: move titles, descriptions, focus keywords, canonical URLs, noindex settings and social images from Yoast SEO, Rank Math, All in One SEO or SEOPress, with a preview first.
 13. SEO meta box in the post editor: focus keyword with a live SEO score, Google search preview for desktop and mobile, and SEO title and meta description with length guides.
-14. Light and dark mode: switch every Rank Bix screen with one click.
 
 == Changelog ==
+
+= 1.2.9 =
+
+**Improvements**
+
+* **robots.txt editor** - Edit the whole robots.txt in one box, like other SEO plugins, instead of only adding rules under a locked block. Leave it empty for the WordPress default, or use Reset to WordPress default. Rules you saved before are kept and shown in the editor. A What search engines see now preview shows the real file, a Sitemap line you type yourself is not added twice, Rules are saved exactly as typed (codes such as %3F are kept), and Sitemap lines are kept together.
+* **Readability for every language** - The reading-ease score is now worked out from your paragraphs only (not headings, tables or code), counts syllables more accurately and splits sentences correctly between blocks. Text in Hindi, Arabic and other non-English languages gets a LIX score instead of the English-only Flesch score. The score shows how many words and sentences it measured, and long sentences are listed longest first with their word count.
+* **Page builder content** - Pages built with Kirki, Breakdance, Oxygen 6, Brizy, Thrive Architect, Zion or Themify are now read for the SEO score and analysis, so their words, headings, links and images count. The published page is read once and kept until the page changes, never while a visitor loads it.
+* **The same numbers everywhere** - The dashboard, the score breakdown and the WordPress dashboard widget count the same posts: published, not password protected, real pages of your site. Builder templates such as Elementor, Kirki, Oxygen and Divi templates are never counted, and posts without a focus keyword show as No score yet instead of lowering the average.
+* **Sitemaps in the browser** - Chrome and Edge are removing XSLT (Chrome 158, November 2026), which sitemap pages use to show their table; Chrome already shows a warning bar about it on every plugin's sitemaps. Rank Bix keeps the same table with links while the browser supports XSLT, and then falls back to a styled table instead of raw XML. The news sitemap gets the same look, and Back to Sitemap Index now works for sites in a subfolder. Search engines read the XML as before.
+* **Page numbers in titles** - Page 2 onwards of a blog, category or other list now gets "Page 2 of 5" in its title, so Search Console no longer reports duplicate titles. Use the new %page% variable to place it yourself; importing from Yoast or Rank Math keeps their page variable.
+* **Schema for every page type** - Custom post types (recipes, guides, portfolios and so on) now get WebPage schema, and the blog page gets breadcrumbs. Articles name your Organization, with its logo, as the publisher when it is set in Settings.
+* **Redirects keep tracking tags** - A visit to an old address such as /old-page/?utm_source=news keeps its utm_ and other parameters at the new address, so campaign tracking is not lost. Addresses with accents or other non-English letters match whether they are typed or copied from the address bar, in any letter case.
+* **Google Consent Mode on by default** - New sites now start with Google Consent Mode v2 switched on, so Google tags added anywhere (Tag Manager, Site Kit, page builder code) wait for consent. The setting now explains what happens when it is off. Existing settings are not changed.
+* **WooCommerce product schema** - The GTIN, MPN and condition you enter in the SEO box are now added to the Product schema.
+
+**Fixes**
+
+* Titles and descriptions showed "&ndash;" instead of the dash when the title separator was saved as an HTML code. Separators, apostrophes and other characters now show correctly in the editor, the search preview and schema.
+* JSON-LD schema showed codes such as &#8217; in titles. Schema now uses readable text.
+* LLMs.txt content saved a quote line ("> ...") as "&gt; ...". It is now saved as plain text.
+* Saving the settings while the robots.txt module was off removed your custom robots.txt rules. They are now kept.
+* WooCommerce products showed the Brand field twice in the SEO box, and a change in one could be lost.
+* The blog page (Settings > Reading > Posts page) used the homepage title and description. It now uses its own page's SEO title, description and noindex setting.
+* Page 2 of a static front page pointed its canonical to an address that does not exist (/2/ instead of /page/2/).
+* The Search Snippet Controls in Settings only reached archive pages. They now apply to posts and pages too; a post's own Max Snippet or nosnippet still wins.
+* 404 pages now carry noindex, like other SEO plugins.
+* Password protected posts: while a post is locked, its content is no longer used for the automatic meta description, schema or social image.
+* Schema no longer contains empty values (such as an empty description or phone number), which Search Console reports as errors.
+* Local Business and Pro Locations without a street or city are left out instead of output as an invalid LocalBusiness. The blog page no longer repeats the homepage's WebSite and Organization schema.
+* Product schema reads prices such as "1,299.00", "12,50" or "0" correctly ("1,299.00" was read as 1), and a Product with no price or rating is no longer output.
+* Redirections: a source typed without the first slash (old-page) was saved as a redirect from the homepage, and a destination typed the same way pointed to a broken address. Both are now saved as site paths, and a destination starting with www. becomes a link to that site.
+* Redirections: importing a CSV no longer removes %C3%A9 style codes from addresses.
+* Breadcrumbs: page 2 onwards of a category or other archive now ends with "Page 2", with the archive linking back to page 1, and a private or draft parent page is no longer shown as a link visitors cannot open.
+* Cookie Bar: the consent cookie is now marked Secure on https sites.
+* Header & Footer: on themes that do not call wp_body_open(), the "after <body>" code was never printed. It now goes into the footer instead. The Google Consent Mode defaults now come first in the page head, before any Header & Footer code.
+* IndexNow: nothing is sent from a site that is not public (Settings > Reading) or is a local or development copy, so staging addresses never reach Bing and Yandex. The bulk action says why.
+* News sitemap: the title is now the article headline (a custom SEO title could show its %variables%), titles and the site name are written as valid XML (an &nbsp; in a title broke the file), and Chinese sites get zh-cn or zh-tw as Google requires. Image titles in the XML sitemap are written as valid XML too.
+* Keyword density now finds keywords written in non-Latin scripts.
 
 = 1.2.8 =
 
@@ -399,78 +437,12 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 * The Table of Contents no longer adds a second automatic table when the post already has a Table of Contents block, and its stylesheet now loads for the block too.
 * Page-by-page IndexNow pings work as before and still never slow down saving a post.
 
-= 1.2.4 =
-
-**New Features**
-
-* **New module: AI Content** - Write complete, SEO-ready draft posts with your own AI key, one at a time or on a schedule. Find it under Rank Bix > AI Content after turning it on in Features (it is off by default). It has four tabs: Generate, History & logs, Content defaults and Connection test. It uses the API keys you already set in Settings > Tools, so nothing is entered twice and existing keys keep working. The Connection test tab lists each provider with a key, the model it will use and a Test connection button. If a provider has retired the default model, Rank Bix switches to a working model from your account and tells you which one. The Content defaults tab sets which AI writes, which creates images and the image model, your brand (name, what you do, audience, tone, language, words to avoid, pre-filled from your site and Local Business details), article length, number of H2 sections, FAQ count (saved as FAQ schema), default category, and featured and inline images with an image style. A Preview full prompt button shows exactly what will be sent to the AI.
-* **AI post generation** - AI Content now writes complete draft posts. Enter a focus keyword (and optionally a title, or click Suggest titles) and Rank Bix plans the outline, SEO title, meta description, slug, tags, category and FAQs, writes each section, creates the featured and inline images, then saves a draft with native blocks, the Rank Bix SEO fields, FAQ schema and an SEO score. Each part runs as its own small request, so long posts never hit server timeouts, and live progress shows every step.
-* **AI content queue** - Queue up to 50 keywords at a time and Rank Bix creates one draft per interval (every 15 minutes up to once a week) in the background with WordPress cron. Posts are always saved as drafts for review.
-* **History & logs** - Every generated post has a step-by-step log with timings and the model used. Failed steps retry automatically, failed images are skipped without losing the post, and stopped jobs can be retried from where they stopped.
-* **AI Content safeguards** - A new "Maximum AI posts per day" setting (default 20) protects your API bill; queued posts over the limit move to the next day. The queue shows how many drafts and paid image requests it will create before you add it. If WordPress cron is not running, History & logs warns about overdue posts and offers a Run the queue now button. Images from stopped jobs are cleaned up after 7 days, and finished job logs after 90 days.
-* **AI provider fallback** - When the writing or image provider is rate limited, out of quota or overloaded, AI Content switches to another connected provider for that step and logs the switch. Rate limits and overloads now wait as long as the provider asks before retrying.
-* **Getting Started checklist** - A new dashboard card for fresh installs. It detects existing Yoast, Rank Math, AIOSEO or SEOPress data and prompts an import, then checks the homepage SEO title, default social image, XML sitemap and Search Console submission. Steps tick off automatically as they are completed, with a progress bar and a dismiss option.
-* **"Show me" setup guides** - Each Getting Started step has a "Show me" button that opens the right settings page, switches to the right tab and highlights the exact field to fill in, with a short tip on what to enter and where to save.
-* **Quick tour** - A four-stop welcome tour opens once for each admin on their first dashboard visit, pointing out the checklist, Features and Settings. It can be replayed any time from the "Quick tour" button on the dashboard.
-
-**Improvements**
-
-* **Automatic SEO titles and descriptions per post type** - Each post type now has a meta description template next to its title template (Settings > General > Title & Description Templates). Posts with an empty SEO Title or Meta Description use them automatically, and like Yoast and Rank Math nothing is saved, so renaming a post or changing a template updates every post that has no custom value. The default description is now a clean summary of up to 155 characters that ends on a full sentence or word (it used to be 30 words, often over Google's limit). The post editor shows the automatic title and description in grey in the fields and in the search and social previews, updating live as you edit the post title, and the SEO score now checks them too.
-* **Near-zero queries on visitor pages** - Rank Bix now remembers which of its settings a site has never saved and tells WordPress up front, so reading them costs no database query (a setting drops off that list the moment it is saved). Normal redirect lookups, the default social image and the location schema are also cached. On our test sites a Rank Bix homepage now runs 1 to 4 database queries, search pages none, and a 404 page only the 404 log entry.
-* **Lighter 404 logging** - Logging a missing URL no longer rewrites cache entries on every hit, which mattered most when bots request many missing URLs.
-* **No wasted cache rebuilds** - Opening "Add New", saving drafts and autosaves no longer clear the sitemap, SEO score and Bulk Editor caches. Only changes to published content clear the sitemap.
-* **Faster front end** - Rank Bix now runs far fewer database queries on every page view (on our test site the homepage went from 51 to 9 Rank Bix queries, single posts from 17 to 6, sitemaps from 4 to 1). Image SEO no longer searches the media library for images that already have alt and title text, sites with no redirects run no redirect query, the redirect lookup and its trailing-slash fallback are one query, and settings read on every page are now loaded with WordPress's other settings instead of one query each. Page output is unchanged.
-* **Lighter admin** - The redirects table check no longer runs on every admin page, and the slug-change notice only looks for its data on post screens.
-* **Sitemap self-repair** - If another plugin or a settings change clears WordPress's rewrite rules while Rank Bix is not loaded, sitemap_index.xml stopped working until the next update. Rank Bix now notices this on the next admin visit and restores the rules.
-* **OpenAI-compatible AI provider** - A new option in Settings > Tools > AI Meta Generator - API Keys connects any service with an OpenAI-compatible API, including OpenRouter, DeepSeek, Mistral, Together, Fireworks, xAI, Perplexity and local Ollama. Enter a base URL, an optional key and a model name.
-* **API keys in wp-config.php** - AI keys can now be defined as constants (for example `RANKBIX_SEO_OPENAI_KEY`), which take priority over keys saved in the database.
-* **Faster, more reliable AI calls** - All AI features now share one connection layer. A wrong API key fails straight away instead of retrying several models, model lists are cached for six hours instead of fetched on every editor visit, and retired default Groq models were replaced.
-* **AI posts built to score 80+** - The SEO title is fitted to the right length with the focus keyword near the start, the URL slug is built from the keyword, and a new "Cite one trusted external source" option adds one outbound link that is checked to exist before it is added.
-* **Modern AI Content screens** - Generate now has one composer with option chips and a live "This post will" summary. The progress timeline shows how long each step took. The queue card previews the publish dates and the number of AI requests before you add it. Content defaults has a side menu and an unsaved-changes bar.
-* **History & logs filters and pages** - Filter jobs by All, Queued, In progress, Done, Stopped or Cancelled, each with a count, 20 per page. Row buttons (Edit draft or Edit post, Log, Retry, Delete) share one design, and an open log is highlighted together with its row. The When column shows when each post was written, or when a queued post is due, and each row follows the post's real status, so a published post offers Edit post instead of Edit draft.
-* **Clearer check messages** - The long sentences, transition words and keyword density checks in the post editor now use plainer wording.
-* **Separate text and image limits** - When an image provider runs out of quota (for example a free Gemini key with no image quota), only images pause and the text keeps being written. The log says exactly what to fix.
-
-
-**Bug Fixes**
-
-* Fixed SEO scores, keyword density, content length and reading time being wrong for non-English content (for example Hindi, Arabic or Russian). Words are now counted correctly in every script.
-* Fixed the "Focus keyword in URL slug" check failing for keywords and slugs written in non-Latin scripts.
-* Fixed the AI meta generator sending post content even when "Allow sending post content to AI providers" was turned off.
-* Fixed the "SEO: Sitemap Off" toolbar alert and the dashboard widget alert linking to the Sitemap settings tab, which cannot turn the sitemap back on. They now open Features with the XML Sitemap toggle highlighted.
-* Fixed PHP warnings ("Undefined array key 5") written to the error log on every visit to the Features page.
-* Fixed the redirect count on the dashboard not updating after a CSV import or an automatic slug-change redirect.
-* Fixed "Delete all data on uninstall" leaving many Rank Bix settings behind (per post type and taxonomy noindex, breadcrumb and TOC styles, licence details and scan results). Every Rank Bix option and cached value is now removed when this option is ticked. Nothing changes when it is not ticked.
-* Fixed noindex and password-protected posts appearing in the multilingual (hreflang) sitemap.
-* Fixed Product schema with a single star rating being output as an aggregate rating from 1 review, which Google can flag as invalid. It is now a Review with the post author, as Google requires.
-= 1.2.3 =
-
-**Compatibility**
-
-* Tested and confirmed compatible with WordPress 7.1.
-
-**New Features**
-
-* **Header & Footer code injector** - A new Technical module that lets you inject custom scripts, styles, and tracking codes (Google Analytics, Tag Manager, cookie banners, Meta Pixel, etc.) into the `<head>`, immediately after `<body>` open, or before `</body>` close on every page. Three independent CodeMirror HTML editors with real-time syntax highlighting. The Save button disables automatically when syntax errors are detected. PHP tags are stripped server-side so only HTML runs. The module is zero-impact when toggled off - no frontend output, no admin menu entry.
-* **Conditional injection** - Each of the three Header & Footer code areas (head, body, footer) now has an "Apply to" dropdown so you can target injection to All pages, Homepage only, All singular pages, Blog posts only, or Pages only. Mix and match per area - for example, inject Analytics globally but target a cookie banner to all singular pages only.
-* **Per-post disable** - A new checkbox in the SEO meta box Advanced tab lets you disable all head/footer code injection on individual posts or pages. Useful for landing pages or pages with their own tracking setup.
-* **Dashboard Module Status** - Header & Footer now appears in the Module Status card on the dashboard so you can see its on/off state at a glance alongside all other modules.
-* **Admin toolbar** - Header & Footer is now listed in the Rank Bix SEO admin toolbar dropdown for quick one-click access from any page.
-* **Hide toolbar score badge** - A new option in Settings > General > Admin Toolbar lets you hide the coloured SEO score pill from the toolbar. Useful on PHP-template sites where the score count may not reflect actual frontend output.
-* **Toolbar score badge - smart threshold** - The SEO score badge in the admin toolbar is now hidden automatically when the stored post content has fewer than 50 words after stripping shortcodes and HTML tags. Prevents a misleading score from appearing on PHP-template or page-builder pages where the editor content is minimal but the rendered frontend output is not.
-* **Keyword in URL slug - skip for homepage and posts page** - The "Focus keyword in URL slug" check is now skipped entirely when editing the static front page or the designated blog archive page. The slug for those pages does not represent their public URL (which is always `/`), so a failing slug check was misleading and is no longer shown.
-* **SEOPress importer** - You can now import titles, descriptions, focus keywords, canonicals, noindex, and nofollow settings from SEOPress. Appears automatically on the Import tab whenever SEOPress data is detected in the database.
-* **Cookie Bar** - A new Technical module for GDPR-compliant cookie consent. Displays a fully customisable banner (position, message, button text, background/text colours, cookie duration). Integrates with Google Consent Mode v2 and Matomo. Automatically blocks scripts injected via the Header & Footer module until the visitor accepts. Toggling the module off disables all frontend output and removes the admin menu entry.
-
-= 1.2.2 =
-
-**New Features**
-
-* **Header & Footer code injector** - A new Technical module that lets you inject custom scripts, styles, and tracking codes (Google Analytics, Tag Manager, cookie banners, Meta Pixel, etc.) into the `<head>`, immediately after `<body>` open, or before `</body>` close on every page. Three independent CodeMirror HTML editors with real-time syntax highlighting. The Save button disables automatically when syntax errors are detected. PHP tags are stripped server-side so only HTML runs. The module is zero-impact when toggled off - no frontend output, no admin menu entry.
-
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.9 =
+Recommended update. A full robots.txt editor, readability scores for every language, support for Kirki and other page builders, the same counts on every screen, and readable titles. Safe to update; your settings and robots.txt rules are kept.
 
 = 1.2.8 =
 Recommended update. Category, tag and author SEO, new blocks, social title and description fields, a list of broken links, one SEO score on every screen, faster pages and many fixes. Safe to update; your settings are unchanged.

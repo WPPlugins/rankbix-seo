@@ -112,7 +112,7 @@ final class RankBixSEO_Archive_SEO {
         $desc    = (string) get_term_meta( $term->term_id, self::DESC, true );
         $noindex = '1' === (string) get_term_meta( $term->term_id, self::NOINDEX, true );
         $tpl     = (string) get_option( 'rankbix_seo_tpl_taxonomy', '' );
-        $sep     = (string) get_option( 'rankbix_seo_separator', '–' );
+        $sep     = RankBixSEO_Meta::separator();
         $auto    = '' !== $tpl ? str_replace( [ '%term_title%', '%archive_title%', '%title%', '%sep%', '%site_name%', '%sitename%' ], [ $term->name, $term->name, $term->name, $sep, get_bloginfo( 'name' ), get_bloginfo( 'name' ) ], $tpl ) : $term->name . ' ' . $sep . ' ' . get_bloginfo( 'name' );
         $auto    = trim( (string) preg_replace( '/\s{2,}/', ' ', (string) preg_replace( '/%[a-z_]+%/', '', $auto ) ) );
         $tax_off = RankBixSEO_Indexing::taxonomy_noindex( $taxonomy );

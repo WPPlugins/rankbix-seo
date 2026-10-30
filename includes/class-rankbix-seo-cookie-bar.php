@@ -12,7 +12,7 @@ class RankBixSEO_CookieBar {
             'message'    => __( 'We use cookies to analyse site traffic and improve your experience. By clicking Accept, you consent to our use of analytics cookies.', 'rankbix-seo' ),
             'accept'     => __( 'Accept All', 'rankbix-seo' ),
             'reject'     => __( 'Reject All', 'rankbix-seo' ),
-            'gcm'        => 0,
+            'gcm'        => 1, // on by default: Google tags added anywhere (Tag Manager, Site Kit, a page builder) then wait for consent
             'matomo'     => 0,
             'bg'         => '#1c1c2e',
             'text_color' => '#ffffff',
@@ -64,7 +64,7 @@ class RankBixSEO_CookieBar {
     }
 
     public function __construct() {
-        add_action( 'wp_head',                             [ $this, 'output_gcm_defaults' ], 1 );
+        add_action( 'wp_head',                             [ $this, 'output_gcm_defaults' ], 0 ); // before any tag, Header & Footer code included
         add_action( 'wp_footer',                           [ $this, 'output_banner' ], 100 );
         add_action( 'wp_ajax_rankbix_seo_save_cookiebar', [ $this, 'ajax_save' ] );
         add_filter( 'script_loader_tag',                   [ $this, 'hold_enqueued_script' ], 10, 2 );
@@ -199,7 +199,7 @@ class RankBixSEO_CookieBar {
     var floatBtn=document.getElementById('rbx-cb-float');
 
     function getCookie(n){var m=document.cookie.match('(^|;)\\s*'+n+'\\s*=\\s*([^;]+)');return m?decodeURIComponent(m[2]):null;}
-    function setCookie(n,v,d){var e=new Date;e.setTime(e.getTime()+d*864e5);document.cookie=n+'='+encodeURIComponent(v)+';expires='+e.toUTCString()+';path=/;SameSite=Lax';}
+    function setCookie(n,v,d){var e=new Date;e.setTime(e.getTime()+d*864e5);document.cookie=n+'='+encodeURIComponent(v)+';expires='+e.toUTCString()+';path=/;SameSite=Lax'+(location.protocol==='https:'?';Secure':'');}
     function stored(){var v=getCookie(C.cookieName);if(v===null)return null;try{var c=JSON.parse(v);return Array.isArray(c)?c:[];}catch(e){return [];}}
 
     /* Run held scripts in page order. A script with src is loaded before the next one starts, so
@@ -398,7 +398,7 @@ class RankBixSEO_CookieBar {
                             <input type="checkbox" name="cbsetting[gcm]" value="1" <?php checked( $s['gcm'] ); ?>>
                             <?php esc_html_e( 'Enable GCM v2', 'rankbix-seo' ); ?>
                         </label>
-                        <p class="description"><?php esc_html_e( 'Injects consent defaults before any GA4 script loads. Consent state updates automatically when the visitor accepts or rejects. Requires GA4 added via Header & Footer or another snippet in the page head.', 'rankbix-seo' ); ?></p>
+                        <p class="description"><?php esc_html_e( 'Keep this on if the site uses any Google tag (Analytics, Ads, Tag Manager), however it is added. Google\'s tags then start with consent denied and switch on when the visitor accepts. With it off, Google tags added outside Rank Bix (Tag Manager, Site Kit, page builder code) run before consent, and Tag Manager tags that wait for consent never fire, even after the visitor accepts.', 'rankbix-seo' ); ?></p>
                     </td>
                 </tr>
                 <tr>

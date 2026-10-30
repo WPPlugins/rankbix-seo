@@ -108,6 +108,7 @@ class RankBixSEO_Breadcrumbs {
 			// ---- Hierarchical page ----
 			} elseif ( $post->post_parent ) {
 				foreach ( array_reverse( get_post_ancestors( $post ) ) as $anc_id ) {
+					if ( 'publish' !== get_post_status( $anc_id ) ) continue; // no link to a private or draft parent
 					$trail[] = [
 						'name' => get_the_title( $anc_id ) ?: __( 'Untitled', 'rankbix-seo' ),
 						'url'  => (string) get_permalink( $anc_id ),
@@ -151,6 +152,11 @@ class RankBixSEO_Breadcrumbs {
 				'url'  => null,
 			];
 
+		} elseif ( is_home() ) {
+			// The posts page of a site with a static front page (for example /blog/).
+			$blog_id = (int) get_option( 'page_for_posts', 0 );
+			$trail[] = [ 'name' => $blog_id ? get_the_title( $blog_id ) : __( 'Blog', 'rankbix-seo' ), 'url' => null ];
+
 		} elseif ( is_post_type_archive() ) {
 			$pt_obj  = get_queried_object();
 			$trail[] = [
@@ -192,6 +198,14 @@ class RankBixSEO_Breadcrumbs {
 		} elseif ( is_author() ) {
 			$author  = get_queried_object();
 			$trail[] = [ 'name' => $author->display_name ?? get_the_author(), 'url' => null ];
+		}
+
+		// Page 2 onwards of an archive: the archive links back to page 1, then "Page 2".
+		$paged = (int) get_query_var( 'paged' );
+		if ( ! is_singular() && $paged > 1 && count( $trail ) > 1 && null === $trail[ count( $trail ) - 1 ]['url'] ) {
+			$trail[ count( $trail ) - 1 ]['url'] = get_pagenum_link( 1, false );
+			/* translators: %d: page number. */
+			$trail[] = [ 'name' => sprintf( __( 'Page %d', 'rankbix-seo' ), $paged ), 'url' => null ];
 		}
 
 		/**

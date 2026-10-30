@@ -54,7 +54,6 @@ class RankBixSEO_Admin {
         add_action( 'wp_ajax_rankbix_seo_set_theme',             [ $this, 'ajax_set_theme' ] );
         add_action( 'wp_ajax_rankbix_seo_reset_settings',      [ $this, 'ajax_reset_settings' ] );
         add_action( 'wp_ajax_rankbix_seo_delete_all_data',      [ $this, 'ajax_delete_all_data' ] );
-        add_action( 'wp_ajax_rankbix_seo_generate_robots',      [ $this, 'ajax_generate_robots' ] );
         add_action( 'wp_ajax_rankbix_seo_toolbar_mark', [ $this, 'ajax_toolbar_mark' ] );
         add_action( 'wp_footer',    [ $this, 'output_toolbar_mark_assets' ] );
         add_action( 'admin_footer', [ $this, 'output_toolbar_mark_assets' ] );
@@ -69,7 +68,7 @@ class RankBixSEO_Admin {
             if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) return;
             if ( $post instanceof WP_Post && 'auto-draft' === $post->post_status ) return; // "Add New" screen
             $pt = get_post_type( $post_id );
-            if ( $pt ) delete_transient( 'rankbix_seo_scores_' . sanitize_key( $pt ) );
+            if ( $pt ) delete_transient( 'rankbix_seo_scores_v2_' . sanitize_key( $pt ) );
         }, 10, 2 );
     }
 
@@ -394,25 +393,6 @@ class RankBixSEO_Admin {
             'tab'   => $guides[ $key ]['tab'] ?? '',
             'steps' => $guides[ $key ]['steps'],
         ];
-    }
-
-    public function ajax_generate_robots(): void {
-        check_ajax_referer( 'rankbix_seo_robots_file', 'nonce' );
-        if ( ! rankbix_seo_can( 'settings' ) ) {
-            wp_send_json_error( [ 'message' => __( 'Permission denied.', 'rankbix-seo' ) ] );
-        }
-        $base = "User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\n";
-        $base = apply_filters( 'robots_txt', $base, '0' !== (string) get_option( 'blog_public' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WP core hook name.
-        $custom = trim( (string) get_option( 'rankbix_seo_robots_extra', '' ) );
-        $content = rtrim( $base ) . ( '' !== $custom ? "\n\n" . $custom : '' ) . "\n";
-        $existed = file_exists( ABSPATH . 'robots.txt' );
-        if ( false === file_put_contents( ABSPATH . 'robots.txt', $content ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- robots.txt must live at the site root, not in the uploads dir.
-            wp_send_json_error( [ 'message' => __( 'Could not write robots.txt. Check file-system permissions.', 'rankbix-seo' ) ] );
-        }
-        $msg = $existed
-            ? __( 'robots.txt updated.', 'rankbix-seo' )
-            : __( 'robots.txt created.', 'rankbix-seo' );
-        wp_send_json_success( [ 'message' => $msg ] );
     }
 
     public function ajax_delete_robots(): void {
@@ -1006,7 +986,9 @@ class RankBixSEO_Admin {
         // Breadcrumb: show post/CPT archive page in trail
         register_setting( 'rankbix_seo_group', 'rankbix_seo_breadcrumb_show_archive', [ 'sanitize_callback' => 'absint' ] );
         // Multi-line / textarea options  -  must use sanitize_textarea_field to preserve content.
-        foreach ( [ 'rankbix_seo_home_description', 'rankbix_seo_robots_extra', 'rankbix_seo_local_hours' ] as $opt ) {
+        // The whole robots.txt (Robots & Indexing tab). The old extra-rules option is no longer saved from the form.
+        register_setting( 'rankbix_seo_group', RankBixSEO_Robots::OPTION, [ 'sanitize_callback' => [ 'RankBixSEO_Robots', 'sanitize' ] ] );
+        foreach ( [ 'rankbix_seo_home_description', 'rankbix_seo_local_hours' ] as $opt ) {
             register_setting( 'rankbix_seo_group', $opt, [ 'sanitize_callback' => 'sanitize_textarea_field' ] );
         }
 
@@ -1036,7 +1018,7 @@ class RankBixSEO_Admin {
         }
 
         // Large texts read only for /llms.txt, /robots.txt and this screen: not loaded on every request.
-        $big_options = [ 'rankbix_seo_llmstxt_content', 'rankbix_seo_robots_extra' ];
+        $big_options = [ 'rankbix_seo_llmstxt_content', 'rankbix_seo_robots_extra', 'rankbix_seo_robots_txt' ];
         add_filter( 'wp_default_autoload_value', static fn( $autoload, $option ) => in_array( $option, $big_options, true ) ? false : $autoload, 10, 2 );
         if ( function_exists( 'wp_set_option_autoload' ) ) {
             $alloptions = wp_load_alloptions();
@@ -1093,7 +1075,10 @@ class RankBixSEO_Admin {
         }
         // Automation settings.
         register_setting( 'rankbix_seo_group', 'rankbix_seo_thin_content_words', [ 'sanitize_callback' => 'absint' ] );
-        register_setting( 'rankbix_seo_group', 'rankbix_seo_llmstxt_content', [ 'sanitize_callback' => 'wp_kses_post' ] );
+        // llms.txt is Markdown, not HTML: save it as plain text, so a quote line ("> ...") is not stored as "&gt; ...".
+        register_setting( 'rankbix_seo_group', 'rankbix_seo_llmstxt_content', [ 'sanitize_callback' => static function ( $v ) {
+            return html_entity_decode( sanitize_textarea_field( (string) $v ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+        } ] );
 
         // Title/description templates  -  registered here (admin_init) so options.php saves them correctly.
         $tpl_post_types = get_post_types( [ 'public' => true, '_builtin' => false ] ) + [ 'post' => 'post', 'page' => 'page' ];
@@ -1554,7 +1539,7 @@ class RankBixSEO_Admin {
     }
 
     private function get_seo_score_counts( string $pt ): array {
-        $key    = 'rankbix_seo_scores_' . sanitize_key( $pt );
+        $key    = 'rankbix_seo_scores_v2_' . sanitize_key( $pt );
         $cached = get_transient( $key );
         if ( false !== $cached && is_array( $cached ) && isset( $cached['scored'] ) ) {
             return $cached;
@@ -1562,6 +1547,7 @@ class RankBixSEO_Admin {
         $ids = get_posts( [
             'post_type'      => $pt,
             'post_status'    => 'publish',
+            'has_password'   => false,
             'posts_per_page' => 500,
             'fields'         => 'ids',
             'no_found_rows'  => true,
@@ -1581,16 +1567,12 @@ class RankBixSEO_Admin {
         return $counts;
     }
 
-    /** Content post types the dashboard scores: public, shown in menus, enabled for the SEO box. */
+    /** Post types the dashboard scores: the shared list used by every score and report (RankBixSEO_Indexing). */
     private function dash_post_types(): array {
-        $pts = get_post_types( [ 'public' => true, 'show_ui' => true, 'show_in_nav_menus' => true ], 'objects' );
-        foreach ( [ 'attachment', 'product_variation', 'elementor_library', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_block', 'bricks_template', 'ct_template', 'fl-builder-template', 'breakdance_template', 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page', 'jet-popup' ] as $excl ) {
-            unset( $pts[ $excl ] );
-        }
-        $enabled = get_option( 'rankbix_seo_enabled_post_types' );
-        $enabled = is_array( $enabled ) ? $enabled : array_values( get_post_types( [ 'public' => true ] ) );
-        foreach ( array_keys( $pts ) as $k ) {
-            if ( ! in_array( $k, $enabled, true ) ) unset( $pts[ $k ] );
+        $pts = [];
+        foreach ( RankBixSEO_Indexing::scored_post_types() as $name ) {
+            $obj = get_post_type_object( $name );
+            if ( $obj ) $pts[ $name ] = $obj;
         }
         return $pts;
     }
@@ -2097,15 +2079,7 @@ class RankBixSEO_Admin {
         <?php
         /* ── SEO Scores widget (hidden when Pro active - merged into pro card) ── */
         if ( ! class_exists( 'RankBixPro_ContentAI' ) ) :
-        $rbs_sc_pts = get_post_types( [ 'public' => true, 'show_ui' => true, 'show_in_nav_menus' => true ], 'objects' );
-        foreach ( [ 'attachment', 'product_variation', 'elementor_library', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_block', 'bricks_template', 'ct_template', 'fl-builder-template', 'breakdance_template', 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page', 'jet-popup' ] as $rbs_sc_excl ) {
-            unset( $rbs_sc_pts[ $rbs_sc_excl ] );
-        }
-        $rbs_sc_enabled = get_option( 'rankbix_seo_enabled_post_types' );
-        $rbs_sc_enabled = is_array( $rbs_sc_enabled ) ? $rbs_sc_enabled : array_values( get_post_types( [ 'public' => true ] ) );
-        foreach ( array_keys( $rbs_sc_pts ) as $rbs_sc_k ) {
-            if ( ! in_array( $rbs_sc_k, $rbs_sc_enabled, true ) ) unset( $rbs_sc_pts[ $rbs_sc_k ] );
-        }
+        $rbs_sc_pts = $this->dash_post_types(); // same post types as every score and report
         $rbs_sc_pt  = array_key_first( $rbs_sc_pts ) ?? 'post';
         $rbs_sc     = $this->get_seo_score_counts( $rbs_sc_pt );
         $rbs_sc_tot = $rbs_sc['total'];
@@ -2483,6 +2457,8 @@ class RankBixSEO_Admin {
                 <code class="rankbix-seo-codevar">%year%</code>
                 <code class="rankbix-seo-codevar">%excerpt%</code>
                 <code class="rankbix-seo-codevar">%term_title%</code>
+                <code class="rankbix-seo-codevar">%page%</code>
+                <br><?php esc_html_e( 'Page 2 onwards of a list gets "Page 2 of 5" before the site name automatically; use %page% to place it yourself.', 'rankbix-seo' ); ?>
                 </p>
                 <div class="rankbix-seo-grid-2">
                 <?php
@@ -2900,31 +2876,18 @@ class RankBixSEO_Admin {
         <!-- ROBOTS & INDEXING TAB -->
         <div id="tab-robots" class="rankbix-seo-panel">
             <?php if ( rankbix_seo_module( 'robots' ) ) :
-                $rbx_robots_extra = (string) get_option( 'rankbix_seo_robots_extra', '' );
+                $rbx_editor_text  = RankBixSEO_Robots::editor_text();
+                $rbx_default_text = RankBixSEO_Robots::default_rules();
                 $rbx_phys_exists  = file_exists( ABSPATH . 'robots.txt' );
-                $rbx_site_host    = (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST );
-                $rbx_sitemap_on   = rankbix_seo_module( 'sitemap' );
-                $rbx_sitemap_url  = $rbx_sitemap_on ? home_url( '/sitemap_index.xml' ) : null;
-                $rbx_nonce        = wp_create_nonce( 'rankbix_seo_robots_file' );
+                $rbx_public       = '0' !== (string) get_option( 'blog_public' );
+                $rbx_site_host    = (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST );                $rbx_nonce        = wp_create_nonce( 'rankbix_seo_robots_file' );
+                $rbx_file_raw     = $rbx_phys_exists ? (string) file_get_contents( ABSPATH . 'robots.txt' ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file
+                // What /robots.txt serves right now, built the way WordPress builds it (saved settings, not unsaved edits).
                 if ( $rbx_phys_exists ) {
-                    $rbx_file_raw   = (string) file_get_contents( ABSPATH . 'robots.txt' );
-                    $rbx_file_lines = array_values( explode( "\n", rtrim( $rbx_file_raw ) ) );
-                    $rbx_wp_n       = count( $rbx_file_lines );
+                    $rbx_served = $rbx_file_raw;
                 } else {
-                    $rbx_file_raw   = null;
-                    $rbx_file_lines = null;
-                    $rbx_wp_rules   = [
-                        [ 't' => 'cmt',   'v' => '# WordPress default rules' ],
-                        [ 't' => 'blank' ],
-                        [ 't' => 'dir',   'k' => 'User-agent', 'v' => '*' ],
-                        [ 't' => 'dir',   'k' => 'Disallow',   'v' => '/wp-admin/' ],
-                        [ 't' => 'dir',   'k' => 'Allow',       'v' => '/wp-admin/admin-ajax.php' ],
-                    ];
-                    if ( $rbx_sitemap_url ) {
-                        $rbx_wp_rules[] = [ 't' => 'blank' ];
-                        $rbx_wp_rules[] = [ 't' => 'dir', 'k' => 'Sitemap', 'v' => esc_url( $rbx_sitemap_url ) ];
-                    }
-                    $rbx_wp_n = count( $rbx_wp_rules );
+                    $rbx_served = $rbx_default_text; // what do_robots() starts from, public or not
+                    $rbx_served = (string) apply_filters( 'robots_txt', $rbx_served, $rbx_public ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WP core hook name.
                 }
             ?>
             <div class="rankbix-seo-card rbx-rtxt-card">
@@ -2932,8 +2895,17 @@ class RankBixSEO_Admin {
                 <?php if ( $rbx_phys_exists ) : ?>
                 <div class="rbx-rtxt-notice">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                    <?php esc_html_e( 'A physical robots.txt file was found in your site root. WordPress rules are ignored while the file exists.', 'rankbix-seo' ); ?>
-                    <a href="<?php echo esc_url( home_url( '/robots.txt' ) ); ?>" target="_blank"><?php esc_html_e( 'View file', 'rankbix-seo' ); ?> &rarr;</a>
+                    <span><?php esc_html_e( 'A robots.txt file in your site root is served instead of these rules, so changes here have no effect while it exists. Copy its rules into the editor, save, then delete the file.', 'rankbix-seo' ); ?></span>
+                    <span class="rbx-rtxt-notice-actions">
+                        <button type="button" class="rbx-rtxt-action-btn" onclick="rbxRtxtCopyFile()"><?php esc_html_e( 'Copy file into editor', 'rankbix-seo' ); ?></button>
+                        <button type="button" class="rbx-rtxt-action-btn rbx-rtxt-action-btn--danger" onclick="rbxRtxtDeleteFile()"><?php esc_html_e( 'Delete file', 'rankbix-seo' ); ?></button>
+                    </span>
+                </div>
+                <?php elseif ( ! $rbx_public ) : ?>
+                <div class="rbx-rtxt-notice">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <span><?php esc_html_e( '"Discourage search engines from indexing this site" is on in Settings > Reading, so these rules are not used. WordPress serves its default rules and asks search engines not to index every page.', 'rankbix-seo' ); ?></span>
+                    <a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>"><?php esc_html_e( 'Reading settings', 'rankbix-seo' ); ?> &rarr;</a>
                 </div>
                 <?php endif; ?>
 
@@ -2957,66 +2929,10 @@ class RankBixSEO_Admin {
                 <!-- ── EDITOR view ── -->
                 <div class="rbx-rtxt-view rbx-rtxt-view--on" id="rbx-rtxt-view-editor" role="tabpanel" aria-labelledby="rbx-rtxt-btn-editor">
 
-                    <div class="rbx-rtxt-sec-lbl">
-                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                        <?php echo $rbx_phys_exists ? esc_html__( 'Physical file content', 'rankbix-seo' ) : esc_html__( 'WordPress-managed rules', 'rankbix-seo' ); ?>
-                        <span class="rbx-rtxt-sec-sub"><?php esc_html_e( '(read-only)', 'rankbix-seo' ); ?></span>
-                    </div>
-
-                    <div class="rbx-rtxt-code-locked" style="counter-reset:rbxrln">
-                        <?php if ( $rbx_phys_exists ) :
-                            foreach ( $rbx_file_lines as $fline ) :
-                                $ft = ltrim( $fline );
-                                if ( $ft === '' ) : ?>
-                                    <div class="rbx-rtxt-cl"><span class="rbx-rtxt-tok rbx-rtxt-tok--blank">·</span></div>
-                                <?php elseif ( isset( $ft[0] ) && $ft[0] === '#' ) : ?>
-                                    <div class="rbx-rtxt-cl"><span class="rbx-rtxt-tok rbx-rtxt-tok--cmt"><?php echo esc_html( $fline ); ?></span></div>
-                                <?php else :
-                                    $fci  = strpos( $fline, ':' );
-                                    $fkey = false !== $fci ? strtolower( trim( substr( $fline, 0, $fci ) ) ) : '';
-                                    $fval = false !== $fci ? trim( substr( $fline, $fci + 1 ) ) : $fline;
-                                    $fvc  = '';
-                                    if ( 'disallow' === $fkey )    $fvc = 'rbx-rtxt-tok--disallow';
-                                    elseif ( 'allow' === $fkey )   $fvc = 'rbx-rtxt-tok--allow';
-                                    elseif ( 'sitemap' === $fkey ) $fvc = 'rbx-rtxt-tok--url';
-                                    ?>
-                                    <div class="rbx-rtxt-cl">
-                                        <?php if ( false !== $fci ) : ?>
-                                        <span class="rbx-rtxt-tok rbx-rtxt-tok--key"><?php echo esc_html( trim( substr( $fline, 0, $fci ) ) ); ?>:</span>&nbsp;<span class="rbx-rtxt-tok <?php echo esc_attr( $fvc ); ?>"><?php echo esc_html( $fval ); ?></span>
-                                        <?php else : ?>
-                                        <span class="rbx-rtxt-tok"><?php echo esc_html( $fline ); ?></span>
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endif;
-                            endforeach;
-                        else :
-                            foreach ( $rbx_wp_rules as $r ) :
-                                if ( $r['t'] === 'blank' ) : ?>
-                                    <div class="rbx-rtxt-cl"><span class="rbx-rtxt-tok rbx-rtxt-tok--blank">·</span></div>
-                                <?php elseif ( $r['t'] === 'cmt' ) : ?>
-                                    <div class="rbx-rtxt-cl"><span class="rbx-rtxt-tok rbx-rtxt-tok--cmt"><?php echo esc_html( $r['v'] ); ?></span></div>
-                                <?php else :
-                                    $rbx_vc = '';
-                                    if ( $r['k'] === 'Disallow' ) $rbx_vc = 'rbx-rtxt-tok--disallow';
-                                    elseif ( $r['k'] === 'Allow' ) $rbx_vc = 'rbx-rtxt-tok--allow';
-                                    elseif ( $r['k'] === 'Sitemap' ) $rbx_vc = 'rbx-rtxt-tok--url';
-                                    ?>
-                                    <div class="rbx-rtxt-cl"><span class="rbx-rtxt-tok rbx-rtxt-tok--key"><?php echo esc_html( $r['k'] ); ?>:</span>&nbsp;<span class="rbx-rtxt-tok <?php echo esc_attr( $rbx_vc ); ?>"><?php echo esc_html( $r['v'] ); ?></span></div>
-                                <?php endif;
-                            endforeach;
-                        endif; ?>
-                    </div>
-
-                    <div class="rbx-rtxt-sep">
-                        <div class="rbx-rtxt-sep-line"></div>
-                        <span class="rbx-rtxt-sep-txt"><?php esc_html_e( 'your custom rules \342\206\223', 'rankbix-seo' ); ?></span>
-                        <div class="rbx-rtxt-sep-line"></div>
-                    </div>
-
                     <div class="rbx-rtxt-sec-lbl rbx-rtxt-sec-lbl--edit">
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                        <?php esc_html_e( 'Custom rules', 'rankbix-seo' ); ?>
-                        <span class="rbx-rtxt-sec-sub"><?php esc_html_e( '(saved in plugin settings)', 'rankbix-seo' ); ?></span>
+                        <?php esc_html_e( 'robots.txt rules', 'rankbix-seo' ); ?>
+                        <span class="rbx-rtxt-sec-sub"><?php esc_html_e( '(the whole file; leave it empty to use the WordPress default)', 'rankbix-seo' ); ?></span>
                     </div>
 
                     <div class="rbx-rtxt-ta-area">
@@ -3024,36 +2940,31 @@ class RankBixSEO_Admin {
                         <textarea
                             class="rbx-rtxt-ta"
                             id="rbx-rtxt-ta"
-                            name="rankbix_seo_robots_extra"
+                            name="<?php echo esc_attr( RankBixSEO_Robots::OPTION ); ?>"
                             spellcheck="false"
                             autocomplete="off"
                             autocorrect="off"
                             autocapitalize="off"
-                            placeholder="# <?php esc_attr_e( 'e.g.', 'rankbix-seo' ); ?>&#10;User-agent: GPTBot&#10;Disallow: /"
-                        ><?php echo esc_textarea( $rbx_robots_extra ); ?></textarea>
+                            placeholder="<?php echo esc_attr( $rbx_default_text ); ?>"
+                        ><?php echo esc_textarea( $rbx_editor_text ); ?></textarea>
                     </div>
 
                     <div class="rbx-rtxt-foot">
                         <span class="rbx-rtxt-stats" id="rbx-rtxt-stats">&nbsp;</span>
                         <div class="rbx-rtxt-actions">
-                            <?php if ( $rbx_phys_exists ) : ?>
-                            <button type="button" class="rbx-rtxt-action-btn" onclick="rbxRtxtRegenerate()">
+                            <button type="button" class="rbx-rtxt-action-btn" onclick="rbxRtxtReset()">
                                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.59"/></svg>
-                                <?php esc_html_e( 'Regenerate file', 'rankbix-seo' ); ?>
+                                <?php esc_html_e( 'Reset to WordPress default', 'rankbix-seo' ); ?>
                             </button>
-                            <button type="button" class="rbx-rtxt-action-btn rbx-rtxt-action-btn--danger" onclick="rbxRtxtDeleteFile()">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                                <?php esc_html_e( 'Delete file', 'rankbix-seo' ); ?>
-                            </button>
-                            <?php else : ?>
-                            <button type="button" class="rbx-rtxt-action-btn rbx-rtxt-action-btn--generate" onclick="rbxRtxtGenerate()">
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-                                <?php esc_html_e( 'Generate robots.txt file', 'rankbix-seo' ); ?>
-                            </button>
-                            <?php endif; ?>
                             <span class="rbx-rtxt-action-msg" id="rbx-rtxt-action-msg"></span>
                         </div>
                     </div>
+
+                    <details class="rbx-rtxt-served">
+                        <summary><?php echo $rbx_phys_exists ? esc_html__( 'What search engines see now (the physical file)', 'rankbix-seo' ) : esc_html__( 'What search engines see now', 'rankbix-seo' ); ?></summary>
+                        <pre><?php echo '' !== trim( $rbx_served ) ? esc_html( $rbx_served ) : esc_html__( '(empty file: search engines get no rules and no sitemap)', 'rankbix-seo' ); ?></pre>
+                        <p class="rbx-rtxt-served-note"><?php esc_html_e( 'Sitemap lines and the AI crawler rules from LLMs.txt are added automatically, and repeated lines are removed. Save the settings to update this.', 'rankbix-seo' ); ?></p>
+                    </details>
                 </div><!-- /editor view -->
 
                 <!-- ── TESTER view ── -->
@@ -3101,21 +3012,9 @@ class RankBixSEO_Admin {
 
             <script>
             (function(){
-                var WP_N       = <?php echo (int) $rbx_wp_n; ?>;
                 var SITE_HOST  = <?php echo wp_json_encode( $rbx_site_host ); ?>;
-                var WP_TEXT    = <?php
-                    if ( $rbx_phys_exists ) {
-                        echo wp_json_encode( $rbx_file_raw );
-                    } else {
-                        $rbx_lines = [];
-                        foreach ( $rbx_wp_rules as $r ) {
-                            if ( $r['t'] === 'blank' ) { $rbx_lines[] = ''; }
-                            elseif ( $r['t'] === 'cmt' ) { $rbx_lines[] = $r['v']; }
-                            else { $rbx_lines[] = $r['k'] . ': ' . $r['v']; }
-                        }
-                        echo wp_json_encode( implode( "\n", $rbx_lines ) );
-                    }
-                ?>;
+                var DEFAULT_TEXT = <?php echo wp_json_encode( $rbx_default_text, JSON_HEX_TAG ); ?>;
+                var FILE_TEXT    = <?php echo wp_json_encode( $rbx_file_raw, JSON_HEX_TAG ); ?>;
                 var RBX_RTXT_NONCE = <?php echo wp_json_encode( $rbx_nonce ); ?>;
                 var RBX_AJAXURL    = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>;
                 var BOTS = [
@@ -3152,9 +3051,9 @@ class RankBixSEO_Admin {
                 function updateLnos() {
                     var n = ta.value.split('\n').length;
                     var arr = [];
-                    for (var i = 0; i < n; i++) arr.push(WP_N + 1 + i);
+                    for (var i = 0; i < n; i++) arr.push(i + 1);
                     lnos.textContent = arr.join('\n');
-                    statsEl.textContent = (WP_N + n) + ' lines · ' + ta.value.length + ' chars (' + WP_N + ' managed + ' + n + ' custom)';
+                    statsEl.textContent = ta.value.trim() === '' ? 'Empty: the WordPress default rules are used' : n + ' lines · ' + ta.value.length + ' chars';
                 }
                 ta.addEventListener('input', updateLnos);
                 ta.addEventListener('scroll', function(){ lnos.scrollTop = ta.scrollTop; });
@@ -3205,7 +3104,7 @@ class RankBixSEO_Admin {
                 }
 
                 function testUrl(urlPath, agent) {
-                    var full = WP_TEXT + '\n\n' + ta.value;
+                    var full = ta.value.trim() !== '' ? ta.value : DEFAULT_TEXT; // what the editor will serve once saved
                     var groups = parseRobots(full);
                     var exact = null, wild = null;
                     groups.forEach(function(g){
@@ -3278,8 +3177,20 @@ class RankBixSEO_Admin {
                             msgEl.textContent = 'Request failed. Please try again.';
                         });
                 }
-                window.rbxRtxtGenerate   = function(){ rbxRtxtAjax('rankbix_seo_generate_robots', 'Generating…'); };
-                window.rbxRtxtRegenerate = function(){ rbxRtxtAjax('rankbix_seo_generate_robots', 'Regenerating…'); };
+                window.rbxRtxtReset = function(){
+                    if (ta.value.trim() !== '' && ta.value.trim() !== DEFAULT_TEXT.trim() && !window.confirm('Replace the rules in the editor with the WordPress default?')) return;
+                    ta.value = DEFAULT_TEXT;
+                    updateLnos();
+                    var msgEl = document.getElementById('rbx-rtxt-action-msg');
+                    if (msgEl) { msgEl.className = 'rbx-rtxt-action-msg rbx-rtxt-action-msg--ok'; msgEl.textContent = 'Default rules added. Save the settings to apply.'; }
+                };
+                window.rbxRtxtCopyFile = function(){
+                    ta.value = FILE_TEXT.trim();
+                    updateLnos();
+                    ta.focus();
+                    var msgEl = document.getElementById('rbx-rtxt-action-msg');
+                    if (msgEl) { msgEl.className = 'rbx-rtxt-action-msg rbx-rtxt-action-msg--ok'; msgEl.textContent = 'File copied into the editor. Save the settings, then delete the file.'; }
+                };
                 window.rbxRtxtDeleteFile = function(){
                     if (window.confirm('Delete the physical robots.txt file?\n\nWordPress will serve a virtual robots.txt instead.')) {
                         rbxRtxtAjax('rankbix_seo_delete_robots', 'Deleting…');
@@ -3336,7 +3247,7 @@ class RankBixSEO_Admin {
                 </div>
                 <div class="rankbix-seo-field">
                     <label class="rankbix-seo-field-label-strong"><?php esc_html_e( 'LLMs.txt Content', 'rankbix-seo' ); ?></label>
-                    <textarea id="rbs-llms-content" name="rankbix_seo_llmstxt_content" rows="8" style="font-family:monospace;font-size:12px"><?php echo esc_textarea( get_option('rankbix_seo_llmstxt_content','') ); ?></textarea>
+                    <textarea id="rbs-llms-content" name="rankbix_seo_llmstxt_content" rows="8" style="font-family:monospace;font-size:12px"><?php echo esc_textarea( html_entity_decode( (string) get_option( 'rankbix_seo_llmstxt_content', '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ); // saved before as HTML, e.g. &gt; ?></textarea>
                     <div class="desc">
                         <?php esc_html_e( 'Leave blank to use the auto-generated default. Use Markdown format.', 'rankbix-seo' ); ?>
                         <button type="button" id="rbs-llms-regen-inline" class="button-link" style="font-size:13px;margin-left:4px"><?php esc_html_e( 'Reset to default', 'rankbix-seo' ); ?></button>
@@ -3864,33 +3775,6 @@ class RankBixSEO_Admin {
         <?php
     }
 
-    private function render_tab_404_monitor(): void {
-        $monitor_on = rankbix_seo_module( '404_monitor' );
-        ?>
-        <!-- 404 MONITOR TAB  -  outside form, AJAX-only -->
-        <div id="tab-404-monitor" class="rankbix-seo-panel">
-            <?php if ( $monitor_on ) : ?>
-            <div class="rankbix-seo-card">
-                <div class="rankbix-seo-tools-header">
-                    <h3><?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?></h3>
-                    <span class="rankbix-seo-status-badge active"><?php esc_html_e( 'Active', 'rankbix-seo' ); ?></span>
-                </div>
-                <p class="rankbix-seo-note"><?php esc_html_e( 'Logs 404 errors to a dedicated table (up to 500 entries). Use the log to spot broken links and create redirects.', 'rankbix-seo' ); ?></p>
-                <a href="<?php echo esc_url( admin_url('admin.php?page=rankbix-seo-404-monitor') ); ?>" class="button button-secondary"><?php esc_html_e( 'View 404 Log →', 'rankbix-seo' ); ?></a>
-                <?php do_action( 'rankbix_seo_404_monitor_settings' ); ?>
-            </div>
-            <?php else : ?>
-            <div class="rankbix-seo-card">
-                <div class="rankbix-seo-tools-header">
-                    <h3><?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?></h3>
-                    <span class="rankbix-seo-status-badge"><?php esc_html_e( 'Inactive', 'rankbix-seo' ); ?></span>
-                </div>
-                <p class="rankbix-seo-note"><?php esc_html_e( 'Enable the 404 Monitor module in Settings → General to start logging broken page requests.', 'rankbix-seo' ); ?></p>
-            </div>
-            <?php endif; ?>
-        </div>
-        <?php
-    }
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
 
@@ -4247,6 +4131,12 @@ class RankBixSEO_Admin {
         if ( ! rankbix_seo_can( '404_monitor' ) ) return;
         self::header( 'rankbix-seo-404-monitor', __( '404 Monitor', 'rankbix-seo' ), __( 'Track broken links and missing pages on your site.', 'rankbix-seo' ) );
         $this->render_404_content();
+        // Extra logging settings (Pro adds the log limit, query string and exclude rules here).
+        if ( has_action( 'rankbix_seo_404_monitor_settings' ) ) {
+            echo '<div class="rankbix-seo-card" style="margin-top:20px">';
+            do_action( 'rankbix_seo_404_monitor_settings' );
+            echo '</div>';
+        }
         self::footer();
     }
 
@@ -4522,15 +4412,26 @@ class RankBixSEO_Admin {
 
         $table = $wpdb->prefix . 'rankbix_seo_redirects';
 
-        $raw_from = isset( $_POST['from_url'] ) ? esc_url_raw( wp_unslash( $_POST['from_url'] ) ) : '';
-        $raw_to   = isset( $_POST['to_url'] ) ? esc_url_raw( wp_unslash( $_POST['to_url'] ) ) : '';
+        // Not esc_url_raw(): it turns "old-page" into "http://old-page", which became a redirect from the homepage.
+        // The normalisers below clean the text; it is stored with $wpdb->insert() and escaped wherever it is shown.
+        $raw_from = isset( $_POST['from_url'] ) ? self::clean_redirect_input( wp_unslash( $_POST['from_url'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_redirect_input()
+        $raw_to   = isset( $_POST['to_url'] ) ? self::clean_redirect_input( wp_unslash( $_POST['to_url'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_redirect_input()
 
-        $from = $this->normalize_redirect_path( $raw_from );
+        /**
+         * Filter a redirect source before it is saved. Pro keeps a regex pattern exactly as typed.
+         *
+         * @param string $from     The source as a site path.
+         * @param string $raw_from The source as typed.
+         */
+        $from = (string) apply_filters( 'rankbix_seo_redirect_source', $this->normalize_redirect_path( $raw_from ), $raw_from );
         $to   = $this->normalize_redirect_target( $raw_to );
 
         $redirect_type_raw = isset( $_POST['redirect_type'] ) ? absint( wp_unslash( $_POST['redirect_type'] ) ) : 301;
         $redirect_type     = in_array( $redirect_type_raw, [ 301, 302, 307, 308, 410 ], true ) ? $redirect_type_raw : 301;
 
+        if ( '' === $from && '' !== $raw_from ) {
+            return [ esc_html__( 'Not saved: the source is not valid (for a regex, check the pattern and its delimiters).', 'rankbix-seo' ) ];
+        }
         // For 410 Gone there is no destination URL; all other types require one.
         if ( ! $from || ( ! $to && 410 !== $redirect_type ) ) return [];
 
@@ -4655,17 +4556,28 @@ class RankBixSEO_Admin {
      * e.g. 'https://example.com/old-page/?foo=1' → '/old-page/'
      *      '/old-page'                           → '/old-page'
      */
-    private function normalize_redirect_path( string $input ): string {
-        $input = trim( $input );
-        if ( ! $input ) return '';
+    private function normalize_redirect_path( string $input, bool $decode = true ): string {
+        $input = self::clean_redirect_input( $input );
+        if ( '' === $input ) return '';
+        // Text that is only a query or #anchor (or a regex while Pro's Advanced Redirections is off) has no path.
+        // It must not become "/": that would redirect the homepage.
+        if ( '?' === $input[0] || '#' === $input[0] ) return '';
 
-        // Strip full URL (http:// or https://) down to path only.
-        if ( preg_match( '#^https?://#i', $input ) ) {
-            $input = '/' . ltrim( wp_parse_url( $input, PHP_URL_PATH ) ?? '', '/' );
+        if ( preg_match( '#^(https?:)?//#i', $input ) ) {
+            // A full URL: its path only.
+            $input = (string) wp_parse_url( $input, PHP_URL_PATH );
+        } else {
+            // "example.com/old-page" or "www.example.com/old-page" on this site: drop the domain.
+            $host = preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+            if ( '' !== $host && preg_match( '#^(www\.)?' . preg_quote( $host, '#' ) . '(?=/|$)#i', $input, $m ) ) {
+                $input = (string) substr( $input, strlen( $m[0] ) );
+            }
         }
 
-        // Strip query string.
-        $input = strtok( $input, '?' );
+        // Strip the query string and #anchor.
+        $input = substr( $input, 0, strcspn( $input, '?#' ) );
+        // One form for "/café/" and "/caf%C3%A9/" (a browser address bar copies the second).
+        if ( $decode ) $input = rawurldecode( $input );
 
         // On subdirectory installs (e.g. /bella-duke/) the browser path always
         // starts with that prefix. Strip it so paths are stored site-relative
@@ -4685,12 +4597,26 @@ class RankBixSEO_Admin {
      * its query string and #fragment (/shop?cat=shoes stays /shop?cat=shoes).
      */
     private function normalize_redirect_target( string $input ): string {
-        $input = trim( $input );
+        $input = self::clean_redirect_input( $input );
         if ( '' === $input ) return '';
         if ( preg_match( '#^https?://#i', $input ) ) return esc_url_raw( $input );
+        if ( 0 === strpos( $input, '//' ) ) return esc_url_raw( 'https:' . $input );
+        // "www.other-site.com/page" is another site, unless it is this site's own domain.
+        $host = preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+        if ( preg_match( '#^www\.#i', $input ) && ! preg_match( '#^www\.' . preg_quote( $host, '#' ) . '(?=/|$)#i', $input ) ) {
+            return esc_url_raw( 'https://' . $input );
+        }
         $cut  = strcspn( $input, '?#' );
         $path = substr( $input, 0, $cut );
-        return $this->normalize_redirect_path( '' === $path ? '/' : $path ) . substr( $input, $cut );
+        return $this->normalize_redirect_path( '' === $path ? '/' : $path, false ) . substr( $input, $cut );
+    }
+
+    /**
+     * Typed redirect text without control characters or surrounding spaces. %XX codes and "<" are kept (a regex
+     * may use "(?<name>"); the text is stored with prepared queries and escaped wherever it is shown.
+     */
+    public static function clean_redirect_input( $input ): string {
+        return trim( (string) preg_replace( '/[\x00-\x1F\x7F]/', '', (string) $input ) );
     }
 
     /**
@@ -4727,17 +4653,22 @@ class RankBixSEO_Admin {
         return '/' . trim( $path, '/' );
     }
 
+    /** How a source path is looked up in the index: without case, like the database compares it. */
+    private static function index_key( string $path ): string {
+        return function_exists( 'mb_strtolower' ) ? mb_strtolower( $path, 'UTF-8' ) : strtolower( $path );
+    }
+
     private static function redirect_index(): array {
-        $idx = get_transient( 'rankbix_seo_redirect_index' );
+        $idx = get_transient( 'rankbix_seo_redirect_index_v2' );
         if ( is_array( $idx ) && isset( $idx['n'] ) ) return $idx;
         global $wpdb;
         $table = $wpdb->prefix . 'rankbix_seo_redirects';
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- table name is $wpdb->prefix plus a constant, no user input
         $n     = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE enabled = 1" );
-        $paths = $n <= 500 ? array_fill_keys( (array) $wpdb->get_col( "SELECT from_url FROM {$table} WHERE enabled = 1" ), 1 ) : null;
+        $paths = $n <= 500 ? array_fill_keys( array_map( [ __CLASS__, 'index_key' ], (array) $wpdb->get_col( "SELECT from_url FROM {$table} WHERE enabled = 1" ) ), 1 ) : null;
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         $idx = [ 'n' => $n, 'paths' => $paths ];
-        set_transient( 'rankbix_seo_redirect_index', $idx );
+        set_transient( 'rankbix_seo_redirect_index_v2', $idx ); // v2: lower-case keys
         return $idx;
     }
 
@@ -4766,21 +4697,27 @@ class RankBixSEO_Admin {
             $raw_path = '/' . ltrim( substr( $raw_path, strlen( $home_path ) ), '/' );
         }
 
-        $path = '/' . ltrim( $raw_path, '/' );
+        $encoded = '/' . ltrim( $raw_path, '/' );
+        $path    = rawurldecode( $encoded ); // sources are saved decoded ("/café/"); older ones may be encoded
 
         // Exact match, with the trailing-slash variant as a fallback, in one query (exact path wins).
         // PHP 7.4 compatible  -  no str_ends_with.
         $alt   = ( substr( $path, -1 ) === '/' ) ? rtrim( $path, '/' ) : $path . '/';
+        $ealt  = ( substr( $encoded, -1 ) === '/' ) ? rtrim( $encoded, '/' ) : $encoded . '/';
         $known = self::redirect_index()['paths'];
         $redirect = null;
-        if ( null === $known || isset( $known[ $path ] ) || isset( $known[ $alt ] ) ) :
+        $hit = static fn( $p ) => isset( $known[ self::index_key( $p ) ] );
+        if ( null === $known || $hit( $path ) || $hit( $alt ) || $hit( $encoded ) || $hit( $ealt ) ) :
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is $wpdb->prefix + hardcoded string, not user input
         $redirect = $wpdb->get_row(
             $wpdb->prepare(
-                "SELECT * FROM {$table} WHERE from_url IN (%s, %s) AND enabled = 1 ORDER BY from_url = %s DESC LIMIT 1",
+                "SELECT * FROM {$table} WHERE from_url IN (%s, %s, %s, %s) AND enabled = 1 ORDER BY from_url IN (%s, %s) DESC LIMIT 1",
                 $path,
                 $alt,
-                $path
+                $encoded,
+                $ealt,
+                $path,
+                $encoded
             )
         );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
@@ -4819,6 +4756,13 @@ class RankBixSEO_Admin {
         $to = preg_match( '#^https?://#i', $redirect->to_url )
             ? $redirect->to_url
             : home_url( '/' . ltrim( $redirect->to_url, '/' ) );
+
+        // A tracked link such as /old-page/?utm_source=news keeps its parameters at the destination.
+        $query = (string) wp_parse_url( $request_uri, PHP_URL_QUERY );
+        if ( '' !== $query && false === strpos( $to, '?' ) ) {
+            $hash = strpos( $to, '#' );
+            $to   = false === $hash ? $to . '?' . $query : substr( $to, 0, $hash ) . '?' . $query . substr( $to, $hash );
+        }
 
         $to = esc_url_raw( $to );
 
@@ -4913,8 +4857,8 @@ class RankBixSEO_Admin {
                 continue;
             }
             $row = str_getcsv( $line );
-            $raw_from = sanitize_text_field( $row[ $from_idx ] ?? '' );
-            $raw_to   = sanitize_text_field( $row[ $to_idx ] ?? '' );
+            $raw_from = self::clean_redirect_input( $row[ $from_idx ] ?? '' ); // not sanitize_text_field(): it removes %C3%A9 style codes
+            $raw_to   = self::clean_redirect_input( $row[ $to_idx ] ?? '' );
             $type     = $type_idx !== false ? (int) ( $row[ $type_idx ] ?? 301 ) : 301;
             $type     = in_array( $type, [ 301, 302, 307, 308, 410 ], true ) ? $type : 301;
             if ( ! $raw_from ) continue;

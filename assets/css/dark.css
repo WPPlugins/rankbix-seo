@@ -701,6 +701,22 @@ body.rbs-theme-dark .rbx-rtxt-notice {
 body.rbs-theme-dark .rbx-rtxt-notice a {
     color: #f0a43a;
 }
+body.rbs-theme-dark .rbx-rtxt-served {
+    border: 1px solid #2a3445;
+    background: #1b2230;
+}
+body.rbs-theme-dark .rbx-rtxt-served > summary {
+    color: #e8edf4;
+}
+body.rbs-theme-dark .rbx-rtxt-served pre {
+    border-top: 1px solid #2a3445;
+    background: #161c25;
+    color: #e8edf4;
+}
+body.rbs-theme-dark .rbx-rtxt-served-note {
+    color: #a3b0c2;
+    border-top: 1px solid #2a3445;
+}
 body.rbs-theme-dark .rbx-rtxt-hdr {
     border-bottom: 1px solid #2a3445;
     background: #161c25;
@@ -2312,16 +2328,6 @@ body.rbs-theme-dark .rankbix-pro-rule-badge {
     background: #16294a;
     color: #93b4ff;
 }
-body.rbs-theme-dark .rbs-toast {
-    background: #161c25;
-    color: #e8edf4;
-}
-body.rbs-theme-dark .rbs-toast--disabled .rbs-toast-icon {
-    color: #f87171;
-}
-body.rbs-theme-dark .rbs-toast-text span {
-    color: #a3b0c2;
-}
 body.rbs-theme-dark .rankbix-pro-kw-score--green {
     background: #12301f;
 }
@@ -2903,6 +2909,16 @@ body.rbs-theme-dark .rbp-missing-meta--info .rbp-missing-meta__sub {
 body.rbs-theme-dark .rbp-missing-meta--info .rbp-missing-meta__badge {
     background: #16294a;
     color: #7fb2ff;
+}
+body.rbs-theme-dark .rbs-toast {
+    background: #161c25;
+    color: #e8edf4;
+}
+body.rbs-theme-dark .rbs-toast--disabled .rbs-toast-icon {
+    color: #f87171;
+}
+body.rbs-theme-dark .rbs-toast-text span {
+    color: #a3b0c2;
 }
 
 /* from rankbix-seo-pro/pro/assets/css/rank-tracking.css */

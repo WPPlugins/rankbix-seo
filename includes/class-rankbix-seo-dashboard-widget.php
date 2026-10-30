@@ -125,12 +125,12 @@ class RankBixSEO_DashboardWidget {
     // -------------------------------------------------------------------------
 
     private function get_coverage_data(): array {
-        $cache_key = 'rankbix_seo_dw_cov_v1';
+        $cache_key = 'rankbix_seo_dw_cov_v2';
         $cached    = get_transient( $cache_key );
         if ( false !== $cached && is_array( $cached ) ) return $cached;
 
         global $wpdb;
-        $types = array_values( array_diff( get_post_types( [ 'public' => true ], 'names' ), [ 'attachment' ] ) );
+        $types = RankBixSEO_Indexing::scored_post_types(); // same posts as the dashboard and reports
         if ( empty( $types ) ) return [];
 
         $ph = implode( ',', array_fill( 0, count( $types ), '%s' ) );

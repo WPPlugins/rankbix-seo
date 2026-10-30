@@ -4,7 +4,7 @@
     var TAB_KEY    = 'rankbix_seo_tab';
     var _activeTab = '';
 
-    // Settings page tab switching — defined first so DOMContentLoaded can call it.
+    // Settings page tab switching: defined first so DOMContentLoaded can call it.
     window.rmsTab = function(id, btn) {
         document.querySelectorAll('.rankbix-seo-panel').forEach(function(p) { p.classList.remove('active'); });
         document.querySelectorAll('.rankbix-seo-tab').forEach(function(b) { b.classList.remove('active'); });
@@ -27,7 +27,7 @@
 
     document.addEventListener('DOMContentLoaded', function() {
         // URL-based nav tabs (Technical SEO, Content, Schema) use PHP to set the active
-        // class — they have no data-tab attribute. Skip JS init for those pages.
+        // class: they have no data-tab attribute. Skip JS init for those pages.
         var firstTab = document.querySelector('.rankbix-seo-tab');
         if (!firstTab || !firstTab.hasAttribute('data-tab')) return;
 

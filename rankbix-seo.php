@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.8
+ * Version:     1.2.9
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.8' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.9' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -141,6 +141,7 @@ add_filter( 'wp_kses_allowed_html', function ( array $tags, string $context ): a
 // Every redirect write clears rankbix_seo_redirect_count; the front-end redirect caches follow it.
 add_action( 'delete_transient_rankbix_seo_redirect_count', static function () {
     delete_transient( 'rankbix_seo_redirect_index' );
+    delete_transient( 'rankbix_seo_redirect_index_v2' );
     delete_transient( 'rankbix_seo_redirects_enabled' ); // older format
     delete_transient( 'rankbix_pro_redirect_patterns' );
 } );

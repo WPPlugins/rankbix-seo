@@ -54,7 +54,7 @@ class RankBixSEO_IndexNow {
         }
         $code = $urls ? $this->submit( $urls, true ) : 0;
         return add_query_arg( [
-            'rbs_indexnow' => is_wp_error( $code ) ? 'error' : (string) $code,
+            'rbs_indexnow' => is_wp_error( $code ) ? 'error' : (string) $code, // 'private': the site is not public
             'rbs_in_sent'  => count( $urls ),
             'rbs_in_skip'  => $skipped,
         ], remove_query_arg( [ 'rbs_indexnow', 'rbs_in_sent', 'rbs_in_skip' ], $redirect ) );
@@ -68,7 +68,11 @@ class RankBixSEO_IndexNow {
         $skip = absint( $_GET['rbs_in_skip'] ?? 0 );
         // phpcs:enable WordPress.Security.NonceVerification.Recommended
         $ok = in_array( $code, [ '200', '202' ], true );
-        if ( ! $sent ) {
+        if ( 'private' === $code ) {
+            $msg  = __( 'Nothing was sent to IndexNow: this site is not public (Settings > Reading discourages search engines) or is a local or development copy.', 'rankbix-seo' );
+            $sent = 0;
+            $skip = 0;
+        } elseif ( ! $sent ) {
             $msg = __( 'Nothing was submitted to IndexNow. Only published posts without a password can be submitted.', 'rankbix-seo' );
         } elseif ( $ok ) {
             /* translators: %d: number of URLs */
@@ -176,9 +180,24 @@ class RankBixSEO_IndexNow {
         $this->queue = [];
     }
 
+    /**
+     * True when this site may tell search engines about its pages: it is public (Settings > Reading) and not a
+     * local or development copy. A staging copy must not send its addresses to Bing and Yandex.
+     */
+    public static function can_submit(): bool {
+        $ok = '0' !== (string) get_option( 'blog_public', '1' ) && ! in_array( wp_get_environment_type(), [ 'local', 'development' ], true );
+        /**
+         * Filter whether IndexNow submissions are sent from this site.
+         *
+         * @param bool $ok
+         */
+        return (bool) apply_filters( 'rankbix_seo_indexnow_can_submit', $ok );
+    }
+
     public function submit( array $urls, bool $wait = false ) {
         $urls = array_slice( array_values( array_unique( $urls ) ), 0, 10000 );
         if ( ! $urls ) return 0;
+        if ( ! self::can_submit() ) return $wait ? 'private' : 0;
 
         $key  = $this->get_key();
         $host = (string) wp_parse_url( home_url(), PHP_URL_HOST );

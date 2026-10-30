@@ -102,7 +102,7 @@
       <body>
         <xsl:call-template name="page-header"/>
         <div class="rb-wrap">
-          <a class="rb-back" href="/sitemap_index.xml">&#8592; Back to Sitemap Index</a>
+          <a class="rb-back" href="sitemap_index.xml">&#8592; Back to Sitemap Index</a>
           <div class="rb-card">
             <div class="rb-summary">
               This XML Sitemap contains

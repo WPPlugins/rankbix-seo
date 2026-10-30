@@ -41,7 +41,7 @@ class RankBixSEO_OpenGraph {
         // A post's optional Social Title and Description replace the SEO ones in the social tags only.
         $post = is_singular() ? get_queried_object() : null;
         if ( $post instanceof WP_Post ) {
-            $sep     = (string) get_option( 'rankbix_seo_separator', '–' );
+            $sep     = RankBixSEO_Meta::separator();
             $og_title = trim( (string) get_post_meta( $post->ID, '_rankbix_seo_og_title', true ) );
             $og_desc  = trim( (string) get_post_meta( $post->ID, '_rankbix_seo_og_description', true ) );
             if ( '' !== $og_title ) $title = $meta->resolve_template( $og_title, $post, $sep, get_bloginfo( 'name' ) );
@@ -136,7 +136,7 @@ class RankBixSEO_OpenGraph {
                 return $this->image_data( get_post_thumbnail_id( $post ) );
             }
 
-            $first = $this->get_first_content_image( $post->post_content );
+            $first = RankBixSEO_Meta::content_locked( $post ) ? null : $this->get_first_content_image( $post->post_content );
             if ( $first ) return $first;
         }
 
