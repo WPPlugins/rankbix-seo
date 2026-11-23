@@ -4,7 +4,7 @@ Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.10
+Stable tag: 1.2.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -301,6 +301,12 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Changelog ==
 
+= 1.2.11 =
+
+**Fixes**
+
+* **Activation error** - Activating 1.2.10 on a normal (non-multisite) WordPress site stopped with "Plugin could not be activated because it triggered a fatal error". Fixed. Sites that updated from 1.2.9 without reactivating were not affected.
+
 = 1.2.10 =
 
 **Improvements**
@@ -431,6 +437,9 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.11 =
+Fixes the "Plugin could not be activated because it triggered a fatal error" message some sites saw when activating 1.2.10. Includes everything in 1.2.10. Safe to update; your settings are unchanged.
 
 = 1.2.10 =
 Recommended update. A Variables button with custom field variables, longer SEO titles allowed, Bricks support, a fairer SEO score, better alt text and many fixes, including PHP 8.4/8.5, caching and multisite. Safe to update; your settings are unchanged.
