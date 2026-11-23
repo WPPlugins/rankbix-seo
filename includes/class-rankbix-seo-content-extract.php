@@ -10,7 +10,7 @@
  *  - WPBakery / Visual Composer  (shortcodes inside post_content)
  *  - Elementor                   (_elementor_data JSON meta)
  *  - Beaver Builder              (_fl_builder_data serialised meta)
- *  - Bricks Builder              (_bricks_data / _bricks_page_elements meta)
+ *  - Bricks Builder              (_bricks_page_content_2 meta; the published page when it uses dynamic data)
  *  - Oxygen Builder              (ct_builder_shortcodes meta)
  *  - Kirki, Breakdance, Oxygen 6, Brizy, Thrive, Zion, Themify and other builders whose data cannot be read
  *    directly: the published page is read once (from admin, AJAX, cron or WP-CLI only) and the text of its
@@ -59,7 +59,7 @@ class RankBixSEO_ContentExtract {
         return (int) preg_match_all( "/[\p{L}\p{M}]+(?:['\x{2019}][\p{L}\p{M}]+)*/u", $text );
     }
 
-    public static function get( int $post_id, \WP_Post $post = null ): string {
+    public static function get( int $post_id, ?\WP_Post $post = null ): string {
         return wp_strip_all_tags( self::get_html( $post_id, $post ) );
     }
 
@@ -75,7 +75,7 @@ class RankBixSEO_ContentExtract {
      * @param WP_Post|null $post    Optional WP_Post to avoid a re-fetch.
      * @return string
      */
-    public static function get_html( int $post_id, \WP_Post $post = null ): string {
+    public static function get_html( int $post_id, ?\WP_Post $post = null ): string {
         if ( isset( self::$html_cache[ $post_id ] ) ) {
             return self::$html_cache[ $post_id ];
         }
@@ -101,6 +101,21 @@ class RankBixSEO_ContentExtract {
      * Invalidate the cache for one post (or all posts when $post_id = 0).
      * Call after saving a post if you need fresh results in the same request.
      */
+    /**
+     * The editor's unsaved content for this request's checks, so the SEO analysis follows what is being typed
+     * instead of the last saved version. Used only when that content would be read anyway (block or classic
+     * editor content with enough text); a page builder page keeps its builder content. Request memory only:
+     * nothing is cached elsewhere or saved.
+     */
+    public static function use_live_html( int $post_id, \WP_Post $post, string $html ): bool {
+        $live               = clone $post;
+        $live->post_content = $html;
+        $from_editor        = self::from_post_content( $live );
+        if ( '' === $from_editor ) return false;
+        self::$html_cache[ $post_id ] = $from_editor;
+        return true;
+    }
+
     public static function flush( int $post_id = 0 ): void {
         if ( $post_id ) {
             unset( self::$html_cache[ $post_id ] );
@@ -296,13 +311,21 @@ class RankBixSEO_ContentExtract {
      * Bricks Builder
      * ------------------------------------------------------------------ */
 
+    /** Meta keys that hold a post's own Bricks content: current Bricks first, then older versions. */
+    const BRICKS_KEYS = [ '_bricks_page_content_2', '_bricks_page_content', '_bricks_page_elements', '_bricks_data' ];
+
     /**
-     * Bricks stores its element tree in _bricks_data (or _bricks_page_elements
-     * in some versions) as a JSON-encoded or serialised array.
+     * Bricks stores its elements as a flat array (each with a parent and child ids) in _bricks_page_content_2.
+     * Text holding dynamic data tags ({post_title}, {acf_price}, {acpt_box_field}, {cf_name}...) is only known
+     * once the page is built, so such a page returns '' here and the published page is read instead
+     * (from_rendered_page()).
      */
     private static function from_bricks( int $post_id ): string {
-        $raw = get_post_meta( $post_id, '_bricks_page_elements', true )
-            ?: get_post_meta( $post_id, '_bricks_data', true );
+        $raw = '';
+        foreach ( self::BRICKS_KEYS as $key ) {
+            $raw = get_post_meta( $post_id, $key, true );
+            if ( $raw ) break;
+        }
 
         if ( ! $raw ) {
             return '';
@@ -316,7 +339,18 @@ class RankBixSEO_ContentExtract {
         $parts = [];
         self::walk_bricks( $elements, $parts );
         $html = implode( "\n", array_filter( $parts ) );
+        if ( self::has_dynamic_tags( $html ) ) return '';
         return self::is_sufficient( wp_strip_all_tags( $html ) ) ? $html : '';
+    }
+
+    /** Bricks dynamic data tags: {post_title}, {acf_price}, {acpt_box_field}, {cf_name}, {echo:my_function}... */
+    private static function has_dynamic_tags( string $html ): bool {
+        return (bool) preg_match( '/\{(?:echo:)?[a-z][a-z0-9_]*(?::[^{}\s][^{}]*)?\}/', $html );
+    }
+
+    /** The site runs the Bricks theme (or a child of it): its templates can build a post's page. */
+    private static function bricks_theme(): bool {
+        return defined( 'BRICKS_VERSION' ) || 'bricks' === get_template();
     }
 
     /** @param array<int,string> $parts */
@@ -434,6 +468,7 @@ class RankBixSEO_ContentExtract {
         '_zionbuilder_page_elements',                            // Zion Builder
         '_themify_builder_settings_json',                        // Themify Builder
         'ct_builder_json',                                       // Oxygen 4 JSON
+        '_bricks_page_content_2', '_bricks_editor_mode',         // Bricks with dynamic data (see from_bricks())
     ];
 
     /**
@@ -447,6 +482,9 @@ class RankBixSEO_ContentExtract {
         foreach ( self::RENDER_MARKERS as $key ) {
             if ( metadata_exists( 'post', $post->ID, $key ) ) { $uses_builder = true; break; }
         }
+        // On a Bricks site a template can build the whole page (for example from ACPT or ACF fields) while the
+        // post itself holds little or no text; this reader only runs when nothing else found enough text.
+        if ( ! $uses_builder && self::bricks_theme() ) $uses_builder = true;
         /**
          * Filter whether the published page is read to find the content of this post.
          *
@@ -462,6 +500,13 @@ class RankBixSEO_ContentExtract {
         $may_request = ( is_admin() || wp_doing_ajax() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) )
             && empty( $_GET[ self::RENDER_FLAG ] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only
         if ( ! $may_request || get_transient( 'rankbix_seo_render_wait_' . $post->ID ) ) return '';
+
+        // A screen that lists many posts must not wait for many page loads: a few per request, the rest on later
+        // requests (each result is kept with its post). Cron and WP-CLI have time, so they have no limit.
+        static $fetches = 0;
+        $background = wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI );
+        if ( ! $background && $fetches >= (int) apply_filters( 'rankbix_seo_render_fetch_limit', 3 ) ) return '';
+        $fetches++;
 
         $res = wp_remote_get( add_query_arg( self::RENDER_FLAG, '1', get_permalink( $post ) ), [
             'timeout'     => 10,

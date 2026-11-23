@@ -3,6 +3,18 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
     exit;
 }
 
+// Multisite: every site has its own data and its own "Delete all data on uninstall" choice, so this file runs once
+// for each site (it only cleaned the main site before). It has no functions, so including it again is safe.
+if ( is_multisite() && ! defined( 'RANKBIX_SEO_UNINSTALL_EACH_SITE' ) ) {
+    define( 'RANKBIX_SEO_UNINSTALL_EACH_SITE', true );
+    foreach ( get_sites( [ 'fields' => 'ids', 'number' => 0 ] ) as $rankbix_seo_site_id ) {
+        switch_to_blog( (int) $rankbix_seo_site_id );
+        include __FILE__;
+        restore_current_blog();
+    }
+    return;
+}
+
 // Safety gate  -  data is only wiped when the user has explicitly ticked
 // "Delete all data on uninstall" in Settings → Advanced → Data Retention
 // and saved. Default stored value is 0, so ALL existing installs are safe.
@@ -65,6 +77,7 @@ $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_pro_consent_log" );
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rankbix_rank_tracking" );
 wp_clear_scheduled_hook( 'rankbix_rt_daily' );
+wp_clear_scheduled_hook( 'rankbix_gsc_cron_refresh' );
 wp_clear_scheduled_hook( 'rankbix_pro_consent_log_cleanup' );
 wp_clear_scheduled_hook( 'rankbix_seo_ai_run_queue' );
 wp_clear_scheduled_hook( 'rankbix_seo_ai_maintenance' );
@@ -166,6 +179,8 @@ $rankbix_seo_all_options = array(
     // Pro options
     'rankbix_pro_gsc_token',
     'rankbix_pro_gsc_site',
+    'rankbix_pro_gsc_creds',      // holds the Google client secret
+    'rankbix_pro_gsc_auth_error',
     'rankbix_pro_white_label',
     'rankbix_pro_role_caps',
     'rankbix_pro_schema_templates',
@@ -208,6 +223,12 @@ foreach ( [ 'rankbix\_seo\_%', 'rankbix\_pro\_%', 'rankbix\_rt\_%', '\_transient
     }
 }
 
+// With a persistent object cache (Redis, Memcached) transients are not rows in wp_options, so the sweep above
+// misses them: delete the fixed ones by name.
+foreach ( [ 'rankbix_seo_redirect_index_v2', 'rankbix_pro_redirect_patterns', 'rankbix_pro_schema_tpl_index', 'rankbix_seo_og_default_img', 'rankbix_seo_sitemap_xml', 'rankbix_seo_sitemap_index_xml', 'rankbix_seo_sitemap_pages', 'rankbix_seo_html_sm_keys', 'rankbix_seo_cf_keys', 'rankbix_pro_dash_data_v2', 'rankbix_seo_dw_404_stats', 'rankbix_seo_dw_redirect_stats', 'rankbix_seo_rules_restored' ] as $rankbix_seo_transient ) {
+    delete_transient( $rankbix_seo_transient );
+}
+
 // Delete all Multi-location CPT posts and their meta.
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 $rankbix_seo_loc_ids = $wpdb->get_col(
@@ -219,6 +240,6 @@ foreach ( $rankbix_seo_loc_ids as $rankbix_seo_loc_id ) {
 
 // Delete physical llms.txt from WordPress root if it exists.
 $rankbix_seo_llms_file = ABSPATH . 'llms.txt';
-if ( file_exists( $rankbix_seo_llms_file ) ) {
+if ( ! is_multisite() && file_exists( $rankbix_seo_llms_file ) ) { // on multisite the file is shared and never written by Rank Bix
     wp_delete_file( $rankbix_seo_llms_file );
 }

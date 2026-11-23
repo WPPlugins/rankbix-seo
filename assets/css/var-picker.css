@@ -1,0 +1,171 @@
+/* Rank Bix SEO - "Insert variable" menu (assets/js/var-picker.js). Used in the SEO box and Settings templates. */
+
+/* The field and its button: the button sits inside the field's right edge, so it always belongs to that field. */
+.rbs-var-field {
+    position: relative;
+    width: 100%;
+}
+.rankbix-seo-field .rbs-var-field { max-width: 500px; } /* the same width cap as the other Settings fields */
+
+/* Doubled class: wins over the Settings and SEO box field rules without !important. */
+.rbs-var-field.rbs-var-field > input[type="text"],
+.rbs-var-field.rbs-var-field > textarea {
+    width: 100%;
+    max-width: none;
+    padding-right: 108px;
+    line-height: 1.5; /* "normal" cut off the "_" in %post_title% */
+}
+
+.rbs-var-btn {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    margin: 0;
+    padding: 0 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    color: #50575e;
+    background: #f6f7f7;
+    border: 1px solid #dcdcde;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.rbs-var-field--area .rbs-var-btn {
+    top: 6px;
+    transform: none;
+}
+.rbs-var-btn:hover,
+.rbs-var-btn[aria-expanded="true"] {
+    color: #135e96;
+    background: #f0f6fc;
+    border-color: #72aee6;
+}
+.rbs-var-btn:focus-visible {
+    outline: 2px solid #2271b1;
+    outline-offset: 1px;
+}
+.rbs-var-icon { flex-shrink: 0; }
+
+@media (max-width: 600px) {
+    .rbs-var-btn-text { display: none; }
+    .rbs-var-field.rbs-var-field > input[type="text"],
+    .rbs-var-field.rbs-var-field > textarea { padding-right: 44px; }
+}
+
+.rbs-var-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 100050;
+    width: 320px;
+    max-width: calc(100vw - 32px);
+    padding: 8px;
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .14);
+    box-sizing: border-box;
+}
+
+.rbs-var-search,
+.rbs-var-other-input {
+    width: 100%;
+    min-height: 30px;
+    padding: 0 8px;
+    font-size: 13px;
+    border: 1px solid #c3c4c7;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+
+.rbs-var-list {
+    max-height: 260px;
+    overflow-y: auto;
+    margin: 6px 0;
+}
+
+.rbs-var-head {
+    padding: 8px 6px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #646970;
+}
+
+.rbs-var-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 6px;
+    font-size: 13px;
+    text-align: left;
+    color: #1d2327;
+    background: none;
+    border: 0;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.rbs-var-item:hover,
+.rbs-var-item:focus {
+    background: #f0f6fc;
+    outline: none;
+}
+.rbs-var-item:focus-visible { box-shadow: 0 0 0 2px #2271b1; }
+.rbs-var-item[hidden],
+.rbs-var-head[hidden],
+.rbs-var-none[hidden] { display: none; }
+
+.rbs-var-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rbs-var-token {
+    flex-shrink: 0;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 1px 6px;
+    font-size: 11px;
+    color: #135e96;
+    background: #f0f6fc;
+    border-radius: 4px;
+}
+
+.rbs-var-none {
+    padding: 10px 6px;
+    font-size: 13px;
+    color: #646970;
+}
+
+.rbs-var-other {
+    display: flex;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid #f0f0f1;
+}
+.rbs-var-other .button { flex-shrink: 0; }
+
+.rbs-var-help {
+    margin: 6px 2px 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #646970;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .rbs-var-menu { animation: rbs-var-in .12s ease-out; }
+    @keyframes rbs-var-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+}

@@ -17,8 +17,12 @@ class RankBixSEO_Duplicate {
     const OPTION_STATUS      = 'rankbix_seo_duplicate_status';
     const OPTION_REDIRECT    = 'rankbix_seo_duplicate_redirect';
     const OPTION_LINK_TITLE  = 'rankbix_seo_duplicate_link_title';
-    const OPTION_PREFIX      = 'rankbix_seo_duplicate_title_prefix';
-    const OPTION_SUFFIX      = 'rankbix_seo_duplicate_title_suffix';
+    // The keys the settings screen saves. The module used to read the *_title_* keys instead, so the prefix
+    // and suffix set there were ignored and copies kept the original's exact title.
+    const OPTION_PREFIX      = 'rankbix_seo_duplicate_prefix';
+    const OPTION_SUFFIX      = 'rankbix_seo_duplicate_suffix';
+    const LEGACY_PREFIX      = 'rankbix_seo_duplicate_title_prefix';
+    const LEGACY_SUFFIX      = 'rankbix_seo_duplicate_title_suffix';
     const OPTION_COPY_META     = 'rankbix_seo_duplicate_copy_meta';
     const OPTION_COPY_SEO_META = 'rankbix_seo_duplicate_copy_seo_meta';
     const OPTION_COPY_TAX      = 'rankbix_seo_duplicate_copy_taxonomies';
@@ -26,9 +30,23 @@ class RankBixSEO_Duplicate {
     const OPTION_COPY_SLUG   = 'rankbix_seo_duplicate_copy_slug';
 
     /**
+     * Defaults shared by this module, the settings screen and plugin activation (rankbix-seo.php), so all three
+     * always agree. Activation saves these on a new site; the others only matter where an option is missing.
+     */
+    const DEFAULT_ROLES      = array( 'administrator' );
+    const DEFAULT_LOCATIONS  = array( 'row_actions', 'admin_bar' ); // the admin bar item has always shown by default
+    const DEFAULT_POST_TYPES = array( 'post', 'page' );
+    const DEFAULT_SUFFIX     = 'Copy';
+    const DEFAULT_KEEP_AUTHOR = 0; // a copy belongs to the person who made it
+
+    /**
      * Constructor.
      */
+    /** The running instance, for the Rank Bix admin bar group (see admin_bar_url()). */
+    private static $instance = null;
+
     public function __construct() {
+        self::$instance = $this;
         add_action( 'admin_init', array( $this, 'register_settings' ) );
         add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
         add_filter( 'post_row_actions', array( $this, 'add_row_action' ), 10, 2 );
@@ -36,6 +54,42 @@ class RankBixSEO_Duplicate {
         add_action( 'post_submitbox_misc_actions', array( $this, 'add_editor_link' ) );
         add_action( 'admin_post_rankbix_seo_duplicate_post', array( $this, 'handle_duplicate_request' ) );
         add_action( 'admin_notices', array( $this, 'show_duplicate_notice' ) );
+        // The block editor had no link: only the classic publish box had one. The admin bar link is the
+        // Duplicate item in the Rank Bix SEO admin bar group (RankBixSEO_Admin), which uses admin_bar_url().
+        add_action( 'enqueue_block_editor_assets', array( $this, 'block_editor_link' ) );
+    }
+
+    /**
+     * The duplicate URL for the admin bar, or '' when the "Admin bar" location is off or this user may not copy
+     * the post. One set of rules for every Duplicate link (the admin bar item used to have its own).
+     */
+    public static function admin_bar_url( WP_Post $post ): string {
+        $self = self::$instance;
+        if ( ! $self || ! in_array( 'admin_bar', $self->get_link_locations(), true ) || ! $self->can_duplicate( $post ) ) {
+            return '';
+        }
+        return $self->get_duplicate_url( $post->ID );
+    }
+
+    /**
+     * Duplicate button in the block editor's Summary panel (the classic publish box hook does not run there).
+     */
+    public function block_editor_link(): void {
+        $post = get_post();
+        if ( ! $post instanceof WP_Post || 'auto-draft' === $post->post_status
+            || ! in_array( 'editor', $this->get_link_locations(), true ) || ! $this->can_duplicate( $post ) ) {
+            return;
+        }
+        wp_register_script( 'rankbix-seo-duplicate-editor', '', array( 'wp-plugins', 'wp-element', 'wp-components', 'wp-edit-post' ), RANKBIX_SEO_VERSION, true );
+        wp_enqueue_script( 'rankbix-seo-duplicate-editor' );
+        wp_add_inline_script(
+            'rankbix-seo-duplicate-editor',
+            '(function(wp,d){if(!wp||!wp.plugins)return;var el=wp.element.createElement,'
+            . 'Info=(wp.editor&&wp.editor.PluginPostStatusInfo)||(wp.editPost&&wp.editPost.PluginPostStatusInfo);if(!Info)return;'
+            . 'wp.plugins.registerPlugin("rankbix-seo-duplicate",{render:function(){return el(Info,null,'
+            . 'el(wp.components.Button,{variant:"secondary",href:d.url},d.label));}});})(window.wp,'
+            . wp_json_encode( array( 'url' => $this->get_duplicate_url( $post->ID ), 'label' => $this->get_link_title() ) ) . ');'
+        );
     }
 
     /**
@@ -102,41 +156,6 @@ class RankBixSEO_Duplicate {
     }
 
     /**
-     * Add duplicate link to admin bar.
-     *
-     * @param WP_Admin_Bar $admin_bar Admin bar object.
-     */
-    public function add_admin_bar_link( WP_Admin_Bar $admin_bar ): void {
-        if ( ! is_admin_bar_showing() || ! in_array( 'admin_bar', $this->get_link_locations(), true ) ) {
-            return;
-        }
-
-        $post = null;
-        if ( is_admin() ) {
-            $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-            if ( $screen && 'post' === $screen->base ) {
-                $post_id = isset( $_GET['post'] ) ? absint( wp_unslash( $_GET['post'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-                $post    = $post_id ? get_post( $post_id ) : null;
-            }
-        } else {
-            $post = get_queried_object();
-        }
-
-        if ( ! $post instanceof WP_Post || ! $this->can_duplicate( $post ) ) {
-            return;
-        }
-
-        $admin_bar->add_node(
-            array(
-                'id'    => 'rankbix-seo-duplicate-post',
-                'title' => esc_html( $this->get_link_title() ),
-                'href'  => esc_url( $this->get_duplicate_url( $post->ID ) ),
-                'meta'  => array( 'class' => 'rankbix-seo-duplicate-admin-bar' ),
-            )
-        );
-    }
-
-    /**
      * Handle duplicate request.
      */
     public function handle_duplicate_request(): void {
@@ -168,7 +187,7 @@ class RankBixSEO_Duplicate {
         $pto        = get_post_type_object( $post->post_type );
         // Keep the original author only when this user may edit other people's posts of this type;
         // otherwise the copy belongs to whoever made it.
-        $keep       = get_option( self::OPTION_COPY_AUTHOR, 1 )
+        $keep       = get_option( self::OPTION_COPY_AUTHOR, self::DEFAULT_KEEP_AUTHOR )
             && ( (int) $post->post_author === get_current_user_id() || ( $pto && current_user_can( $pto->cap->edit_others_posts ) ) );
         $new_author = $keep ? (int) $post->post_author : get_current_user_id();
         $new_title  = $this->build_duplicate_title( $post->post_title );
@@ -206,6 +225,13 @@ class RankBixSEO_Duplicate {
             $this->copy_meta( $post->ID, $new_post_id );
         }
 
+        // A copy published straight away is an exact duplicate of a live page, so it is kept out of search
+        // results until it is changed (the SEO box shows the box ticked). A draft is not public, so it is left
+        // alone: before, every copy was noindexed and stayed hidden from Google after it was edited and published.
+        if ( ! get_option( self::OPTION_COPY_SEO_META, 0 ) && 'publish' === $post_data['post_status'] ) {
+            update_post_meta( $new_post_id, '_rankbix_seo_noindex', '1' );
+        }
+
         /**
          * Fires after RankBix SEO duplicates a post.
          *
@@ -221,7 +247,10 @@ class RankBixSEO_Duplicate {
      * Copy taxonomies.
      */
     private function copy_taxonomies( int $from_id, int $to_id, string $post_type ): void {
-        $taxonomies = get_object_taxonomies( $post_type );
+        // Polylang keeps translation groups as terms: a copy must not join the original's group (it would
+        // become a second translation in the same language). Its language ("language") is still copied.
+        $skip_tax   = (array) apply_filters( 'rankbix_seo_duplicate_skip_taxonomies', array( 'post_translations' ), $post_type );
+        $taxonomies = array_diff( get_object_taxonomies( $post_type ), $skip_tax );
         foreach ( $taxonomies as $taxonomy ) {
             $terms = wp_get_object_terms( $from_id, $taxonomy, array( 'fields' => 'ids' ) );
             if ( ! is_wp_error( $terms ) ) {
@@ -236,7 +265,18 @@ class RankBixSEO_Duplicate {
     private function copy_meta( int $from_id, int $to_id ): void {
         $meta = get_post_meta( $from_id );
 
-        $skip = array( '_edit_lock', '_edit_last', '_wp_old_slug' );
+        $skip = array(
+            '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date',
+            // Left by the trash on a post restored or copied from it.
+            '_wp_trash_meta_status', '_wp_trash_meta_time', '_wp_desired_post_slug',
+            '_encloseme', '_pingme',
+            // Rank Bix data about the original itself, worked out again for the copy.
+            '_rankbix_seo_score', '_rankbix_seo_words', '_rankbix_seo_rendered',
+            '_rankbix_seo_dup_title', '_rankbix_seo_dup_desc',
+            // A copy of an AI refresh draft is not that refresh: applying or discarding the refresh deletes its
+            // draft, which would then remove the copy.
+            '_rankbix_seo_refresh_of', '_rankbix_seo_ai_job',
+        );
 
         // Clear SEO fields that are unique per URL. Copying them causes duplicate
         // titles/descriptions in SERPs, keyword cannibalization, and wrong canonicals.
@@ -247,6 +287,8 @@ class RankBixSEO_Duplicate {
             '_rankbix_seo_focus_keywords_extra',
             '_rankbix_seo_canonical',
             '_rankbix_seo_cornerstone',
+            '_rankbix_seo_og_title',
+            '_rankbix_seo_og_description',
         );
 
         if ( ! get_option( self::OPTION_COPY_SEO_META, 0 ) ) {
@@ -258,6 +300,7 @@ class RankBixSEO_Duplicate {
         $skip = array_merge( $skip, array(
             '_elementor_css',          // Elementor
             '_elementor_page_assets',  // Elementor
+            '_elementor_element_cache', // Elementor rendered-element cache
             '_fl_builder_cache_ver',   // Beaver Builder
             '_bricks_page_styles',     // Bricks Builder
             'ct_css_style',            // Oxygen Builder
@@ -278,20 +321,23 @@ class RankBixSEO_Duplicate {
             }
         }
 
-        // When SEO meta is not copied, noindex the duplicate so it can't be
-        // accidentally indexed with the original's content before unique SEO is added.
-        if ( ! get_option( self::OPTION_COPY_SEO_META, 0 ) ) {
-            update_post_meta( $to_id, '_rankbix_seo_noindex', 1 );
-        }
     }
 
     /**
      * Build duplicate title.
      */
     private function build_duplicate_title( string $title ): string {
-        $prefix = (string) get_option( self::OPTION_PREFIX, '' );
-        $suffix = (string) get_option( self::OPTION_SUFFIX, ' - Copy' );
-        return trim( $prefix . $title . $suffix );
+        $prefix = self::title_part( self::OPTION_PREFIX, self::LEGACY_PREFIX, '' );
+        $suffix = self::title_part( self::OPTION_SUFFIX, self::LEGACY_SUFFIX, self::DEFAULT_SUFFIX );
+        // One space between the parts: saving the settings trims " Copy" to "Copy", which gave "TitleCopy".
+        return implode( ' ', array_filter( array( $prefix, trim( $title ), $suffix ), 'strlen' ) );
+    }
+
+    /** A prefix or suffix: the settings screen's value, else one saved under the old key, else the default. */
+    private static function title_part( string $key, string $legacy, string $default ): string {
+        $value = get_option( $key, null );
+        if ( null === $value ) $value = get_option( $legacy, $default );
+        return trim( (string) $value );
     }
 
     /**
@@ -338,7 +384,7 @@ class RankBixSEO_Duplicate {
         echo wp_kses(
             sprintf(
                 /* translators: %s: edit URL of the new draft */
-                __( 'Post duplicated. <a href="%s">Edit the new draft &rarr;</a>', 'rankbix-seo' ),
+                __( 'Copy created. <a href="%s">Edit the copy &rarr;</a>', 'rankbix-seo' ),
                 esc_url( $edit_link )
             ),
             [ 'a' => [ 'href' => [] ] ]
@@ -361,7 +407,8 @@ class RankBixSEO_Duplicate {
             return false;
         }
 
-        if ( ! in_array( $post->post_type, $this->get_enabled_post_types(), true ) ) {
+        // Media items are never copied: the copy would point at the same files, and deleting it deletes them.
+        if ( 'attachment' === $post->post_type || ! in_array( $post->post_type, $this->get_enabled_post_types(), true ) ) {
             return false;
         }
 
@@ -401,24 +448,24 @@ class RankBixSEO_Duplicate {
      * Get allowed roles.
      */
     private function get_allowed_roles(): array {
-        $roles = get_option( self::OPTION_ROLES, array( 'administrator', 'editor' ) );
-        return is_array( $roles ) ? array_values( array_filter( array_map( 'sanitize_key', $roles ) ) ) : array( 'administrator', 'editor' );
+        $roles = get_option( self::OPTION_ROLES, self::DEFAULT_ROLES );
+        return is_array( $roles ) ? array_values( array_filter( array_map( 'sanitize_key', $roles ) ) ) : self::DEFAULT_ROLES;
     }
 
     /**
      * Get enabled post types.
      */
     private function get_enabled_post_types(): array {
-        $post_types = get_option( self::OPTION_POST_TYPES, array( 'post', 'page' ) );
-        return is_array( $post_types ) ? array_values( array_filter( array_map( 'sanitize_key', $post_types ) ) ) : array( 'post', 'page' );
+        $post_types = get_option( self::OPTION_POST_TYPES, self::DEFAULT_POST_TYPES );
+        return is_array( $post_types ) ? array_values( array_filter( array_map( 'sanitize_key', $post_types ) ) ) : self::DEFAULT_POST_TYPES;
     }
 
     /**
      * Get link locations.
      */
     private function get_link_locations(): array {
-        $locations = get_option( self::OPTION_LOCATIONS, array( 'row_actions', 'editor' ) );
-        return is_array( $locations ) ? array_values( array_filter( array_map( 'sanitize_key', $locations ) ) ) : array( 'row_actions', 'editor' );
+        $locations = get_option( self::OPTION_LOCATIONS, self::DEFAULT_LOCATIONS );
+        return is_array( $locations ) ? array_values( array_filter( array_map( 'sanitize_key', $locations ) ) ) : self::DEFAULT_LOCATIONS;
     }
 
     /**
@@ -499,7 +546,7 @@ class RankBixSEO_Duplicate {
             return array();
         }
 
-        $valid = array_keys( $this->get_supported_post_types() );
+        $valid = array_diff( array_keys( $this->get_supported_post_types() ), array( 'attachment' ) );
         return array_values( array_intersect( array_map( 'sanitize_key', $post_types ), $valid ) );
     }
 

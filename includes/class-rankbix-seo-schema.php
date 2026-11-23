@@ -135,7 +135,7 @@ class RankBixSEO_Schema {
 
                 // Fall back to Article / WebPage for 'auto' and any unrecognised type.
                 if ( ! $pro_handled && $schema_type !== 'none' ) {
-                    if ( is_singular( 'post' ) ) {
+                    if ( is_singular( 'post' ) || 'article' === $schema_type ) { // an "Article" choice or rule applies to pages too
                         /**
                          * Filter the Article schema array for the current post.
                          *

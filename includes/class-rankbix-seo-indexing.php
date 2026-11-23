@@ -63,7 +63,7 @@ final class RankBixSEO_Indexing {
      * @return array{0: int, 1: bool}
      */
     /** Page builders keep their content in these fields, which may change without a new modified date. */
-    const BUILDER_KEYS = [ '_elementor_data', '_fl_builder_data', '_bricks_page_elements', '_bricks_data', 'ct_builder_shortcodes' ];
+    const BUILDER_KEYS = [ '_elementor_data', '_fl_builder_data', '_bricks_page_content_2', '_bricks_page_elements', '_bricks_data', 'ct_builder_shortcodes' ];
 
     /** Forget a saved word count when a page builder saves new content. */
     public static function init(): void {

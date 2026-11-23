@@ -13,6 +13,13 @@ final class RankBixSEO_Settings_Transfer {
     const NONCE  = 'rankbix_seo_settings_transfer';
     const FORMAT = 'rankbix-seo-settings';
 
+    /** True while an import saves settings (sanitizers that keep the saved value when a form field is missing use it). */
+    private static $importing = false;
+
+    public static function importing(): bool {
+        return self::$importing;
+    }
+
     public static function init(): void {
         add_action( 'admin_post_rankbix_seo_export_settings', [ __CLASS__, 'export' ] );
         add_action( 'admin_post_rankbix_seo_import_settings', [ __CLASS__, 'import' ] );
@@ -23,7 +30,7 @@ final class RankBixSEO_Settings_Transfer {
     public static function transferable( string $name ): bool {
         if ( ! preg_match( '/^rankbix_(seo|pro)_[a-z0-9_-]+$/', $name ) ) return false;
         $skip = '/(_key$|license|token|secret|password|oauth|^rankbix_pro_gsc_|_results$|_history$|_snapshot$|_last$|_last_checked$'
-              . '|_ready$|_version$|_db$|_db_v\d+$|_v\d*$|missing_options|onboarding|tour_|pa_last|_scan|_queue|_cache)/';
+              . '|_ready$|_version$|_db$|_db_v\d+$|_v\d*$|missing_options|onboarding|tour_|pa_last|_scan|_queue|_cache|_detected$)/'; // _detected: this site's cookie scan
         $skip_names = [
             'rankbix_seo_og_default_image',    // media ID, different on every site
             'rankbix_seo_org_logo',            // media ID
@@ -95,24 +102,7 @@ final class RankBixSEO_Settings_Transfer {
             self::done( $back, 'invalid' );
         }
 
-        // Header and footer code runs on every page, so only users who may post raw HTML can import it.
-        $raw_html = current_user_can( 'unfiltered_html' );
-        $imported = 0;
-        $skipped  = 0;
-        foreach ( $data['options'] as $name => $value ) {
-            $name = (string) $name;
-            if ( ! self::transferable( $name ) || ( ! $raw_html && 0 === strpos( $name, 'rankbix_seo_hf_' ) ) ) {
-                $skipped++;
-                continue;
-            }
-            if ( is_object( $value ) ) {
-                $skipped++;
-                continue;
-            }
-            // update_option() runs each setting's own sanitize callback, the same as saving the form.
-            update_option( $name, $value );
-            $imported++;
-        }
+        [ $imported, $skipped ] = self::apply( $data );
 
         // Modules may have been switched on: rebuild rewrite rules and cached values on the next admin page.
         delete_option( 'rankbix_seo_version' );
@@ -120,6 +110,77 @@ final class RankBixSEO_Settings_Transfer {
         delete_transient( 'rankbix_seo_redirect_count' );
 
         self::done( $back, 'ok', $imported, $skipped );
+    }
+
+    /**
+     * Save the settings from an export file's data. Separate from the upload handler so it can be tested.
+     *
+     * @return array{0:int,1:int,2:string[]} Imported, skipped, settings that mention the other site.
+     */
+    public static function apply( array $data ): array {
+        // Header and footer code runs on every page, so only users who may post raw HTML can import it.
+        $raw_html   = current_user_can( 'unfiltered_html' );
+        $imported   = 0;
+        $skipped    = 0;
+        $registered = get_registered_settings();
+        $other_site = untrailingslashit( (string) ( $data['site'] ?? '' ) );
+        $here       = untrailingslashit( home_url( '/' ) );
+        $mentions   = [];
+        self::$importing = true;
+        foreach ( $data['options'] as $name => $value ) {
+            $name = (string) $name;
+            $code = 0 === strpos( $name, 'rankbix_seo_hf_' );
+            if ( ! self::transferable( $name ) || ( ! $raw_html && $code ) || is_object( $value ) ) {
+                $skipped++;
+                continue;
+            }
+            // A list where this site stores text (or the other way round) is a damaged or edited file.
+            $current = get_option( $name, null );
+            if ( null !== $current && is_array( $current ) !== is_array( $value ) ) {
+                $skipped++;
+                continue;
+            }
+            // Settings saved by their own screens have no registered sanitizer, so update_option() would store the
+            // file's values unchecked: clean them like those screens do (text only, "%" kept). Code is left alone.
+            if ( ! isset( $registered[ $name ] ) && ! $code ) $value = self::clean_value( $value );
+            /**
+             * Check or change one imported setting before it is saved. Return null to skip it.
+             *
+             * @param mixed  $value The value from the file.
+             * @param string $name  Option name.
+             */
+            $value = apply_filters( 'rankbix_seo_settings_import_value', $value, $name );
+            if ( null === $value ) {
+                $skipped++;
+                continue;
+            }
+            // update_option() runs each registered setting's own sanitize callback, the same as saving the form.
+            update_option( $name, $value );
+            $imported++;
+            if ( '' !== $other_site && $other_site !== $here && false !== strpos( (string) wp_json_encode( $value ), str_replace( '/', '\\/', $other_site ) ) ) {
+                $mentions[] = $name;
+            }
+        }
+        self::$importing = false;
+        // Links to the other site (a privacy policy page, a logo) are kept as they are; name them so they can be checked.
+        set_transient( 'rankbix_seo_import_mentions_' . get_current_user_id(), $mentions, HOUR_IN_SECONDS );
+        return [ $imported, $skipped, $mentions ];
+
+    }
+
+    /**
+     * Plain text for every string in a setting (tags removed, "%" variables kept); numbers and booleans as they are.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    private static function clean_value( $value ) {
+        if ( is_array( $value ) ) {
+            $out = [];
+            foreach ( $value as $k => $v ) $out[ is_int( $k ) ? $k : sanitize_text_field( (string) $k ) ] = self::clean_value( $v );
+            return $out;
+        }
+        return is_string( $value ) ? RankBixSEO_Meta::clean_text( $value, true ) : ( is_scalar( $value ) || null === $value ? $value : '' );
     }
 
     private static function done( string $url, string $result, int $imported = 0, int $skipped = 0 ): void {
@@ -145,7 +206,12 @@ final class RankBixSEO_Settings_Transfer {
                 /* translators: %d: number of settings skipped */
                 $msg .= ' ' . sprintf( _n( '%d setting was skipped because it cannot be moved between sites.', '%d settings were skipped because they cannot be moved between sites.', $skipped, 'rankbix-seo' ), $skipped );
             }
-            $class = 'notice-success';
+            $class    = 'notice-success';
+            $mentions = (array) get_transient( 'rankbix_seo_import_mentions_' . get_current_user_id() );
+            if ( $mentions ) {
+                /* translators: %s: list of setting names */
+                $msg .= ' ' . sprintf( __( 'These settings link to the site they came from, so check them: %s.', 'rankbix-seo' ), implode( ', ', array_map( 'sanitize_key', $mentions ) ) );
+            }
         } elseif ( 'nofile' === $result ) {
             $msg   = __( 'Choose a settings file to import.', 'rankbix-seo' );
             $class = 'notice-error';

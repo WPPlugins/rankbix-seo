@@ -50,7 +50,7 @@ class RankBixSEO_ImageAudit {
         if ( ! current_user_can( 'upload_files' ) ) wp_send_json_error( 'Unauthorized' );
 
         $id  = absint( $_POST['id'] ?? 0 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash -- Integer; no backslashes possible.
-        $alt = sanitize_text_field( wp_unslash( $_POST['alt'] ?? '' ) );
+        $alt = RankBixSEO_Meta::clean_text( wp_unslash( $_POST['alt'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_text(), which keeps "%" ("100% cotton").
 
         if ( ! $id || ! wp_attachment_is_image( $id ) ) {
             wp_send_json_error( 'Invalid attachment.' );
@@ -151,7 +151,8 @@ class RankBixSEO_ImageAudit {
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
         $has_alt_count = $total_images - $missing_count;
-        $pct           = $total_images > 0 ? round( ( $has_alt_count / $total_images ) * 100 ) : 100;
+        // Rounded down: 1 image missing out of 300 is 99%, not 100% next to "Missing Alt (1)".
+        $pct           = $total_images > 0 ? (int) floor( ( $has_alt_count / $total_images ) * 100 ) : 100;
 
         // ---- Main query ----
         $query_args = [
@@ -532,37 +533,9 @@ class RankBixSEO_ImageAudit {
     }
 
     private function generate_alt( int $attachment_id ): string {
-        $att = get_post( $attachment_id );
-        if ( ! $att ) return '';
-
-        $template = (string) get_option( 'rankbix_seo_img_alt_template', '' );
-        if ( $template ) {
-            $alt = $this->apply_template( $template, $att );
-        } else {
-            $alt = $this->clean_filename( $att->post_title );
-        }
-
+        if ( ! get_post( $attachment_id ) ) return '';
+        // Same rules as the front end and the upload hook (one shared helper).
+        $alt = RankBixSEO_ImageSEO::default_alt( $attachment_id );
         return (string) apply_filters( 'rankbix_seo_image_alt_generate', $alt, $attachment_id );
-    }
-
-    private function apply_template( string $template, \WP_Post $att ): string {
-        $title    = $this->clean_filename( $att->post_title );
-        $file     = (string) get_attached_file( $att->ID );
-        $filename = $file
-            ? $this->clean_filename( pathinfo( $file, PATHINFO_FILENAME ) )
-            : $title;
-        return trim( str_replace(
-            [ '%post_title%', '%filename%', '%site_name%' ],
-            [ $title, $filename, get_bloginfo( 'name' ) ],
-            $template
-        ) );
-    }
-
-    private function clean_filename( string $name ): string {
-        // Remove an image file extension only: pathinfo() would also cut titles such as "Version 2.5 launch".
-        $name = preg_replace( '/\.(?:jpe?g|png|gif|webp|avif|svg|bmp|tiff?|heic|ico)$/i', '', trim( $name ) );
-        $name = preg_replace( '/[-_]+/', ' ', (string) $name );
-        $name = preg_replace( '/\s+\d{4,}$/', '', (string) $name );
-        return ucfirst( trim( (string) $name ) );
     }
 }

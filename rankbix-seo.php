@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.9
+ * Version:     1.2.10
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,7 +27,7 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.9' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.10' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -193,6 +193,22 @@ function rankbix_seo_module( string $slug, bool $default = true ): bool {
     return $default;
 }
 
+/**
+ * Whether the Image SEO admin page loads: the Image SEO module, or a Pro image module that has its
+ * settings on that page (via the rankbix_seo_image_page filter).
+ */
+function rankbix_seo_image_page(): bool {
+    return (bool) apply_filters( 'rankbix_seo_image_page', rankbix_seo_module( 'image_audit' ) );
+}
+
+/**
+ * Whether the current user may change a file in the WordPress folder (.htaccess, robots.txt, llms.txt). On a
+ * multisite network every site shares those files, so only a network administrator may change them there.
+ */
+function rankbix_seo_can_edit_server_files(): bool {
+    return current_user_can( 'manage_options' ) && ( ! is_multisite() || current_user_can( 'manage_network_options' ) );
+}
+
 function rankbix_pro_module( string $slug, bool $default = true ): bool {
     static $cache = null;
     if ( null === $cache ) {
@@ -223,6 +239,7 @@ final class RankBixSEO {
         add_action( 'plugins_loaded', [ $this, 'init' ] );
         register_activation_hook( __FILE__,   [ $this, 'activate' ] );
         register_deactivation_hook( __FILE__, [ $this, 'deactivate' ] );
+        add_action( 'wp_initialize_site',     [ $this, 'setup_new_site' ], 200 ); // after WordPress has made the site's tables
     }
 
     public function init(): void {
@@ -243,7 +260,7 @@ final class RankBixSEO {
             add_action( 'save_post', [ 'RankBixSEO_BulkEditor', 'clear_coverage_transients' ], 10, 2 );
         } else {
             new RankBixSEO_BulkEditor();
-            if ( rankbix_seo_module( 'image_audit' ) ) new RankBixSEO_ImageAudit();
+            if ( rankbix_seo_image_page() ) new RankBixSEO_ImageAudit();
             new RankBixSEO_Importer();
             new RankBixSEO_DashboardWidget();
         }
@@ -321,7 +338,34 @@ final class RankBixSEO {
         }
     }
 
-    public function activate(): void {
+    /**
+     * Activation. "Network Activate" on multisite sets up every site of the network (only the main site got its
+     * defaults and tables before, so the other sites ran with the .htaccess editor and Role Manager switched on).
+     */
+    public function activate( $network_wide = false ): void {
+        if ( is_multisite() && $network_wide ) {
+            foreach ( get_sites( [ 'fields' => 'ids', 'number' => 0 ] ) as $site_id ) {
+                switch_to_blog( (int) $site_id );
+                $this->setup_site();
+                restore_current_blog();
+            }
+            return;
+        }
+        $this->setup_site();
+    }
+
+    /** A site added to a network where the plugin is network-active gets the same setup. */
+    public function setup_new_site( $site ): void {
+        if ( ! $site instanceof WP_Site ) return;
+        if ( ! function_exists( 'is_plugin_active_for_network' ) ) require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        if ( ! is_plugin_active_for_network( RANKBIX_SEO_BASENAME ) ) return;
+        switch_to_blog( (int) $site->blog_id );
+        $this->setup_site();
+        restore_current_blog();
+    }
+
+    /** Default settings and tables for the current site. */
+    private function setup_site(): void {
         $defaults = [
             'rankbix_seo_separator'        => '&ndash;',
             'rankbix_seo_site_description' => get_bloginfo( 'description' ),
@@ -339,12 +383,12 @@ final class RankBixSEO {
             'rankbix_seo_duplicate_roles' => [ 'administrator' ],
             'rankbix_seo_enabled_post_types'   => array_values( get_post_types( [ 'public' => true ] ) ),
             'rankbix_seo_duplicate_post_types' => [ 'post', 'page' ],
-            'rankbix_seo_duplicate_link_locations' => [ 'row_actions' ],
+            'rankbix_seo_duplicate_link_locations' => [ 'row_actions', 'admin_bar' ],
             'rankbix_seo_duplicate_status' => 'draft',
             'rankbix_seo_duplicate_redirect' => 'edit',
             'rankbix_seo_duplicate_link_title' => 'Duplicate',
-            'rankbix_seo_duplicate_title_prefix' => '',
-            'rankbix_seo_duplicate_title_suffix' => ' Copy',
+            'rankbix_seo_duplicate_prefix' => '',
+            'rankbix_seo_duplicate_suffix' => 'Copy', // the keys the Duplicate Page screen saves
             'rankbix_seo_duplicate_copy_meta' => 1,
             'rankbix_seo_duplicate_copy_seo_meta' => 0,
             'rankbix_seo_duplicate_copy_taxonomies' => 1,
@@ -357,9 +401,9 @@ final class RankBixSEO {
             }
         }
 
-        // Create redirects table on activation.
-        $admin = new RankBixSEO_Admin();
-        $admin->maybe_create_redirects_table();
+        // Create redirects table on activation (without the admin screen's hooks, which a new network site does not need).
+        delete_option( 'rankbix_seo_redirects_table_ready' );
+        ( new ReflectionClass( 'RankBixSEO_Admin' ) )->newInstanceWithoutConstructor()->maybe_create_redirects_table();
 
         // Create 404 monitor table.
         RankBixSEO_404Monitor::create_table();
@@ -402,8 +446,13 @@ final class RankBixSEO {
             add_option( 'rankbix_seo_modules', $module_defaults );
         }
 
-        RankBixSEO_LLMsTxt::write_file();
-        flush_rewrite_rules();
+        if ( rankbix_seo_module( 'llmstxt' ) ) RankBixSEO_LLMsTxt::write_file(); // the file was written with the module off too
+        // Rules are rebuilt on the site's next page load when it is not the current site.
+        if ( ms_is_switched() ) {
+            delete_option( 'rewrite_rules' );
+        } else {
+            flush_rewrite_rules();
+        }
     }
 
     public function deactivate(): void {

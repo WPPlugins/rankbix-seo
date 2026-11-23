@@ -17,13 +17,31 @@
         if (id === 'readability') rmsRunReadability();
     };
 
+    // A typed %variable% shows its value: the same values the page uses (RankBixSEO_Meta::editor_vars()),
+    // with the live post title. Unknown variables are removed, like on the page.
+    window.rmsResolve = function(text, ctx) {
+        text = String(text || '');
+        if (text.indexOf('%') === -1) return text;
+        var title = (window.rmsAutoSeo && rmsAutoSeo.liveTitle) ? rmsAutoSeo.liveTitle() : (d.postTitle || '');
+        var vars = Object.assign({}, (d.vars && d.vars[ctx === 'desc' ? 'desc' : 'title']) || {}, { '%post_title%': title, '%title%': title });
+        Object.keys(vars).forEach(function(k) { text = text.split(k).join(vars[k] == null ? '' : String(vars[k])); });
+        return text.replace(/%[a-z][a-z0-9_]*%/g, '').replace(/\s{2,}/g, ' ').trim();
+    };
+    // Length of a field as it will show in search results (variables count as their value).
+    window.rmsLen = function(el) {
+        return rmsResolve(el.value, el.id === 'rankbix_seo_desc' ? 'desc' : 'title').length;
+    };
+
     // Character counter
     window.rmsCount = function(el, cid, warn, max) {
-        var len = el.value.length;
+        var len = rmsLen(el);
         var counter = document.getElementById(cid);
         if (!counter) return;
         counter.textContent = len + '/' + max;
         counter.className = 'rankbix-seo-counter ' + (len > max ? 'bad' : (len >= warn ? 'good' : 'warn'));
+        // Longer text is allowed; a short note says what may happen in search results.
+        var note = document.getElementById(cid + '_warn');
+        if (note) note.hidden = len <= max;
     };
 
     // Update social previews when focus keyword changes
@@ -110,7 +128,8 @@
             if (!el) return;
             if (!kwLower || !f.src) { el.className = 'rbs-kw-indicator'; return; }
             // An empty field uses the automatic template value, so check that instead.
-            var val = f.src.value || (window.rmsAutoSeo ? (f.id === 'rbs_kw_in_title' ? rmsAutoSeo.title() : rmsAutoSeo.desc()) : '');
+            var isTitle = f.id === 'rbs_kw_in_title';
+            var val = f.src.value ? rmsResolve(f.src.value, isTitle ? 'title' : 'desc') : (window.rmsAutoSeo ? (isTitle ? rmsAutoSeo.title() : rmsAutoSeo.desc()) : '');
             var found = val.toLowerCase().indexOf(kwLower) !== -1;
             el.textContent = found ? '✓ Keyword found' : '✗ Keyword missing';
             el.className   = 'rbs-kw-indicator ' + (found ? 'found' : 'missing');
@@ -127,7 +146,7 @@
             var saved = d.initialScore || 0;
             if (saved > 0) {
                 var color = saved >= 70 ? '#16a34a' : (saved >= 40 ? '#d97706' : '#dc2626');
-                var text  = saved >= 70 ? 'Great' : (saved >= 40 ? 'Good' : 'Needs work');
+                var text  = saved >= 70 ? 'Good' : (saved >= 40 ? 'Okay' : 'Needs work'); // the same labels as the posts list and dashboard
                 if (fill) { fill.style.strokeDashoffset = 138.2 * (1 - saved / 100); fill.style.stroke = color; }
                 if (num)  { num.textContent = saved; num.style.color = color; }
                 if (lbl)  { lbl.textContent = text;  lbl.style.color = color; }
@@ -144,7 +163,7 @@
             score = Math.round((pass / checks.length) * 100);
         }
         var color = score >= 70 ? '#16a34a' : (score >= 40 ? '#d97706' : '#dc2626');
-        var text  = score >= 70 ? 'Great' : (score >= 40 ? 'Good' : 'Needs work');
+        var text  = score >= 70 ? 'Good' : (score >= 40 ? 'Okay' : 'Needs work');
         if (fill) { fill.style.strokeDashoffset = 138.2 * (1 - score / 100); fill.style.stroke = color; }
         if (num)  { num.textContent = score; num.style.color = color; }
         if (lbl)  { lbl.textContent = text;  lbl.style.color = color; }
@@ -177,6 +196,8 @@
                 'keyword=' + encodeURIComponent(kw.value),
                 'title='   + encodeURIComponent(title ? title.value : ''),
                 'description=' + encodeURIComponent(desc ? desc.value : ''),
+                // What is in the editor now, so the checks follow unsaved changes (page builders keep their own content).
+                'content=' + encodeURIComponent(rmsGetContentHtml()),
             ].join('&')
         })
         .then(function(r) { return r.json(); })
@@ -456,9 +477,10 @@
             var out = tpl, t = liveTitle();
             var all = Object.assign({}, vars || {}, { '%post_title%': t, '%title%': t });
             Object.keys(all).forEach(function (k) { out = out.split(k).join(all[k] == null ? '' : String(all[k])); });
-            return out.replace(/%[a-z_]+%/g, '').replace(/\s{2,}/g, ' ').trim();
+            return out.replace(/%[a-z][a-z0-9_]*%/g, '').replace(/\s{2,}/g, ' ').trim();
         }
         return {
+            liveTitle: liveTitle,
             title: function () { return apply(cfg.titleTpl, cfg.titleVars) || liveTitle(); },
             desc:  function () { return apply(cfg.descTpl, cfg.descVars); },
             refresh: function () {
@@ -488,8 +510,8 @@
         var title = document.getElementById('rankbix_seo_title');
         var desc  = document.getElementById('rankbix_seo_desc');
         // Empty fields show what the page will really use: the automatic template values.
-        var tv = (title && title.value) ? title.value : rmsAutoSeo.title();
-        var dv = (desc && desc.value) ? desc.value : rmsAutoSeo.desc();
+        var tv = (title && title.value) ? rmsResolve(title.value, 'title') : rmsAutoSeo.title();
+        var dv = (desc && desc.value) ? rmsResolve(desc.value, 'desc') : rmsAutoSeo.desc();
 
         // Social cards: the optional Social Title and Description win over the SEO fields.
         var ogt = document.getElementById('rankbix_seo_og_title');
@@ -1026,6 +1048,8 @@
                 'nonce=' + d.nonceSuggest,
                 'post_id=' + d.postId,
                 'kw=' + encodeURIComponent(kw ? kw.value : ''),
+                // The editor's current text, so unsaved changes count and pages it already links to are skipped.
+                'content=' + encodeURIComponent(rmsGetContentHtml()),
             ].join('&')
         })
         .then(function(r) { return r.json(); })
@@ -1064,7 +1088,8 @@
     };
 
     window.rmsCopyLink = function(btn, url, title) {
-        var text = '<a href="' + url + '">' + title + '</a>';
+        var esc = function(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+        var text = '<a href="' + esc(url) + '">' + esc(title) + '</a>';
         var done = function() {
             btn.textContent = 'Copied!';
             setTimeout(function() { btn.textContent = 'Copy link'; }, 1500);
@@ -1106,8 +1131,8 @@
     (function() {
         var t  = document.getElementById('rankbix_seo_title');
         var de = document.getElementById('rankbix_seo_desc');
-        if (t)  { window.rmsLenBar('rbs_title_fill', t.value.length, 50, 60);  window.rmsCount(t, 'rankbix_seo_tc', 50, 60); }
-        if (de) { window.rmsLenBar('rbs_desc_fill', de.value.length, 120, 160); window.rmsCount(de, 'rankbix_seo_dc', 120, 160); }
+        if (t)  { window.rmsLenBar('rbs_title_fill', rmsLen(t), 50, 60);  window.rmsCount(t, 'rankbix_seo_tc', 50, 60); }
+        if (de) { window.rmsLenBar('rbs_desc_fill', rmsLen(de), 120, 160); window.rmsCount(de, 'rankbix_seo_dc', 120, 160); }
         rmsUpdateKDChip();
         rmsUpdateKwIndicators();
     })();

@@ -70,7 +70,7 @@ class RankBixSEO_Robots {
         // options.php saves every registered option, sending null for fields that were not on the page (the robots
         // tab is hidden while the module is off). Keep the saved text then instead of wiping it.
         // phpcs:ignore WordPress.Security.NonceVerification.Missing -- options.php checked the settings nonce
-        if ( ! isset( $_POST[ self::OPTION ] ) ) {
+        if ( ! isset( $_POST[ self::OPTION ] ) && ! RankBixSEO_Settings_Transfer::importing() ) { // an import sets it on purpose
             return (string) get_option( self::OPTION, '' );
         }
         // Not sanitize_textarea_field(): it removes "%3F" style codes and "<...>", which change what a rule matches.

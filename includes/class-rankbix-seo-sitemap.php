@@ -103,6 +103,7 @@ class RankBixSEO_Sitemap {
             delete_transient( 'rankbix_seo_sitemap_sub_' . $type ); // pre-1.2.7 single-file cache
         }
         delete_transient( self::PAGES_KEY );
+        if ( wp_using_ext_object_cache() ) wp_cache_set( 'sitemap_gen', (string) microtime( true ), 'rankbix_seo' );
         foreach ( (array) get_transient( 'rankbix_seo_html_sm_keys' ) as $html_key ) {
             delete_transient( (string) $html_key );
         }
@@ -115,7 +116,10 @@ class RankBixSEO_Sitemap {
     }
 
     private static function cache_key( string $type, int $page ): string {
-        return 'rankbix_seo_sitemap_sub_' . $type . '_' . $page;
+        // On object-cache sites a version number is part of the key, so a flush also reaches files 2 and later when
+        // the cache has dropped the list of how many files each type has.
+        $gen = wp_using_ext_object_cache() ? (string) wp_cache_get( 'sitemap_gen', 'rankbix_seo' ) : '';
+        return 'rankbix_seo_sitemap_sub_' . $type . '_' . $page . ( '' !== $gen ? '_' . substr( md5( $gen ), 0, 8 ) : '' );
     }
 
     /* ---------------------------------------------------------------
@@ -170,8 +174,10 @@ class RankBixSEO_Sitemap {
 
         // Legacy sitemap.xml → redirect to index
         if ( $type === 'xml' ) {
+            // Redirects that depend on the sitemap format are temporary (302): browsers and CDNs keep a 301, and after the
+            // format is switched back they would loop between the two addresses.
             // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
-            wp_redirect( home_url( $format === 'html' ? '/html-sitemap/' : '/sitemap_index.xml' ), 301 );
+            wp_redirect( home_url( $format === 'html' ? '/html-sitemap/' : '/sitemap_index.xml' ), $format === 'html' ? 302 : 301 );
             exit;
         }
 
@@ -179,7 +185,7 @@ class RankBixSEO_Sitemap {
         if ( $type === 'index' ) {
             if ( $format === 'html' ) {
                 // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
-                wp_redirect( home_url( '/html-sitemap/' ), 301 );
+                wp_redirect( home_url( '/html-sitemap/' ), 302 );
                 exit;
             }
             $request_path = strtok( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ) ), '?' );
@@ -199,7 +205,7 @@ class RankBixSEO_Sitemap {
         if ( $type === 'sub' ) {
             if ( $format === 'html' ) {
                 // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
-                wp_redirect( home_url( '/html-sitemap/' ), 301 );
+                wp_redirect( home_url( '/html-sitemap/' ), 302 );
                 exit;
             }
             $sub_type = sanitize_key( get_query_var( 'rankbix_seo_sitemap_type' ) );
@@ -236,7 +242,7 @@ class RankBixSEO_Sitemap {
         if ( $type === 'html' ) {
             if ( $format === 'xml' ) {
                 // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
-                wp_redirect( home_url( '/sitemap_index.xml' ), 301 );
+                wp_redirect( home_url( '/sitemap_index.xml' ), 302 );
                 exit;
             }
             add_filter( 'pre_get_document_title', [ $this, 'html_sitemap_title' ], 100 );

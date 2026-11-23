@@ -26,6 +26,10 @@ final class RankBixSEO_Missing_Options {
     private static $loaded = false;
 
     public static function boot(): void {
+        // With a persistent object cache (Redis, Memcached) WordPress already remembers missing options across
+        // requests, and "notoptions" is shared by every request: writing a stale copy back could hide an option
+        // another request had just created. Only the plain database setup needs this.
+        if ( wp_using_ext_object_cache() ) return;
         $saved = get_option( self::OPTION, null );
         if ( is_array( $saved ) && isset( $saved['names'] ) && is_array( $saved['names'] ) ) {
             self::$list = [ 'names' => $saved['names'], 'checked' => (int) ( $saved['checked'] ?? 0 ) ];

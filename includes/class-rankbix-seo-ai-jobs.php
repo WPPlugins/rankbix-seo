@@ -186,10 +186,17 @@ class RankBixSEO_AI_Jobs {
 
         try {
             $job   = self::get( $id );
+            // Read again under the lock: another runner may have finished, failed or cancelled the job since the
+            // first read, and running a step now would repeat a paid request (or bring a failed job back).
+            if ( ! $job || in_array( $job['status'], self::FINAL, true ) ) {
+                self::unlock( $id, $token );
+                return $job ? self::state( $job ) : [ 'error' => 'not_found' ];
+            }
             $step  = (string) ( $job['steps'][ $job['step_index'] ] ?? 'save' );
             $start = microtime( true );
 
-            if ( 'plan' === $step && empty( $job['started_at'] ) ) {
+            // The first step of a new post or of a post refresh counts towards the daily limit.
+            if ( in_array( $step, [ 'plan', 'refresh_plan' ], true ) && empty( $job['started_at'] ) ) {
                 $limit = self::daily_limit();
                 if ( $limit && self::started_today() >= $limit ) {
                     // The daily cap protects the user's API bill; the post waits for tomorrow instead of failing.
@@ -205,6 +212,10 @@ class RankBixSEO_AI_Jobs {
                     return self::state( $job ) + [ 'deferred' => true ];
                 }
                 $job['started_at'] = current_time( 'mysql', true );
+                // Written now, not after the AI request: a second runner checking the limit meanwhile must count it.
+                global $wpdb;
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                $wpdb->update( self::table(), [ 'started_at' => $job['started_at'] ], [ 'id' => $id ] );
             }
             $job['status'] = 'running';
 
@@ -279,6 +290,9 @@ class RankBixSEO_AI_Jobs {
                 $job['status']      = 'failed';
                 $job['error']       = $e->getMessage();
                 $job['finished_at'] = current_time( 'mysql', true );
+            } else {
+                // Wait before the next try like other errors: the queue runner would otherwise pick it up again at once.
+                $job['scheduled_at'] = gmdate( 'Y-m-d H:i:s', time() + 60 * $job['attempts'] );
             }
         }
 
@@ -389,6 +403,8 @@ class RankBixSEO_AI_Jobs {
         $job['attempts']     = 0;
         $job['error']       = '';
         $job['finished_at'] = null;
+        // The user may have fixed the key or billing that made a provider rest; give every provider a fresh start.
+        unset( $job['data']['cooldown'], $job['data']['retry_after'] );
         self::log( $job, 'info', 'Retry requested. Continuing from the step that stopped.' );
         self::save( $job );
         return true;

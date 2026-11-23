@@ -4,7 +4,7 @@ Tags: seo, xml sitemap, schema, redirection, meta tags
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.9
+Stable tag: 1.2.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -301,11 +301,55 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Changelog ==
 
+= 1.2.10 =
+
+**Improvements**
+
+* **Variables button** - The SEO title and meta description in the SEO box, and every title and description template in Settings, have a Variables button inside the field: search the variables, pick one, and it goes in at the cursor. The Google preview, the character counter and the keyword checks show what a variable becomes on the page, not the variable itself.
+* **Custom field variables** - Use any custom field in titles, descriptions and templates as %cf_field_name%. Works with ACF, ACPT, Meta Box, Pods and plain custom fields, on posts and on category and tag pages. Fields WordPress keeps private (names starting with "_") are never shown.
+* **Longer SEO titles and descriptions allowed** - The SEO box no longer stops typing at 60 characters (title) or 160 (description). Past that, the counter turns red and a short note says Google may shorten it in search results.
+* **Fairer SEO score** - The focus keyword is matched as a whole word in any language ("car" no longer counts in "cards"), and titles with variables such as %post_title% are scored as they will appear.
+* **Bricks Builder** - The SEO score reads Bricks pages again (current Bricks saves pages in a field the plugin did not read). Pages that use Bricks dynamic data or a Bricks template are read as visitors see them.
+* **Better automatic alt text** - Alt text made from file names drops WordPress size endings ("chair-1024x683" becomes "Chair"), and camera names such as IMG_4567 or Screenshot no longer become alt text. Those images stay on the Image SEO Missing list so you can write a real one.
+* **Tested with newer PHP, block themes, caching and multisite** - Rank Bix was checked on PHP 8.4 with classic and block themes and every Rank Bix screen, and fixed where needed (see below).
+* **Developer hooks** - rankbix_seo_template_vars adds your own variables, rankbix_seo_template_variables lists them in the Variables menu, and rankbix_seo_custom_field_keys changes the custom fields it suggests.
+
+**Fixes**
+
+* Posts list: the "SEO: Good / Okay / Poor" filters missed imported posts and posts saved outside the SEO box, so a filter could show no posts while the column showed Good. Every save now stores the score the column shows, and older posts get one the first time a filter is used.
+* Title and description templates in Settings lost variables when saved: %category% became "tegory%" (also in the homepage title and description, and category, tag and author SEO titles).
+* SEO titles, descriptions and keywords with a "%" (such as "100%Eco") lost characters when saved in the SEO box, Bulk Editor, Elementor panel, importers and AI Writer, and underscores in title and template fields were cut off on screen.
+* Saving one post could copy its SEO box fields to another post updated in the same request.
+* Links to your own site written as https://www.yoursite.com or //yoursite.com were counted as external links. Keyword analysis now uses the unsaved text in the editor and needs permission to edit that post.
+* The score breakdown's No score yet count now belongs to the selected post type instead of the whole site.
+* A page with its schema type set to Article got WebPage schema. It now gets Article.
+* Import SEO Data: other plugins' variables become Rank Bix variables (%%title%% becomes %post_title%, custom fields become %cf_name%) instead of fixed text, nofollow is imported from Yoast, Rank Math and All in One SEO, rows of deleted posts are skipped, and large sites are imported in batches of 300 posts with a progress count instead of stopping at the server's time limit.
+* Settings import: a robots.txt in the settings file was ignored. Settings saved by their own screens are now checked the same way as on those screens, a value of the wrong kind is skipped, and the message names settings that link to the site the file came from.
+* AI Content: Gemini's default model was retired by Google on 1 June 2026 and Groq's image model earlier, so AI alt text with them failed. Current models are now the default, and image reading finds a working model when one is retired.
+* AI Content: an OpenAI or Claude account with no credit left was reported as "Rate limit reached" and retried for about 20 minutes; it now says so and stops. A request error no longer makes Rank Bix try other (possibly paid) models, and a refused request shows the provider's reason.
+* AI Content: the daily limit could be passed when two posts started at the same moment, and a finished or failed job could run a step again. Posts keep links and bold text in sub-headings, quotes and linked images, a custom prompt template keeps %category%, and review emails show titles as plain text.
+* Duplicate Page: the title prefix and suffix were ignored, and every copy was set to noindex, so an edited copy stayed out of Google; now only a copy published straight away is noindexed. The Duplicate button shows in the block editor, and a copy no longer takes the original's SEO score, Elementor cache, Polylang translation group or (when SEO data is not copied) social title and description.
+* Link suggestions: all content in your sitemap is searched, not only posts and pages. The homepage, pages already linked, noindexed and password protected pages are no longer suggested, page builder content is read, and words with accents or in other alphabets are no longer cut.
+* Table of Contents: a TOC from the shortcode or block now lists the headings exactly as the page shows them (headings from blocks, shortcodes and page builders were missing), a post with both the automatic TOC and a shortcode no longer shows two, and a TOC in a page builder widget is styled.
+* Table of Contents: sub-headings are listed inside their parent item, headings in Cyrillic, Greek, Chinese and other scripts get readable links, "&" no longer adds "amp" to a link, the hover colour works, keyboard users see the collapse button, and a heading reached from the TOC stops below a sticky header.
+* Image SEO: media titles with a dot or slash were cut in alt and title text ("Version 2.5 launch" became "Version 2"), an alt template could give camera-named images the site name alone, images with a data-title attribute were treated as having a title, and "Have Alt Text" no longer rounds up to 100%.
+* Hello Elementor theme: pages with an excerpt had two meta descriptions. The theme's tag is now left out when Rank Bix prints one.
+* A fatal error could stop a page from loading when another plugin or theme cleared the current post before the page head was printed.
+* PHP 8.4 and 8.5: no more "implicitly nullable parameter" deprecation notices on every page load.
+* Caching: with Redis or Memcached a cache of missing settings could hide a setting another request had just saved. Bulk Editor counts and later sitemap files now refresh on those sites, and switching the sitemap between XML and HTML no longer leaves browsers and CDNs with a permanent redirect.
+* Cookie Bar: the Consent Mode defaults and the banner are kept out of "delay JavaScript" in WP Rocket, LiteSpeed Cache and similar plugins, so Google tags no longer run before the consent defaults.
+* Multisite: "Network Activate" now sets up every site, including sites added later. Only network administrators can delete the shared robots.txt file, llms.txt is served for each site instead of written as one shared file, and uninstalling removes each site's data when that site chose to.
+* llms.txt was written when the plugin was activated even with the module switched off, and deleting the robots.txt file now needs an administrator.
+* Easier to read screens: the SEO score uses the same words everywhere (Good, Okay, Needs work), the dashboard counts the same content as its score and to-do list, the posts list shows SEO titles and descriptions on two lines with the full text on hover, and Redirections opens on your list with Add redirect and Import / Export buttons above it.
+* Cookie Bar: a warning shows when your homepage loads Google tags while Google Consent Mode is off.
+* Settings tabs stay on one row (they scroll sideways on small screens), the template help is shorter, and the SEO box explains Cornerstone and noindex, with noindex highlighted while it is on.
+* Dark mode: drop-down menus show their arrow again.
+
 = 1.2.9 =
 
 **Improvements**
 
-* **robots.txt editor** - Edit the whole robots.txt in one box, like other SEO plugins, instead of only adding rules under a locked block. Leave it empty for the WordPress default, or use Reset to WordPress default. Rules you saved before are kept and shown in the editor. A What search engines see now preview shows the real file, a Sitemap line you type yourself is not added twice, Rules are saved exactly as typed (codes such as %3F are kept), and Sitemap lines are kept together.
+* **robots.txt editor** - Edit the whole robots.txt in one box, like other SEO plugins, instead of only adding rules under a locked block. Leave it empty for the WordPress default, or use Reset to WordPress default. Rules you saved before are kept and shown in the editor. A What search engines see now preview shows the real file, a Sitemap line you type yourself is not added twice, rules are saved exactly as typed (codes such as %3F are kept), and Sitemap lines are kept together.
 * **Readability for every language** - The reading-ease score is now worked out from your paragraphs only (not headings, tables or code), counts syllables more accurately and splits sentences correctly between blocks. Text in Hindi, Arabic and other non-English languages gets a LIX score instead of the English-only Flesch score. The score shows how many words and sentences it measured, and long sentences are listed longest first with their word count.
 * **Page builder content** - Pages built with Kirki, Breakdance, Oxygen 6, Brizy, Thrive Architect, Zion or Themify are now read for the SEO score and analysis, so their words, headings, links and images count. The published page is read once and kept until the page changes, never while a visitor loads it.
 * **The same numbers everywhere** - The dashboard, the score breakdown and the WordPress dashboard widget count the same posts: published, not password protected, real pages of your site. Builder templates such as Elementor, Kirki, Oxygen and Divi templates are never counted, and posts without a focus keyword show as No score yet instead of lowering the average.
@@ -384,65 +428,15 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 * Table of contents links always land on their heading, including headings with their own anchor and repeated titles, and a new heading id never repeats an existing one.
 * IndexNow sends one ping per change, only for real public pages (never menus, templates or noindexed pages), now includes custom post types, and uses the real address when a post is unpublished.
 
-= 1.2.7 =
-
-**Improvements**
-
-* **XML sitemap includes every post type and taxonomy** - WooCommerce products, product categories, custom post types and custom taxonomies are now listed, not only posts, pages, categories and tags. Page-builder templates are left out, and a new Exclude Taxonomies card sits next to Exclude Post Types in Settings > Sitemap.
-* **Sitemaps split into files of 1,000 URLs** - Large sites get post-sitemap.xml, post-sitemap2.xml and so on, each built and cached on its own. Existing sitemap addresses keep working.
-* **Sitemap only lists indexable URLs** - Posts noindexed by post type, by taxonomy or by the thin content rule are left out, as well as password-protected posts, so Search Console no longer reports "Submitted URL marked noindex". The homepage is listed when it shows your latest posts.
-* **Accurate sitemap dates** - lastmod is the full GMT date and time of the last change, and taxonomy sitemaps use the newest post in each term. changefreq and priority, which Google ignores, are no longer written.
-* **One robots meta tag per page** - Rank Bix robots settings are added to WordPress's own robots tag instead of printing up to three more.
-* **Cookie Bar: change or withdraw consent** - An optional floating "Cookie settings" button, the [rankbix_cookie_settings] shortcode, or any link to #rbx-cookie-settings reopens the banner. Withdrawing removes common tracking cookies and reloads the page without those scripts. You can also hold theme and plugin scripts until consent by listing their handles, and mark a script as marketing or necessary.
-* **Broken Link Checker scans all content** - Pages, products and custom post types are checked, not only posts. Links that refuse HEAD requests get a second check before they are reported, links to domains that no longer exist are reported, and local network addresses are skipped.
-* **Breadcrumb styles load only where breadcrumbs appear**, instead of on every page.
-* **New sites start with privacy-friendly defaults** - llms.txt is off (it has no ranking effect), AI features send only the post title until you allow post content, and duplicated posts belong to the person who made the copy. Existing sites keep their settings.
-
-**Bug Fixes**
-
-* Fixed the canonical URL of the blog page (with a static front page) pointing at the homepage, and of paginated archives pointing at page 1. Each page now points at itself, without tracking parameters. Posts split with <!--nextpage--> use WordPress's own canonical, and search results no longer get one.
-* Fixed a possible fatal error when a taxonomy term link could not be built.
-* Removed the sitemap pings to Google and Bing: both services were retired, so the requests did nothing. New content is still announced through IndexNow.
-* Header & Footer now requires the unfiltered_html capability, so on multisite only network admins can add scripts, and DISALLOW_UNFILTERED_HTML is respected.
-* API keys are no longer printed into the settings page. The field shows the last four characters of a saved key; leave it blank to keep it, or tick Remove this key.
-* Image SEO now checks that you may edit each image before saving its alt text.
-* Duplicate Page now requires permission to create posts of that type, keeps the original author only for users who may edit other people's posts, and saves as Pending Review for users who cannot publish.
-* The cookie bar no longer breaks JSON-LD or module scripts added in Header & Footer when a visitor accepts.
-* Header & Footer and Cookie Bar settings are saved as autoloaded again, avoiding extra database queries on every page after a save.
-
-= 1.2.6 =
-
-**New Features**
-
-* **New dashboard** - The dashboard now opens with your average SEO score and a short list of what to fix next, most urgent first, each with one button that opens the right screen. The list only shows real problems (search engines blocked, no homepage title, sitemap off, 404 errors, broken links, low scores, posts without a focus keyword), and says so when there is nothing to fix. Stat boxes are smaller and module status shows as on/off chips.
-* **Search Rank Bix** - A search box at the top of every Rank Bix screen (or press /) finds any screen, tab or setting, for example "htaccess", "import", "IndexNow" or "alt text". It opens the right tab and highlights the exact section. It only searches Rank Bix. On WordPress 6.9 and later the Rank Bix settings also appear in WordPress's own Ctrl K command palette.
-* **Dark mode** - A Light / Dark switch at the top of every Rank Bix screen. The choice is saved per user, and the dark stylesheet only loads for users who pick it.
-
-**Improvements**
-
-* The free dashboard now shows an average SEO score for your posts and pages, not only the score counts.
-
-= 1.2.5 =
-
-**New Features**
-
-* **Export and import settings** - Settings > Tools has a new card that downloads all your Rank Bix settings as one file and imports them on another site. Useful for agencies setting up many sites, for moving a site, or for a backup before big changes. API keys, licence keys, your logo and default image choices, and scan results are never included. Header and footer code is only imported by users who are allowed to add raw HTML.
-* **Redirect attachment pages** - A new option in Settings > Robots & Indexing sends attachment pages (the page WordPress makes for every uploaded image) to the post the image belongs to, or to the file itself when it has no post, with a 301 redirect. This removes thousands of thin pages from search on older sites. Off by default.
-* **Breadcrumbs and Table of Contents blocks** - Both are now blocks in the editor, next to the FAQ and HowTo blocks, so they work in block themes and Full Site Editing templates without shortcodes. They use your existing breadcrumb settings and each post's Table of Contents settings, and only appear when that module is on.
-* **Bulk submit to IndexNow** - Select posts or pages in the list, choose Submit to IndexNow from Bulk actions, and all published items go to Bing, Yandex and other IndexNow search engines in one request. Handy after a migration or a big content update. Drafts and password-protected posts are skipped.
-* **Original source link in RSS** - A new option in Settings > Advanced adds "The post ... appeared first on ..." with links to the end of each RSS item, so sites that copy your feed link back to your original post. Off by default.
-
-**Improvements**
-
-* The Table of Contents no longer adds a second automatic table when the post already has a Table of Contents block, and its stylesheet now loads for the block too.
-* Page-by-page IndexNow pings work as before and still never slow down saving a post.
-
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
 
+= 1.2.10 =
+Recommended update. A Variables button with custom field variables, longer SEO titles allowed, Bricks support, a fairer SEO score, better alt text and many fixes, including PHP 8.4/8.5, caching and multisite. Safe to update; your settings are unchanged.
+
 = 1.2.9 =
-Recommended update. A full robots.txt editor, readability scores for every language, support for Kirki and other page builders, the same counts on every screen, and readable titles. Safe to update; your settings and robots.txt rules are kept.
+Recommended update with security and SEO fixes: a full robots.txt editor, readability for every language, page builder support, page numbers in titles, safer redirects, cleaner schema and Google Consent Mode fixes. Safe to update; your settings and robots.txt rules are kept.
 
 = 1.2.8 =
 Recommended update. Category, tag and author SEO, new blocks, social title and description fields, a list of broken links, one SEO score on every screen, faster pages and many fixes. Safe to update; your settings are unchanged.

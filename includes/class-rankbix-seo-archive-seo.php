@@ -114,7 +114,7 @@ final class RankBixSEO_Archive_SEO {
         $tpl     = (string) get_option( 'rankbix_seo_tpl_taxonomy', '' );
         $sep     = RankBixSEO_Meta::separator();
         $auto    = '' !== $tpl ? str_replace( [ '%term_title%', '%archive_title%', '%title%', '%sep%', '%site_name%', '%sitename%' ], [ $term->name, $term->name, $term->name, $sep, get_bloginfo( 'name' ), get_bloginfo( 'name' ) ], $tpl ) : $term->name . ' ' . $sep . ' ' . get_bloginfo( 'name' );
-        $auto    = trim( (string) preg_replace( '/\s{2,}/', ' ', (string) preg_replace( '/%[a-z_]+%/', '', $auto ) ) );
+        $auto    = trim( (string) preg_replace( '/\s{2,}/', ' ', (string) preg_replace( RankBixSEO_Meta::LEFTOVER_VAR, '', $auto ) ) );
         $tax_off = RankBixSEO_Indexing::taxonomy_noindex( $taxonomy );
         wp_nonce_field( self::NONCE, 'rankbix_seo_archive_nonce' );
         ?>
@@ -157,8 +157,8 @@ final class RankBixSEO_Archive_SEO {
         if ( ! isset( $_POST['rankbix_seo_archive_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['rankbix_seo_archive_nonce'] ) ), self::NONCE ) ) return;
         if ( ! current_user_can( 'edit_term', $term_id ) ) return;
         $values = [
-            self::TITLE   => sanitize_text_field( wp_unslash( $_POST['rankbix_seo_term_title'] ?? '' ) ),
-            self::DESC    => sanitize_textarea_field( wp_unslash( $_POST['rankbix_seo_term_desc'] ?? '' ) ),
+            self::TITLE   => RankBixSEO_Meta::clean_text( wp_unslash( $_POST['rankbix_seo_term_title'] ?? '' ) ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_text(), which keeps %category% and %cf_name%
+            self::DESC    => RankBixSEO_Meta::clean_text( wp_unslash( $_POST['rankbix_seo_term_desc'] ?? '' ), true ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_text()
             self::NOINDEX => isset( $_POST['rankbix_seo_term_noindex'] ) ? '1' : '',
         ];
         foreach ( $values as $key => $value ) {
@@ -216,8 +216,8 @@ final class RankBixSEO_Archive_SEO {
         if ( ! isset( $_POST['rankbix_seo_archive_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['rankbix_seo_archive_nonce'] ) ), self::NONCE ) ) return;
         if ( ! current_user_can( 'edit_users' ) || ! current_user_can( 'edit_user', $user_id ) ) return;
         $values = [
-            self::TITLE   => sanitize_text_field( wp_unslash( $_POST['rankbix_seo_user_title'] ?? '' ) ),
-            self::DESC    => sanitize_textarea_field( wp_unslash( $_POST['rankbix_seo_user_desc'] ?? '' ) ),
+            self::TITLE   => RankBixSEO_Meta::clean_text( wp_unslash( $_POST['rankbix_seo_user_title'] ?? '' ) ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_text()
+            self::DESC    => RankBixSEO_Meta::clean_text( wp_unslash( $_POST['rankbix_seo_user_desc'] ?? '' ), true ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_text()
             self::NOINDEX => isset( $_POST['rankbix_seo_user_noindex'] ) ? '1' : '',
         ];
         foreach ( $values as $key => $value ) {

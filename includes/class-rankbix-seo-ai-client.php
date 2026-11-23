@@ -30,15 +30,18 @@ class RankBixSEO_AI_Client {
                 'label'        => 'Gemini',
                 'option'       => 'rankbix_seo_gemini_key',
                 'constant'     => 'RANKBIX_SEO_GEMINI_KEY',
-                'model'        => 'gemini-2.0-flash',
-                'vision_model' => 'gemini-2.0-flash',
+                // gemini-2.0-flash was retired on 1 June 2026. Flash-Lite does not spend the answer budget on
+                // "thinking", so short answers (titles, alt text) are not cut off. A retired default is replaced
+                // automatically from the provider's model list (see text() and vision()).
+                'model'        => 'gemini-2.5-flash-lite',
+                'vision_model' => 'gemini-2.5-flash-lite',
             ],
             'groq' => [
                 'label'        => 'Groq',
                 'option'       => 'rankbix_seo_groq_key',
                 'constant'     => 'RANKBIX_SEO_GROQ_KEY',
                 'model'        => 'llama-3.1-8b-instant',
-                'vision_model' => 'llama-3.2-11b-vision-preview',
+                'vision_model' => 'meta-llama/llama-4-scout-17b-16e-instruct', // llama-3.2-11b-vision-preview was decommissioned in 2025
             ],
             'cohere' => [
                 'label'        => 'Cohere',
@@ -192,15 +195,55 @@ class RankBixSEO_AI_Client {
 
         if ( ! self::is_configured( $provider ) ) return self::missing_key_error( $provider );
 
-        $model = 'custom' === $provider ? self::model( 'custom' ) : (string) ( self::providers()[ $provider ]['vision_model'] ?? '' );
-        if ( '' === $model ) {
+        $default = 'custom' === $provider ? self::model( 'custom' ) : (string) ( self::providers()[ $provider ]['vision_model'] ?? '' );
+        if ( '' === $default ) {
             return new WP_Error( 'rankbix_ai_no_vision', sprintf(
                 /* translators: %s: AI provider name */
                 __( '%s does not support image input.', 'rankbix-seo' ),
                 self::label( $provider )
             ) );
         }
+        // Providers retire vision models too: use a replacement found earlier, and look for one when the
+        // model is rejected (before, a retired model made every alt text request fail).
+        $model   = self::vision_model( $provider );
+        $result  = self::request_vision( $provider, $model, $image_url, $prompt, $args );
+        if ( ! is_wp_error( $result ) || 'custom' === $provider || ! self::is_model_error( $result ) ) return $result;
 
+        $tries = 0;
+        foreach ( self::vision_candidates( $provider, self::list_models( $provider ) ) as $try ) {
+            if ( $try === $model ) continue;
+            if ( ++$tries > self::MAX_FALLBACKS ) break;
+            $retry = self::request_vision( $provider, $try, $image_url, $prompt, $args );
+            if ( ! is_wp_error( $retry ) ) {
+                set_transient( 'rankbix_seo_ai_vision_' . $provider, $try, WEEK_IN_SECONDS );
+                return $retry;
+            }
+        }
+        return $result;
+    }
+
+    /** The vision model in use: a replacement found earlier, else the built-in one. */
+    public static function vision_model( string $provider ): string {
+        if ( 'custom' === $provider ) return self::model( 'custom' );
+        $working = (string) get_transient( 'rankbix_seo_ai_vision_' . $provider );
+        return '' !== $working ? $working : (string) ( self::providers()[ $provider ]['vision_model'] ?? '' );
+    }
+
+    /** Models of this provider that read images: every Gemini model, GPT-4o/4.1/5 family, Llama 4 on Groq. */
+    private static function vision_candidates( string $provider, array $ids ): array {
+        $pattern = [
+            'gemini' => '/^(?:models\/)?gemini-\d/i',
+            'openai' => '/^gpt-(?:4o|4\.1|5)/i',
+            'groq'   => '/llama-4|vision/i',
+            'claude' => '/^claude-/i',
+        ][ $provider ] ?? '';
+        if ( '' === $pattern ) return [];
+        $ids = array_values( array_filter( $ids, static fn( $id ) => (bool) preg_match( $pattern, $id ) ) );
+        return self::fallback_candidates( array_merge( $ids, [] ) ) ?: $ids;
+    }
+
+    /** One vision request with a given model. @return string|WP_Error */
+    private static function request_vision( string $provider, string $model, string $image_url, string $prompt, array $args ) {
         $key = self::api_key( $provider );
 
         switch ( $provider ) {
@@ -506,7 +549,17 @@ class RankBixSEO_AI_Client {
         $headers = '' !== $key ? [ 'Authorization' => 'Bearer ' . $key ] : [];
         $resp    = self::post( $urls[ $provider ], $headers, $body, $timeout, $provider );
         if ( is_wp_error( $resp ) ) return $resp;
-        return self::non_empty( (string) ( $resp['choices'][0]['message']['content'] ?? '' ), $provider );
+        $choice  = (array) ( $resp['choices'][0] ?? [] );
+        $refusal = trim( (string) ( $choice['message']['refusal'] ?? '' ) );
+        if ( '' !== $refusal ) {
+            /* translators: 1: provider name, 2: the provider's explanation */
+            return new WP_Error( 'rankbix_ai_refused', sprintf( __( '%1$s declined this request: %2$s', 'rankbix-seo' ), self::label( $provider ), $refusal ) );
+        }
+        if ( '' === trim( (string) ( $choice['message']['content'] ?? '' ) ) && 'length' === ( $choice['finish_reason'] ?? '' ) ) {
+            /* translators: %s: provider name */
+            return new WP_Error( 'rankbix_ai_empty', sprintf( __( '%s used the whole answer length before writing anything. This happens with reasoning models: choose a standard model for this provider.', 'rankbix-seo' ), self::label( $provider ) ) );
+        }
+        return self::non_empty( (string) ( $choice['message']['content'] ?? '' ), $provider );
     }
 
     /** @return array|WP_Error Decoded JSON body on HTTP 200. */
@@ -540,11 +593,30 @@ class RankBixSEO_AI_Client {
             $wait = (string) wp_remote_retrieve_header( $resp, 'retry-after' );
             if ( is_numeric( $wait ) ) {
                 $data['retry_after'] = (int) ceil( (float) $wait );
-            } elseif ( preg_match( '/(?:retry|try again)\s+(?:in|after)\s+([\d.]+)\s*(ms|s|sec|seconds?)?/i', $msg, $m ) ) {
-                $secs                = ( isset( $m[2] ) && 'ms' === strtolower( $m[2] ) ) ? (float) $m[1] / 1000 : (float) $m[1];
+            } elseif ( preg_match( '/(?:retry|try again)\s+(?:in|after)\s+((?:[\d.]+\s*(?:ms|h|m(?!s)|s|sec|seconds?|minutes?)?\s*)+)/i', $msg, $m ) ) {
+                // "1m30s", "2.5s", "450ms", "3 minutes": add up every part (only the first number was read before).
+                $secs = 0.0;
+                preg_match_all( '/([\d.]+)\s*(ms|h|m(?!s)|minutes?|s|sec|seconds?)?/i', $m[1], $parts, PREG_SET_ORDER );
+                foreach ( $parts as $part ) {
+                    $unit  = strtolower( $part[2] ?? 's' );
+                    $secs += (float) $part[1] * ( 'ms' === $unit ? 0.001 : ( 'h' === $unit ? 3600 : ( in_array( $unit, [ 'm', 'minute', 'minutes' ], true ) ? 60 : 1 ) ) );
+                }
                 $data['retry_after'] = max( 1, (int) ceil( $secs ) );
             }
             if ( 429 === $code ) $data['rate_limited'] = true;
+            // No credit left (OpenAI "insufficient_quota", Anthropic "credit balance is too low"): waiting never
+            // helps, and calling it a rate limit hid a billing problem behind 20 minutes of retries.
+            $err_code = (string) ( $decoded['error']['code'] ?? $decoded['error']['type'] ?? '' );
+            if ( 'insufficient_quota' === $err_code || preg_match( '/exceeded your current quota|credit balance is too low|insufficient (?:credit|balance|funds)|billing (?:details|hard limit)/i', $msg ) ) {
+                unset( $data['rate_limited'] );
+                $data['no_quota'] = true;
+                return new WP_Error( 'rankbix_ai_api', sprintf(
+                    /* translators: 1: provider name, 2: HTTP status */
+                    __( '%1$s Error (%2$d): your account has no credit left. Add billing or credit with the provider, or choose another provider.', 'rankbix-seo' ),
+                    self::label( $provider ),
+                    $code
+                ), $data );
+            }
             // Overloaded or temporarily unavailable (Gemini 503, Claude 529): it recovers on its own.
             if ( in_array( $code, [ 500, 502, 503, 504, 529 ], true ) ) $data['busy'] = true;
 
@@ -588,13 +660,21 @@ class RankBixSEO_AI_Client {
     /** Only a wrong or retired model is worth retrying with another one; bad keys and rate limits are not. */
     private static function is_model_error( WP_Error $e ): bool {
         $status = (int) ( $e->get_error_data()['status'] ?? 0 );
-        return in_array( $status, [ 400, 404 ], true ) && false !== stripos( $e->get_error_message(), 'model' );
+        if ( ! in_array( $status, [ 400, 404 ], true ) ) return false;
+        $msg = $e->get_error_message();
+        // "This model's maximum context length is..." or "max_tokens is too large for this model" are request
+        // problems: trying other (possibly paid) models cannot fix them.
+        if ( preg_match( '/context length|max_tokens|max_completion_tokens|maximum.*tokens|too (?:long|large)/i', $msg ) ) return false;
+        return (bool) preg_match( '/model.{0,80}(?:not found|does not exist|not exist|decommission|deprecat|retired|no longer|not (?:available|supported)|unknown|invalid|unsupported)|(?:unknown|invalid|unsupported|no such) model|model_not_found|\\(404\\): model:/i' /* Anthropic: "model: claude-..." */, $msg );
     }
 
     /** Text models worth retrying with, cheapest and fastest first. Previews and specialised variants are skipped. */
     private static function fallback_candidates( array $ids ): array {
         $ids = array_values( array_filter( $ids, static function ( $id ) {
-            return self::looks_like_text_model( $id ) && ! preg_match( '/preview|exp|live|thinking|vision|native|learnlm|gemma|nano|aqa/i', $id );
+            // Reasoning models (o1/o3/o4, deep research, codex) spend a small answer budget on thinking and
+            // return nothing, so they are never picked as a stand-in.
+            return self::looks_like_text_model( $id ) && ! preg_match( '/preview|exp|live|thinking|vision|native|learnlm|gemma|nano|aqa|deep-research|codex|reasoning/i', $id )
+                && ! preg_match( '/^o\d/i', $id );
         } ) );
         usort( $ids, static function ( $a, $b ) {
             $fa = (int) preg_match( '/flash|mini|haiku|instant|small|lite/i', $a );

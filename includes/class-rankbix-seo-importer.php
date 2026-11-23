@@ -28,7 +28,7 @@ class RankBixSEO_Importer {
             return;
         }
         wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION );
-        wp_enqueue_script( 'rankbix-seo-importer', RANKBIX_SEO_URL . 'assets/js/importer.js', [], RANKBIX_SEO_VERSION, true );
+        wp_enqueue_script( 'rankbix-seo-importer', RANKBIX_SEO_URL . 'assets/js/importer.js', [], (string) filemtime( RANKBIX_SEO_DIR . 'assets/js/importer.js' ), true ); // file date: an old cached copy would import only the first batch
         wp_localize_script( 'rankbix-seo-importer', 'rankbixSeoImportData', [
             'nonce' => wp_create_nonce( 'rankbix_seo_import' ),
         ] );
@@ -44,7 +44,7 @@ class RankBixSEO_Importer {
             $available['yoast'] = [
                 'label'  => __( 'Yoast SEO', 'rankbix-seo' ),
                 'count'  => $yoast_count,
-                'fields' => [ 'title', 'description', 'focus keyword', 'canonical', 'noindex', 'social title, description and image', 'category, tag and author SEO' ],
+                'fields' => [ 'title', 'description', 'focus keyword', 'canonical', 'noindex', 'nofollow', 'social title, description and image', 'category, tag and author SEO' ],
             ];
         }
 
@@ -54,7 +54,7 @@ class RankBixSEO_Importer {
             $available['rankmath'] = [
                 'label'  => __( 'Rank Math', 'rankbix-seo' ),
                 'count'  => $rm_count,
-                'fields' => [ 'title', 'description', 'focus keyword', 'canonical', 'noindex', 'social title, description and image', 'category, tag and author SEO' ],
+                'fields' => [ 'title', 'description', 'focus keyword', 'canonical', 'noindex', 'nofollow', 'social title, description and image', 'category, tag and author SEO' ],
             ];
         }
 
@@ -72,7 +72,7 @@ class RankBixSEO_Importer {
             $available['aioseo'] = [
                 'label'  => __( 'All in One SEO', 'rankbix-seo' ),
                 'count'  => $aioseo_count,
-                'fields' => [ 'title', 'description', 'focus keyword', 'canonical', 'noindex', 'social title and description' ],
+                'fields' => [ 'title', 'description', 'focus keyword', 'canonical', 'noindex', 'nofollow', 'social title and description' ],
             ];
         }
 
@@ -101,10 +101,10 @@ class RankBixSEO_Importer {
         $title = $this->resolve_tokens( $title, $post_id );
         $desc  = $this->resolve_tokens( $desc, $post_id );
         if ( '' !== $title && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_og_title', true ) ) ) {
-            update_post_meta( $post_id, '_rankbix_seo_og_title', sanitize_text_field( $title ) );
+            update_post_meta( $post_id, '_rankbix_seo_og_title', RankBixSEO_Meta::clean_text( $title ) );
         }
         if ( '' !== $desc && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_og_description', true ) ) ) {
-            update_post_meta( $post_id, '_rankbix_seo_og_description', sanitize_textarea_field( $desc ) );
+            update_post_meta( $post_id, '_rankbix_seo_og_description', RankBixSEO_Meta::clean_text( $desc, true ) );
         }
     }
 
@@ -112,8 +112,9 @@ class RankBixSEO_Importer {
     private function post_ids_with( array $keys ): array {
         global $wpdb;
         $in = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
+        // Existing posts only (not revisions or menu items), in a stable order so batches never overlap.
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in is a list of %s placeholders
-        return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ($in) AND meta_value <> ''", $keys ) ) );
+        return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT pm.post_id FROM {$wpdb->postmeta} pm JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key IN ($in) AND pm.meta_value <> '' AND p.post_type NOT IN ('revision','nav_menu_item') ORDER BY pm.post_id", $keys ) ) );
     }
 
     private function count_posts_with( array $keys ): int {
@@ -135,8 +136,12 @@ class RankBixSEO_Importer {
         if ( ! current_user_can( 'manage_options' ) ) { wp_send_json_error( __( 'Unauthorized', 'rankbix-seo' ) ); }
         $source    = isset( $_POST['source'] ) ? sanitize_key( wp_unslash( $_POST['source'] ) ) : '';
         $overwrite = isset( $_POST['overwrite'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['overwrite'] ) );
-        wp_send_json_success( $this->run_import( $source, $overwrite ) );
+        $batch     = isset( $_POST['batch'] ) ? absint( wp_unslash( $_POST['batch'] ) ) : 0;
+        wp_send_json_success( $this->run_import( $source, $overwrite, $batch ) );
     }
+
+    /** Posts per request: a site with thousands of posts is imported in several requests, not one long one. */
+    const BATCH = 300;
 
     private function get_sample( string $source, int $limit = 5 ): array {
         global $wpdb;
@@ -215,21 +220,39 @@ class RankBixSEO_Importer {
             $rows[] = [
                 'post_id'    => (int) $r->post_id,
                 'post_title' => $r->post_title,
-                'title'      => $this->resolve_tokens( $r->title ?? '', (int) $r->post_id ),
-                'desc'       => $this->resolve_tokens( (string) ( $r->description ?? '' ), (int) $r->post_id ),
+                // What Rank Bix will show: the converted template with its variables filled in.
+                'title'      => self::preview_text( $this->to_rankbix_vars( (string) ( $r->title ?? '' ), (int) $r->post_id ), (int) $r->post_id ),
+                'desc'       => self::preview_text( $this->to_rankbix_vars( (string) ( $r->description ?? '' ), (int) $r->post_id ), (int) $r->post_id ),
                 'focuskw'    => $r->focuskw ?? '',
             ];
         }
         return $rows;
     }
 
-    private function run_import( string $source, bool $overwrite ): array {
-        global $wpdb;
+    private static function preview_text( string $tpl, int $post_id ): string {
+        $post = get_post( $post_id );
+        return $post && '' !== $tpl ? RankBixSEO_Meta::score_text( $post, $tpl ) : $tpl;
+    }
 
-        if ( $source === 'aioseo' ) return $this->import_aioseo( $overwrite );
-        if ( $source === 'seopress' ) return $this->import_archives( 'seopress', $overwrite ) + $this->import_seopress( $overwrite );
-        if ( in_array( $source, [ 'yoast', 'rankmath' ], true ) ) return $this->import_archives( $source, $overwrite ) + $this->import_posts( $source, $overwrite );
-        return [ 'imported' => 0, 'skipped' => 0, 'error' => 'Unknown source' ];
+    /**
+     * One batch of an import. Categories, tags and authors are done with the first batch. 'done' tells the
+     * screen when to stop asking for the next batch.
+     */
+    private function run_import( string $source, bool $overwrite, int $batch = 0 ): array {
+        if ( ! in_array( $source, [ 'aioseo', 'seopress', 'yoast', 'rankmath' ], true ) ) {
+            return [ 'imported' => 0, 'skipped' => 0, 'error' => 'Unknown source', 'done' => true ];
+        }
+        $archives = 0 === $batch && 'aioseo' !== $source ? $this->import_archives( $source, $overwrite ) : [ 'terms' => 0, 'authors' => 0 ];
+        if ( 'aioseo' === $source ) {
+            $res = $this->import_aioseo( $overwrite, $batch );
+        } else {
+            $ids   = $this->post_ids_with( self::SOURCE_KEYS[ $source ] );
+            $slice = array_slice( $ids, $batch * self::BATCH, self::BATCH );
+            $res   = 'seopress' === $source ? $this->import_seopress( $overwrite, $slice ) : $this->import_posts( $source, $overwrite, $slice );
+            $res['total'] = count( $ids );
+            $res['done']  = ( $batch + 1 ) * self::BATCH >= count( $ids );
+        }
+        return $archives + $res;
     }
 
     /* ---------------------------------------------------------------
@@ -320,8 +343,8 @@ class RankBixSEO_Importer {
         $get  = 'term' === $kind ? 'get_term_meta' : 'get_user_meta';
         $set  = 'term' === $kind ? 'update_term_meta' : 'update_user_meta';
         $vals = [
-            RankBixSEO_Archive_SEO::TITLE   => sanitize_text_field( self::archive_vars( $title, $kind ) ),
-            RankBixSEO_Archive_SEO::DESC    => sanitize_textarea_field( self::archive_vars( $desc, $kind ) ),
+            RankBixSEO_Archive_SEO::TITLE   => RankBixSEO_Meta::clean_text( self::archive_vars( $title, $kind ) ),
+            RankBixSEO_Archive_SEO::DESC    => RankBixSEO_Meta::clean_text( self::archive_vars( $desc, $kind ), true ),
             RankBixSEO_Archive_SEO::NOINDEX => $noindex ? '1' : '',
         ];
         $saved = false;
@@ -357,7 +380,7 @@ class RankBixSEO_Importer {
         return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
     }
 
-    private function import_posts( string $source, bool $overwrite ): array {
+    private function import_posts( string $source, bool $overwrite, array $post_ids ): array {
         global $wpdb;
 
         $map = [
@@ -370,6 +393,7 @@ class RankBixSEO_Importer {
                 'og_image'  => '_yoast_wpseo_opengraph-image-id',
                 'og_title'  => '_yoast_wpseo_opengraph-title',
                 'og_desc'   => '_yoast_wpseo_opengraph-description',
+                'nofollow'  => '_yoast_wpseo_meta-robots-nofollow',
             ],
             'rankmath' => [
                 'title'     => 'rank_math_title',
@@ -385,7 +409,6 @@ class RankBixSEO_Importer {
 
         if ( ! isset( $map[ $source ] ) ) return [ 'imported' => 0, 'skipped' => 0, 'error' => 'Unknown source' ];
         $keys     = $map[ $source ];
-        $post_ids = $this->post_ids_with( self::SOURCE_KEYS[ $source ] );
 
         $imported = 0;
         $skipped  = 0;
@@ -396,15 +419,15 @@ class RankBixSEO_Importer {
             try {
                 $src_title = get_post_meta( $post_id, $keys['title'], true );
                 if ( $src_title ) {
-                    $src_title = $this->resolve_tokens( $src_title, $post_id );
-                    if ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_title', true ) ) {
-                        update_post_meta( $post_id, '_rankbix_seo_title', sanitize_text_field( $src_title ) );
+                    $src_title = $this->to_rankbix_vars( (string) $src_title, $post_id );
+                    if ( '' !== $src_title && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_title', true ) ) ) {
+                        update_post_meta( $post_id, '_rankbix_seo_title', RankBixSEO_Meta::clean_text( $src_title ) );
                     }
                 }
 
-                $src_desc = $this->resolve_tokens( (string) get_post_meta( $post_id, $keys['desc'], true ), $post_id );
+                $src_desc = $this->to_rankbix_vars( (string) get_post_meta( $post_id, $keys['desc'], true ), $post_id );
                 if ( $src_desc && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_description', true ) ) ) {
-                    update_post_meta( $post_id, '_rankbix_seo_description', sanitize_textarea_field( $src_desc ) );
+                    update_post_meta( $post_id, '_rankbix_seo_description', RankBixSEO_Meta::clean_text( $src_desc, true ) );
                 }
 
                 // Social image: an attachment ID in both plugins; only a real image in the media library is used.
@@ -418,7 +441,7 @@ class RankBixSEO_Importer {
                 $src_kw = get_post_meta( $post_id, $keys['focuskw'], true );
                 if ( $src_kw && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_focus_keyword', true ) ) ) {
                     if ( $source === 'rankmath' ) $src_kw = explode( ',', $src_kw )[0];
-                    update_post_meta( $post_id, '_rankbix_seo_focus_keyword', sanitize_text_field( $src_kw ) );
+                    update_post_meta( $post_id, '_rankbix_seo_focus_keyword', RankBixSEO_Meta::clean_text( $src_kw ) );
                 }
 
                 $src_can = get_post_meta( $post_id, $keys['canonical'], true );
@@ -428,16 +451,26 @@ class RankBixSEO_Importer {
 
                 $src_noindex = get_post_meta( $post_id, $keys['noindex'], true );
                 $is_noindex  = false;
-                if ( $source === 'yoast' )    $is_noindex = $src_noindex === '1';
+                $is_nofollow = false;
+                if ( $source === 'yoast' ) {
+                    $is_noindex  = $src_noindex === '1';
+                    $is_nofollow = '1' === (string) get_post_meta( $post_id, $keys['nofollow'], true );
+                }
                 if ( $source === 'rankmath' ) {
-                    $is_noindex = is_array( $src_noindex )
-                        ? in_array( 'noindex', $src_noindex, true )
-                        : false !== strpos( (string) $src_noindex, 'noindex' );
+                    // One robots list holds both: ["noindex", "nofollow"].
+                    $robots      = is_array( $src_noindex ) ? $src_noindex : (array) maybe_unserialize( (string) $src_noindex );
+                    $is_noindex  = in_array( 'noindex', $robots, true );
+                    $is_nofollow = in_array( 'nofollow', $robots, true );
                 }
                 if ( $is_noindex && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_noindex', true ) ) ) {
                     update_post_meta( $post_id, '_rankbix_seo_noindex', '1' );
                 }
+                // Nofollow was only imported from SEOPress; Yoast and Rank Math settings were dropped.
+                if ( $is_nofollow && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_nofollow', true ) ) ) {
+                    update_post_meta( $post_id, '_rankbix_seo_nofollow', '1' );
+                }
 
+                RankBixSEO_Meta::store_score( $post_id ); // imported keywords and titles change the score
                 $imported++;
             } catch ( \Throwable $e ) {
                 $errors++;
@@ -447,54 +480,59 @@ class RankBixSEO_Importer {
         return [ 'imported' => $imported, 'skipped' => $skipped, 'errors' => $errors, 'total' => count( $post_ids ) ];
     }
 
-    private function import_aioseo( bool $overwrite ): array {
+    private function import_aioseo( bool $overwrite, int $batch = 0 ): array {
         global $wpdb;
         $table    = esc_sql( $wpdb->prefix . 'aioseo_posts' );
         $imported = 0;
-        $offset   = 0;
-        $batch    = 100;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $total    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$table}`" );
 
-        do {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            $results = $wpdb->get_results(
-                $wpdb->prepare( "SELECT * FROM `{$table}` ORDER BY id LIMIT %d OFFSET %d", $batch, $offset ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-            );
-            foreach ( $results as $row ) {
-                $post_id = (int) $row->post_id;
-                $title   = $this->resolve_tokens( (string) ( $row->title ?? '' ), $post_id );
-                $desc    = $this->resolve_tokens( (string) ( $row->description ?? '' ), $post_id );
-                if ( $title && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_title', true ) ) ) {
-                    update_post_meta( $post_id, '_rankbix_seo_title', sanitize_text_field( $title ) );
-                }
-                if ( $desc && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_description', true ) ) ) {
-                    update_post_meta( $post_id, '_rankbix_seo_description', sanitize_textarea_field( $desc ) );
-                }
-                if ( ! empty( $row->canonical_url ) && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_canonical', true ) ) ) {
-                    update_post_meta( $post_id, '_rankbix_seo_canonical', esc_url_raw( $row->canonical_url ) );
-                }
-                if ( ! empty( $row->robots_noindex ) && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_noindex', true ) ) ) {
-                    update_post_meta( $post_id, '_rankbix_seo_noindex', '1' );
-                }
-                $this->import_social( $post_id, (string) ( $row->og_title ?? '' ), (string) ( $row->og_description ?? '' ), $overwrite );
-                if ( ! empty( $row->keyphrases ) ) {
-                    $kp = json_decode( $row->keyphrases, true );
-                    $kw = $kp['focus']['keyphrase'] ?? '';
-                    if ( $kw && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_focus_keyword', true ) ) ) {
-                        update_post_meta( $post_id, '_rankbix_seo_focus_keyword', sanitize_text_field( $kw ) );
-                    }
-                }
-                $imported++;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $results = $wpdb->get_results(
+            $wpdb->prepare( "SELECT * FROM `{$table}` ORDER BY id LIMIT %d OFFSET %d", self::BATCH, $batch * self::BATCH ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        );
+        foreach ( $results as $row ) {
+            $post_id = (int) $row->post_id;
+            // AIOSEO keeps rows for deleted posts: never write data for a post that is not there.
+            $row_post = get_post( $post_id );
+            if ( ! $row_post || 'revision' === $row_post->post_type ) continue;
+            $title   = $this->to_rankbix_vars( (string) ( $row->title ?? '' ), $post_id );
+            $desc    = $this->to_rankbix_vars( (string) ( $row->description ?? '' ), $post_id );
+            if ( $title && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_title', true ) ) ) {
+                update_post_meta( $post_id, '_rankbix_seo_title', RankBixSEO_Meta::clean_text( $title ) );
             }
-            $offset += $batch;
-        } while ( count( $results ) === $batch );
+            if ( $desc && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_description', true ) ) ) {
+                update_post_meta( $post_id, '_rankbix_seo_description', RankBixSEO_Meta::clean_text( $desc, true ) );
+            }
+            if ( ! empty( $row->canonical_url ) && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_canonical', true ) ) ) {
+                update_post_meta( $post_id, '_rankbix_seo_canonical', esc_url_raw( $row->canonical_url ) );
+            }
+            // With "use default settings" on, AIOSEO ignores the post's own robots values (they may be left
+            // over from before), so they are only copied when the post has its own robots settings.
+            $own_robots = isset( $row->robots_default ) && empty( $row->robots_default );
+            if ( $own_robots && ! empty( $row->robots_noindex ) && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_noindex', true ) ) ) {
+                update_post_meta( $post_id, '_rankbix_seo_noindex', '1' );
+            }
+            if ( $own_robots && ! empty( $row->robots_nofollow ) && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_nofollow', true ) ) ) {
+                update_post_meta( $post_id, '_rankbix_seo_nofollow', '1' );
+            }
+            $this->import_social( $post_id, (string) ( $row->og_title ?? '' ), (string) ( $row->og_description ?? '' ), $overwrite );
+            if ( ! empty( $row->keyphrases ) ) {
+                $kp = json_decode( $row->keyphrases, true );
+                $kw = $kp['focus']['keyphrase'] ?? '';
+                if ( $kw && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_focus_keyword', true ) ) ) {
+                    update_post_meta( $post_id, '_rankbix_seo_focus_keyword', RankBixSEO_Meta::clean_text( $kw ) );
+                }
+            }
+            RankBixSEO_Meta::store_score( $post_id ); // imported keywords and titles change the score
+            $imported++;
+        }
 
-        return [ 'imported' => $imported, 'skipped' => 0, 'errors' => 0, 'total' => $imported ];
+        return [ 'imported' => $imported, 'skipped' => 0, 'errors' => 0, 'total' => $total, 'done' => ( $batch + 1 ) * self::BATCH >= $total ];
     }
 
-    private function import_seopress( bool $overwrite ): array {
+    private function import_seopress( bool $overwrite, array $post_ids ): array {
         global $wpdb;
-
-        $post_ids = $this->post_ids_with( self::SOURCE_KEYS['seopress'] );
 
         $imported = 0;
         $errors   = 0;
@@ -504,22 +542,22 @@ class RankBixSEO_Importer {
             try {
                 $src_title = get_post_meta( $post_id, '_seopress_titles_title', true );
                 if ( $src_title ) {
-                    $src_title = $this->resolve_tokens( $src_title, $post_id );
-                    if ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_title', true ) ) {
-                        update_post_meta( $post_id, '_rankbix_seo_title', sanitize_text_field( $src_title ) );
+                    $src_title = $this->to_rankbix_vars( (string) $src_title, $post_id );
+                    if ( '' !== $src_title && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_title', true ) ) ) {
+                        update_post_meta( $post_id, '_rankbix_seo_title', RankBixSEO_Meta::clean_text( $src_title ) );
                     }
                 }
 
-                $src_desc = $this->resolve_tokens( (string) get_post_meta( $post_id, '_seopress_titles_desc', true ), $post_id );
+                $src_desc = $this->to_rankbix_vars( (string) get_post_meta( $post_id, '_seopress_titles_desc', true ), $post_id );
                 if ( $src_desc && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_description', true ) ) ) {
-                    update_post_meta( $post_id, '_rankbix_seo_description', sanitize_textarea_field( $src_desc ) );
+                    update_post_meta( $post_id, '_rankbix_seo_description', RankBixSEO_Meta::clean_text( $src_desc, true ) );
                 }
 
                 $this->import_social( $post_id, (string) get_post_meta( $post_id, '_seopress_social_fb_title', true ), (string) get_post_meta( $post_id, '_seopress_social_fb_desc', true ), $overwrite );
 
                 $src_kw = get_post_meta( $post_id, '_seopress_analysis_target_kw', true );
                 if ( $src_kw && ( $overwrite || ! get_post_meta( $post_id, '_rankbix_seo_focus_keyword', true ) ) ) {
-                    update_post_meta( $post_id, '_rankbix_seo_focus_keyword', sanitize_text_field( $src_kw ) );
+                    update_post_meta( $post_id, '_rankbix_seo_focus_keyword', RankBixSEO_Meta::clean_text( $src_kw ) );
                 }
 
                 $src_can = get_post_meta( $post_id, '_seopress_robots_canonical', true );
@@ -541,6 +579,7 @@ class RankBixSEO_Importer {
                     }
                 }
 
+                RankBixSEO_Meta::store_score( $post_id ); // imported keywords and titles change the score
                 $imported++;
             } catch ( \Throwable $e ) {
                 $errors++;
@@ -548,6 +587,53 @@ class RankBixSEO_Importer {
         }
 
         return [ 'imported' => $imported, 'skipped' => 0, 'errors' => $errors, 'total' => count( $post_ids ) ];
+    }
+
+    /**
+     * The source plugin's title or description as a Rank Bix template: its variables become Rank Bix variables,
+     * so the title stays live (renaming the post updates it, the separator follows Rank Bix settings). Before,
+     * they were turned into fixed text. Custom fields become %cf_name%. A variable with no Rank Bix equivalent
+     * (the post date, the tagline) gets its value now; unknown ones are left out.
+     */
+    private function to_rankbix_vars( string $text, int $post_id ): string {
+        if ( '' === trim( $text ) ) return '';
+        $vars = [
+            'title' => '%post_title%', 'post_title' => '%post_title%',
+            'sep' => '%sep%', 'separator' => '%sep%', 'separator_sa' => '%sep%',
+            'sitename' => '%site_name%', 'site_title' => '%site_name%', 'sitetitle' => '%site_name%', 'site_name' => '%site_name%',
+            'excerpt' => '%excerpt%', 'excerpt_only' => '%excerpt%', 'post_excerpt' => '%excerpt%',
+            'category' => '%category%', 'primary_category' => '%category%', 'post_category' => '%category%', 'categories' => '%category%',
+            'tag' => '%tag%', 'tags' => '%tag%', 'post_tag' => '%tag%',
+            'name' => '%author%', 'author' => '%author%', 'author_name' => '%author%', 'post_author' => '%author%',
+            'currentyear' => '%year%', 'current_year' => '%year%', 'year' => '%year%',
+            'currentmonth' => '%month%', 'current_month' => '%month%', 'month' => '%month%',
+            'page' => '%page%', 'pagenumber' => '%page%', 'page_number' => '%page%',
+        ];
+        $cf   = static fn( string $name ): string => preg_match( '/^[A-Za-z0-9_-]+$/', $name ) ? '%cf_' . $name . '%' : '';
+        // Custom fields: Yoast %%cf_name%%, SEOPress %%_cf_name%%, Rank Math %customfield(name)%, AIOSEO #custom_field-name.
+        $text = (string) preg_replace_callback( '/%%_?cf_([^%\s]+)%%/i', static fn( $m ) => $cf( $m[1] ), $text );
+        $text = (string) preg_replace_callback( '/%customfield\(([^)]+)\)%/i', static fn( $m ) => $cf( trim( $m[1] ) ), $text );
+        $text = (string) preg_replace_callback( '/#custom_field-([A-Za-z0-9_-]+)/', static fn( $m ) => $cf( $m[1] ), $text );
+        // Placeholders keep converted variables safe from the passes below.
+        $keep = [];
+        $hold = static function ( string $token ) use ( &$keep ): string {
+            $keep[] = $token;
+            return "\u{E001}" . ( count( $keep ) - 1 ) . "\u{E002}";
+        };
+        $text  = (string) preg_replace_callback( '/%cf_[A-Za-z0-9_-]+%/', static fn( $m ) => $hold( $m[0] ), $text );
+        $value = function ( string $name ) use ( $vars, $post_id, $hold ): string {
+            $n = strtolower( $name );
+            if ( isset( $vars[ $n ] ) ) return $hold( $vars[ $n ] );
+            return $this->resolve_tokens( '%%' . $n . '%%', $post_id ); // a fixed value, or '' when unknown
+        };
+        $text = (string) preg_replace_callback( '/%%([a-z0-9_]+)%%/i', static fn( $m ) => $value( $m[1] ), $text );            // Yoast, SEOPress
+        $text = (string) preg_replace_callback( '/%([a-z_]+)(?:\([^)]*\))?%/i', static fn( $m ) => $value( $m[1] ), $text );    // Rank Math
+        $text = (string) preg_replace_callback( '/#([a-z_]+)\b/i', static fn( $m ) => isset( $vars[ strtolower( $m[1] ) ] ) || in_array( strtolower( $m[1] ), [ 'post_date', 'date', 'tagline', 'sitedesc', 'modified', 'post_content' ], true ) ? $value( $m[1] ) : $m[0], $text ); // AIOSEO: known tags only
+        $text = (string) preg_replace_callback( "/\u{E001}(\d+)\u{E002}/u", static fn( $m ) => $keep[ (int) $m[1] ] ?? '', $text );
+        // Tidy what removed variables leave behind: doubled separators and a separator at either end.
+        $text = (string) preg_replace( '/(?:\s*%sep%\s*){2,}/', ' %sep% ', $text );
+        $text = (string) preg_replace( '/^(?:\s*%sep%)+|(?:%sep%\s*)+$/', '', $text );
+        return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
     }
 
     /**

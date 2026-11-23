@@ -151,6 +151,7 @@ img#rankbix_seo_prev_img, img#rankbix_seo_og_preview_img {
     border-radius: 3px;
     font-size: 13px;
     font-family: inherit;
+    line-height: 1.5; /* keeps underscores visible (%post_title%) */
     box-sizing: border-box;
 }
 .rankbix-seo-mb textarea { min-height: 75px; resize: vertical; }
@@ -675,4 +676,16 @@ button.rankbix-seo-mb-tab svg.rankbix-seo-tab-icon {
 
 /* Note under the SEO fields about the automatic title/description */
 .rbs-auto-seo-hint { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #646970; }
+.rbs-len-warn { margin: 6px 0 0; padding: 6px 10px; font-size: 12px; line-height: 1.5; color: #8a4b00; background: #fff8e6; border: 1px solid #f5d48b; border-radius: 6px; }
+.rbs-len-warn[hidden] { display: none; }
 .rbs-auto-seo-hint a { white-space: nowrap; }
+
+/* Page options (cornerstone, noindex): one box with a short note under each. */
+.rbs-mb-options { display: grid; gap: 10px; margin: 12px 0; padding: 12px 14px; border: 1px solid #e2e4e7; border-radius: 8px; background: #fff; }
+.rankbix-seo-mb .rbs-mb-option { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-weight: 400; cursor: pointer; }
+.rankbix-seo-mb .rbs-mb-option input[type="checkbox"] { flex: 0 0 auto; margin: 2px 0 0; }
+.rankbix-seo-mb .rbs-mb-option span { display: grid; gap: 2px; }
+.rankbix-seo-mb .rbs-mb-option strong { font-size: 13px; font-weight: 600; color: #1d2327; }
+.rankbix-seo-mb .rbs-mb-option small { font-size: 12px; font-weight: 400; color: #646970; }
+.rankbix-seo-mb .rbs-mb-option--noindex:has(input:checked) { margin: -4px -6px; padding: 4px 6px; border-radius: 6px; background: #fff7ed; }
+.rankbix-seo-mb .rbs-mb-option--noindex:has(input:checked) strong { color: #b45309; }

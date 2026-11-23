@@ -1,4 +1,4 @@
-/* RankBix SEO — Table of Contents */
+/* Rank Bix SEO - Table of Contents */
 .rankbix-seo-toc {
     --toc-accent: #2563eb;
     --toc-bg: #f8faff;
@@ -68,15 +68,25 @@
     transition: color .15s ease;
 }
 
+/* !important like the rule above: without it the Link Hover colour and the underline never showed. */
 #rankbix-seo-toc a:hover,
 #rankbix-seo-toc a:focus {
-    color: var(--toc-link-hover);
-    text-decoration: underline;
+    color: var(--toc-link-hover) !important;
+    text-decoration: underline !important;
 }
 
 /* Smooth scroll for TOC anchor links */
 html:has(.rankbix-seo-toc) {
     scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+    html:has(.rankbix-seo-toc) { scroll-behavior: auto; }
+}
+
+/* A heading reached from the TOC stops below a sticky site header instead of under it.
+   Themes can change the gap with --rankbix-seo-toc-offset. */
+html:has(.rankbix-seo-toc) :is(h2, h3, h4, h5, h6)[id] {
+    scroll-margin-top: var(--rankbix-seo-toc-offset, 90px);
 }
 
 /* Collapsible TOC */
@@ -94,9 +104,14 @@ button.rankbix-seo-toc-title {
     text-align: left;
 }
 
-button.rankbix-seo-toc-title:focus,
-button.rankbix-seo-toc-title:focus-visible {
+/* No ring on a mouse click, a clear one for keyboard users. */
+button.rankbix-seo-toc-title:focus {
     outline: none;
+}
+button.rankbix-seo-toc-title:focus-visible {
+    outline: 2px solid var(--toc-link-color);
+    outline-offset: 3px;
+    border-radius: 3px;
 }
 
 .rbs-toc-chevron {
@@ -120,13 +135,14 @@ button.rankbix-seo-toc-title:focus-visible {
 
 .rankbix-seo-toc.collapsed .rankbix-seo-toc-body {
     grid-template-rows: 0fr;
+    visibility: hidden; /* hidden links are not reachable with Tab */
+    transition: grid-template-rows .25s ease, visibility 0s .25s;
 }
 
 .rankbix-seo-toc.collapsed button.rankbix-seo-toc-title {
     border-bottom-color: transparent;
     margin-bottom: 0;
     padding-bottom: 0;
-    outline: none !important;
 }
 
 /* Multi-column layouts */
@@ -155,7 +171,7 @@ button.rankbix-seo-toc-title:focus-visible {
     break-inside: avoid;
 }
 
-/* Mobile — always single column */
+/* Mobile: always one column */
 @media (max-width: 600px) {
     .rankbix-seo-toc {
         max-width: 100%;

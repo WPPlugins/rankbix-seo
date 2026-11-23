@@ -55,37 +55,49 @@
         res.style.color   = '#666';
         res.textContent   = 'Importing, please wait...';
 
-        var fd = new FormData();
-        fd.append('action',    'rankbix_seo_import_run');
-        fd.append('nonce',     nonce);
-        fd.append('source',    source);
-        fd.append('overwrite', overwrite ? '1' : '0');
-
-        fetch(ajaxurl, { method: 'POST', body: fd })
-            .then(function(r) {
-                if (!r.ok) {
-                    throw new Error('Server returned HTTP ' + r.status);
-                }
-                return r.json();
-            })
-            .then(function(data) {
-                if (data.success) {
-                    res.style.color = '#27ae60';
+        // Imported in batches, so a large site never hits the server's time limit in one request.
+        var sum = { imported: 0, errors: 0, skipped: 0, terms: 0, authors: 0, total: 0 };
+        function finish() {
+            res.style.color = '#27ae60';
+            var parts = ['Imported ' + sum.imported + ' of ' + sum.total + ' posts.'];
+            if (sum.terms > 0 || sum.authors > 0) parts.push('Also ' + sum.terms + ' categories, tags or other terms and ' + sum.authors + ' author archives.');
+            if (sum.skipped > 0) parts.push(sum.skipped + ' skipped (already had data).');
+            if (sum.errors  > 0) parts.push(sum.errors  + ' error(s).');
+            res.textContent = parts.join(' ');
+        }
+        function fail(msg) {
+            res.style.color = '#c0392b';
+            res.textContent = msg + (sum.imported ? ' (' + sum.imported + ' posts were imported before this.)' : '');
+        }
+        function runBatch(batch) {
+            var fd = new FormData();
+            fd.append('action',    'rankbix_seo_import_run');
+            fd.append('nonce',     nonce);
+            fd.append('source',    source);
+            fd.append('overwrite', overwrite ? '1' : '0');
+            fd.append('batch',     String(batch));
+            fetch(ajaxurl, { method: 'POST', body: fd })
+                .then(function(r) {
+                    if (!r.ok) throw new Error('Server returned HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(function(data) {
+                    if (!data.success) { fail('Import failed: ' + (data.data || 'Unknown error')); return; }
                     var d = data.data;
-                    var parts = ['Imported ' + d.imported + ' of ' + d.total + ' posts.'];
-                    if (d.terms > 0 || d.authors > 0) parts.push('Also ' + (d.terms || 0) + ' categories, tags or other terms and ' + (d.authors || 0) + ' author archives.');
-                    if (d.skipped > 0) parts.push(d.skipped + ' skipped (already had data).');
-                    if (d.errors  > 0) parts.push(d.errors  + ' error(s).');
-                    res.textContent = parts.join(' ');
-                } else {
-                    res.style.color = '#c0392b';
-                    res.textContent = 'Import failed: ' + (data.data || 'Unknown error');
-                }
-            })
-            .catch(function(error) {
-                res.style.color = '#c0392b';
-                res.textContent = 'Request failed: ' + (error && error.message ? error.message : 'Check your connection.');
-            });
+                    ['imported', 'errors', 'skipped', 'terms', 'authors'].forEach(function(k) { sum[k] += parseInt(d[k] || 0, 10); });
+                    sum.total = parseInt(d.total || 0, 10);
+                    if (d.done === false) {
+                        res.textContent = 'Importing, please wait... ' + sum.imported + ' of ' + sum.total + ' posts so far.';
+                        runBatch(batch + 1);
+                    } else {
+                        finish();
+                    }
+                })
+                .catch(function(error) {
+                    fail('Request failed: ' + (error && error.message ? error.message : 'Check your connection.'));
+                });
+        }
+        runBatch(0);
     };
 
     function rmsImpEsc(s) {

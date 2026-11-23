@@ -163,8 +163,10 @@ class RankBixSEO_AI_Content {
         foreach ( $str as $k ) {
             if ( isset( $raw[ $k ] ) ) $out[ $k ] = sanitize_text_field( (string) $raw[ $k ] );
         }
+        // clean_text, not sanitize_textarea_field: that one deletes "%" plus two hex letters ("100% organic"
+        // is fine, but %category% in the prompt template was saved as "tegory%").
         foreach ( [ 'about', 'avoid', 'image_style' ] as $k ) {
-            if ( isset( $raw[ $k ] ) ) $out[ $k ] = sanitize_textarea_field( (string) $raw[ $k ] );
+            if ( isset( $raw[ $k ] ) ) $out[ $k ] = RankBixSEO_Meta::clean_text( (string) $raw[ $k ], true );
         }
         if ( isset( $raw['tone'] ) ) {
             $out['tone'] = in_array( $raw['tone'], self::TONES, true ) ? $raw['tone'] : 'professional';
@@ -196,7 +198,7 @@ class RankBixSEO_AI_Content {
         if ( isset( $raw['featured'] ) ) $out['featured'] = $raw['featured'] ? 1 : 0;
         if ( isset( $raw['source_link'] ) ) $out['source_link'] = $raw['source_link'] ? 1 : 0;
         if ( isset( $raw['template'] ) && self::template_editable() ) {
-            $tpl = sanitize_textarea_field( (string) $raw['template'] );
+            $tpl = RankBixSEO_Meta::clean_text( (string) $raw['template'], true ); // keeps %category%
             $out['template'] = trim( $tpl ) === trim( self::default_template() ) ? '' : $tpl;
         }
         return (array) apply_filters( 'rankbix_seo_ai_content_sanitize', $out, $raw );

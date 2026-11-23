@@ -25,3 +25,8 @@
     text-transform: uppercase;
     white-space: nowrap;
 }
+
+/* Posts list SEO columns: two lines at most (the full text shows on hover), so rows stay short. */
+.rbs-col-text { display:-webkit-box; -webkit-line-clamp:2; line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12px; line-height:1.4; }
+.rbs-col-text--warn { color:#b45309; }
+.rankbix-seo-badge-label { white-space:nowrap; } /* "Needs work" on one line next to the score */

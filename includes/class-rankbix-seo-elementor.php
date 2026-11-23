@@ -121,7 +121,7 @@ class Rankbix_SEO_Elementor {
             'focus_keyword' => '_rankbix_seo_focus_keyword',
         ];
         foreach ( $text_fields as $post_key => $meta_key ) {
-            $val = sanitize_text_field( wp_unslash( $_POST[ $post_key ] ?? '' ) );
+            $val = RankBixSEO_Meta::clean_text( wp_unslash( $_POST[ $post_key ] ?? '' ), 'seo_desc' === $post_key ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_text()
             if ( $val !== '' ) update_post_meta( $post_id, $meta_key, $val );
             else delete_post_meta( $post_id, $meta_key );
         }

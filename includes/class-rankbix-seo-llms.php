@@ -44,7 +44,7 @@ class RankBixSEO_LLMsTxt {
 
     /** Creates the physical file if it does not exist yet. */
     public function ensure_file(): void {
-        if ( rankbix_seo_module( 'llmstxt' ) && ! file_exists( ABSPATH . 'llms.txt' ) ) {
+        if ( rankbix_seo_module( 'llmstxt' ) && ! is_multisite() && ! file_exists( ABSPATH . 'llms.txt' ) ) {
             self::write_file();
         }
     }
@@ -63,6 +63,9 @@ class RankBixSEO_LLMsTxt {
      * real static file without needing PHP or rewrite rules.
      */
     public static function write_file(): void {
+        // On multisite every site shares the WordPress folder, so one site's file would be served for all of them:
+        // there each site's llms.txt is served by WordPress instead (see serve()).
+        if ( is_multisite() ) return;
         $content = get_option( self::OPTION_CONTENT, '' ) ?: self::build_default_content();
         // phpcs:ignore PluginCheck.CodeAnalysis.WriteFile.ABSPATHDetected -- llms.txt must live at the domain root per spec; wp_upload_dir() would place it under /wp-content/uploads/ which is not accessible at /llms.txt
         if ( ! function_exists( 'WP_Filesystem' ) ) {
@@ -86,6 +89,7 @@ class RankBixSEO_LLMsTxt {
     }
 
     public static function delete_file(): void {
+        if ( is_multisite() ) return; // never written there (and another site's file is not ours to delete)
         $path = ABSPATH . 'llms.txt';
         if ( file_exists( $path ) ) {
             wp_delete_file( $path );

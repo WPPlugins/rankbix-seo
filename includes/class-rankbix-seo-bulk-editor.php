@@ -25,9 +25,20 @@ class RankBixSEO_BulkEditor {
         if ( $post_id && ( wp_is_post_revision( $post_id ) || ( $post instanceof WP_Post && 'auto-draft' === $post->post_status ) ) ) {
             return;
         }
+        // With a persistent object cache the transients are not in wp_options, so the query below would do nothing:
+        // a new version number makes every cached count stale instead.
+        if ( wp_using_ext_object_cache() ) {
+            wp_cache_set( 'bulk_cov_gen', (string) microtime( true ), 'rankbix_seo' );
+            return;
+        }
         global $wpdb;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_rankbix_bulk_cov_%' OR option_name LIKE '_transient_timeout_rankbix_bulk_cov_%'" );
+    }
+
+    /** The cache key for one post type and status combination (with the version number on object-cache sites). */
+    private static function cov_key( string $type, $status_query ): string {
+        return 'rankbix_bulk_cov_' . md5( $type . serialize( $status_query ) . (string) wp_cache_get( 'bulk_cov_gen', 'rankbix_seo' ) );
     }
 
     public function add_menu() {
@@ -103,9 +114,9 @@ class RankBixSEO_BulkEditor {
                 }
             }
 
-            update_post_meta( $id, '_rankbix_seo_title',         sanitize_text_field( $row['title'] ?? '' ) );
-            update_post_meta( $id, '_rankbix_seo_description',   sanitize_textarea_field( $row['desc'] ?? '' ) );
-            update_post_meta( $id, '_rankbix_seo_focus_keyword', sanitize_text_field( $row['kw'] ?? '' ) );
+            update_post_meta( $id, '_rankbix_seo_title',         RankBixSEO_Meta::clean_text( $row['title'] ?? '' ) );
+            update_post_meta( $id, '_rankbix_seo_description',   RankBixSEO_Meta::clean_text( $row['desc'] ?? '', true ) );
+            update_post_meta( $id, '_rankbix_seo_focus_keyword', RankBixSEO_Meta::clean_text( $row['kw'] ?? '' ) );
             update_post_meta( $id, '_rankbix_seo_noindex',       ( ( $row['noindex'] ?? '' ) === '1' ) ? '1' : '0' );
 
             if ( $pro ) {
@@ -124,7 +135,7 @@ class RankBixSEO_BulkEditor {
             $cov_status_q = ( 'any' === $cov_status )
                 ? array( 'publish', 'draft', 'pending', 'future' )
                 : $cov_status;
-            delete_transient( 'rankbix_bulk_cov_' . md5( $cov_type . serialize( $cov_status_q ) ) );
+            delete_transient( self::cov_key( $cov_type, $cov_status_q ) );
         }
 
         wp_send_json_success( [ 'saved' => $saved, 'scores' => $scores ] );
@@ -234,7 +245,7 @@ class RankBixSEO_BulkEditor {
         $pages = max( 1, (int) ceil( $total / $per_page ) );
 
         // Coverage counts  -  cached 10 min per post type + status combination.
-        $cov_key  = 'rankbix_bulk_cov_' . md5( $type . serialize( $post_status_query ) );
+        $cov_key  = self::cov_key( $type, $post_status_query );
         $coverage = get_transient( $cov_key );
         if ( $coverage === false ) {
             global $wpdb;

@@ -3,6 +3,10 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class RankBixSEO_CookieBar {
 
+    /** Keeps the consent scripts out of "delay / defer / combine JavaScript" in cache and speed plugins (WP Rocket,
+     *  LiteSpeed, SiteGround, Cloudflare): a delayed Consent Mode default lets Google tags run before it. */
+    const NO_OPTIMISE = ' data-no-optimize="1" data-no-defer="1" data-no-minify="1" data-cfasync="false" data-pagespeed-no-defer nowprocket';
+
     const OPTION      = 'rankbix_seo_cookiebar'; // single array option: all settings live here
     const COOKIE_NAME = 'rankbix_seo_consent';
 
@@ -67,6 +71,7 @@ class RankBixSEO_CookieBar {
         add_action( 'wp_head',                             [ $this, 'output_gcm_defaults' ], 0 ); // before any tag, Header & Footer code included
         add_action( 'wp_footer',                           [ $this, 'output_banner' ], 100 );
         add_action( 'wp_ajax_rankbix_seo_save_cookiebar', [ $this, 'ajax_save' ] );
+        add_action( 'wp_ajax_rankbix_seo_cb_google_check', [ $this, 'ajax_google_check' ] );
         add_filter( 'script_loader_tag',                   [ $this, 'hold_enqueued_script' ], 10, 2 );
         add_shortcode( 'rankbix_cookie_settings',          [ $this, 'settings_shortcode' ] );
     }
@@ -97,7 +102,7 @@ class RankBixSEO_CookieBar {
         if ( self::replaced() ) return;
         $s = self::get_settings();
         if ( ! $s['gcm'] ) return;
-        echo "<script>\nwindow.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}\ngtag('consent','default',{'analytics_storage':'denied','ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied','wait_for_update':500});\ngtag('set','ads_data_redaction',true);\n</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        echo "<script" . self::NO_OPTIMISE . ">\nwindow.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}\ngtag('consent','default',{'analytics_storage':'denied','ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied','wait_for_update':500});\ngtag('set','ads_data_redaction',true);\n</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
     }
 
     /**
@@ -191,7 +196,7 @@ class RankBixSEO_CookieBar {
 <button id="rbx-cb-float" type="button" style="display:none;"><?php echo esc_html( $s['float_label'] ); ?></button>
 <?php endif; ?>
 <?php do_action( 'rankbix_seo_cookie_bar_after_banner', $extra_cats ); ?>
-<script>
+<script<?php echo self::NO_OPTIMISE; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed attributes ?>>
 (function(){
     var C=<?php echo $config; // phpcs:ignore ?>;
     var bar=document.getElementById('rbx-cookie-bar');
@@ -294,6 +299,25 @@ class RankBixSEO_CookieBar {
         <?php
     }
 
+    /**
+     * Whether the homepage loads Google tags (Tag Manager, gtag.js, Analytics). The settings screen asks in the
+     * background and warns when Consent Mode is off; the homepage is fetched at most every six hours.
+     */
+    public function ajax_google_check(): void {
+        check_ajax_referer( 'rankbix_seo_cb_save', 'nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( 'Unauthorized', 403 );
+        }
+        $found = get_transient( 'rankbix_seo_cb_google_tags' );
+        if ( false === $found ) {
+            $r     = wp_remote_get( home_url( '/' ), [ 'timeout' => 8, 'sslverify' => (bool) apply_filters( 'https_local_ssl_verify', false ), 'headers' => [ 'Cache-Control' => 'no-cache' ] ] ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WP core hook name.
+            $body  = is_wp_error( $r ) ? '' : (string) wp_remote_retrieve_body( $r );
+            $found = '' === $body ? 'unknown' : ( preg_match( '#googletagmanager\.com|google-analytics\.com|gtag\(\s*[\'"]config#i', $body ) ? 'yes' : 'no' );
+            set_transient( 'rankbix_seo_cb_google_tags', $found, 'unknown' === $found ? 10 * MINUTE_IN_SECONDS : 6 * HOUR_IN_SECONDS );
+        }
+        wp_send_json_success( [ 'found' => 'yes' === $found ] );
+    }
+
     public function ajax_save(): void {
         check_ajax_referer( 'rankbix_seo_cb_save', 'nonce' );
         if ( ! current_user_can( 'manage_options' ) ) {
@@ -394,8 +418,11 @@ class RankBixSEO_CookieBar {
                 <tr>
                     <th><?php esc_html_e( 'Google Consent Mode v2', 'rankbix-seo' ); ?></th>
                     <td>
+                        <div class="rankbix-seo-flash-notice rankbix-seo-flash-notice--warn" id="rbx-cb-gcm-warn" hidden style="margin:0 0 10px">
+                            <?php esc_html_e( 'Your homepage loads Google tags, and Consent Mode is off, so those tags run before visitors choose. Turn it on and save.', 'rankbix-seo' ); ?>
+                        </div>
                         <label>
-                            <input type="checkbox" name="cbsetting[gcm]" value="1" <?php checked( $s['gcm'] ); ?>>
+                            <input type="checkbox" name="cbsetting[gcm]" value="1" id="rbx-cb-gcm" <?php checked( $s['gcm'] ); ?>>
                             <?php esc_html_e( 'Enable GCM v2', 'rankbix-seo' ); ?>
                         </label>
                         <p class="description"><?php esc_html_e( 'Keep this on if the site uses any Google tag (Analytics, Ads, Tag Manager), however it is added. Google\'s tags then start with consent denied and switch on when the visitor accepts. With it off, Google tags added outside Rank Bix (Tag Manager, Site Kit, page builder code) run before consent, and Tag Manager tags that wait for consent never fire, even after the visitor accepts.', 'rankbix-seo' ); ?></p>
@@ -473,6 +500,16 @@ class RankBixSEO_CookieBar {
         (function(){
             var btn=document.getElementById('rbx-cb-save');
             var saved=document.getElementById('rbx-cb-saved');
+            // Warn when the homepage loads Google tags while Consent Mode is off (checked in the background).
+            var gcm=document.getElementById('rbx-cb-gcm'), warn=document.getElementById('rbx-cb-gcm-warn'), google=false;
+            function showWarn(){ if(warn&&gcm) warn.hidden=!(google&&!gcm.checked); }
+            if(gcm&&warn&&!gcm.checked){
+                fetch('<?php echo esc_js( admin_url( 'admin-ajax.php' ) ); ?>',{method:'POST',body:new URLSearchParams({action:'rankbix_seo_cb_google_check',nonce:'<?php echo esc_js( wp_create_nonce( 'rankbix_seo_cb_save' ) ); ?>'})})
+                    .then(function(r){return r.json();})
+                    .then(function(j){google=!!(j&&j.success&&j.data.found);showWarn();})
+                    .catch(function(){});
+            }
+            if(gcm) gcm.addEventListener('change',showWarn);
             if(!btn)return;
             btn.addEventListener('click',function(){
                 btn.disabled=true;

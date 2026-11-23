@@ -69,7 +69,7 @@ class RankBixSEO_ImageSEO {
 
         // Most images already have alt and title, so check first and do no lookup at all for them.
         $needs_alt   = ! self::has_alt_text( $attrs );
-        $needs_title = ! preg_match( '/\btitle=/i', $attrs );
+        $needs_title = ! preg_match( '/(?<![\w-])title\s*=/i', $attrs ); // data-title is not a title.
         $title_tpl   = $needs_title ? (string) get_option( 'rankbix_seo_img_title_template', '' ) : '';
         if ( ! $needs_alt && ! $needs_title ) return $tag;
 
@@ -100,7 +100,7 @@ class RankBixSEO_ImageSEO {
             $title_val = '';
             if ( $title_tpl && $attachment_id ) {
                 $att = get_post( $attachment_id );
-                $title_val = $att ? $this->apply_template( $title_tpl, $att ) : '';
+                $title_val = $att ? self::fill_template( $title_tpl, $att ) : '';
             }
             if ( ! $title_val ) {
                 // Fallback: copy from the alt attribute already in the tag.
@@ -142,41 +142,75 @@ class RankBixSEO_ImageSEO {
         // No attachment ID  -  derive from the URL filename.
         $filename_match = [];
         if ( preg_match( '/([^\/]+)\.[a-z]{2,5}(?:\?.*)?$/i', $src_url, $filename_match ) ) {
-            return $this->clean_filename( $filename_match[1] );
+            $alt = self::clean_name( $filename_match[1] );
+            if ( '' !== $alt ) return $alt;
+            // A camera name (IMG_4567) says nothing: use the post title below.
         }
 
         global $post;
         return $post ? get_the_title( $post ) : '';
     }
 
-    /**
-     * Generate alt text from the configured template (or fall back to cleaned title).
-     */
+    /** Alt text from the configured template (or the cleaned media title). */
     private function generate_alt( int $attachment_id ): string {
-        $post = get_post( $attachment_id );
-        if ( ! $post ) return '';
-        $template = (string) get_option( 'rankbix_seo_img_alt_template', '' );
-        if ( $template ) {
-            return $this->apply_template( $template, $post );
-        }
-        return $this->clean_filename( $post->post_title );
+        return self::default_alt( $attachment_id );
     }
 
     /**
-     * Apply a variable template against an attachment post.
-     * Supported variables: %post_title%, %filename%, %site_name%.
+     * Alt text for a media item from the alt template, or its cleaned title when there is no template.
+     * Shared by the content filter, the upload hook, the Image SEO audit and Pro bulk processing.
+     * Returns '' when the title says nothing (IMG_4567), so the image stays on the audit's Missing list.
      */
-    private function apply_template( string $template, \WP_Post $attachment ): string {
-        $title = $this->clean_filename( $attachment->post_title );
+    public static function default_alt( int $attachment_id ): string {
+        $post = get_post( $attachment_id );
+        if ( ! $post ) return '';
+        $template = (string) get_option( 'rankbix_seo_img_alt_template', '' );
+        return '' !== $template ? self::fill_template( $template, $post ) : self::clean_name( $post->post_title );
+    }
+
+    /**
+     * Apply a variable template to a media item. Variables: %post_title%, %filename%, %site_name%.
+     * Separators left at either end by an empty variable are trimmed ("%post_title% - %site_name%").
+     */
+    public static function fill_template( string $template, \WP_Post $attachment ): string {
+        $title = self::clean_name( $attachment->post_title );
         $file  = (string) get_attached_file( $attachment->ID );
-        $filename = $file
-            ? $this->clean_filename( pathinfo( $file, PATHINFO_FILENAME ) )
-            : $title;
-        return trim( str_replace(
+        if ( '' === $file ) {
+            // Inside add_attachment some uploads have no file meta yet; the guid carries the file name.
+            $file = (string) wp_parse_url( (string) $attachment->guid, PHP_URL_PATH );
+        }
+        $filename = '' !== $file ? self::clean_name( (string) preg_replace( '#^.*/#', '', $file ) ) : '';
+        // The image's own words are empty (IMG_4567): "%post_title% - %site_name%" would give every such image
+        // the site name as alt text, which describes nothing. Give '' so it stays on the audit's Missing list.
+        if ( '' === $title && '' === $filename && preg_match( '/%(?:post_title|filename)%/', $template ) ) {
+            return '';
+        }
+        $out = str_replace(
             [ '%post_title%', '%filename%', '%site_name%' ],
-            [ $title, $filename, get_bloginfo( 'name' ) ],
+            [ $title, '' !== $filename ? $filename : $title, get_bloginfo( 'name' ) ],
             $template
-        ) );
+        );
+        return trim( (string) preg_replace( '/\s{2,}/', ' ', $out ), " \t-|:,\u{2013}\u{2014}\u{00B7}" );
+    }
+
+    /**
+     * Readable words from a file name or media title: "blue-office_chair-1024x683.jpg" -> "Blue office chair".
+     * Only an image extension is removed, so titles such as "Version 2.5 launch" or "Before/after" stay whole.
+     * Camera and placeholder names (IMG_4567, DSC0001, image1, Screenshot ...) give '' because they
+     * describe nothing.
+     */
+    public static function clean_name( string $name ): string {
+        $name = (string) preg_replace( '/[.-](?:jpe?g|png|gif|webp|avif|svg|bmp|tiff?|heic|ico)$/i', '', trim( $name ) );
+        $name = (string) preg_replace( '/(?:-(?:\d+x\d+|scaled|rotated|e\d{10,}))+$/i', '', $name ); // WordPress size/edit suffixes.
+        $name = (string) preg_replace( '/[-_]+/', ' ', $name );
+        $name = (string) preg_replace( '/\s+\d{4,}$/', '', $name );
+        $name = trim( (string) preg_replace( '/\s+/', ' ', $name ) );
+        if ( ! preg_match( '/\p{L}/u', $name )
+            || preg_match( '/^(?:img|image|dsc[fn]?|dcim|pxl|mvimg|photo|pic|picture|untitled|unnamed|download)[\s\d._]*$/i', $name )
+            || preg_match( '/^(?:screenshot|screen shot|whatsapp image)\b/i', $name ) ) {
+            return '';
+        }
+        return ucfirst( $name );
     }
 
     /**
@@ -198,9 +232,4 @@ class RankBixSEO_ImageSEO {
         return (string) apply_filters( 'rankbix_seo_image_alt', $alt, $attachment_id );
     }
 
-    private function clean_filename( string $name ): string {
-        $name = preg_replace( '/[-_]+/', ' ', pathinfo( $name, PATHINFO_FILENAME ) );
-        $name = preg_replace( '/\s+\d{4,}$/', '', $name );
-        return ucfirst( trim( $name ) );
-    }
 }

@@ -197,8 +197,9 @@ class RankBixSEO_AI_Writer {
         $sections = (int) $s['sections'];
         $faq      = (int) $s['faq'];
 
-        $cats = wp_list_pluck( get_categories( [ 'hide_empty' => false, 'number' => 60 ] ), 'name' );
-        $tags = wp_list_pluck( get_tags( [ 'orderby' => 'count', 'order' => 'DESC', 'number' => 40, 'hide_empty' => false ] ) ?: [], 'name' );
+        // Readable names: WordPress stores "Food & Drink" as "Food &amp; Drink", which the AI then copied.
+        $cats = array_map( [ 'RankBixSEO_Meta', 'readable' ], wp_list_pluck( get_categories( [ 'hide_empty' => false, 'number' => 60 ] ), 'name' ) );
+        $tags = array_map( [ 'RankBixSEO_Meta', 'readable' ], wp_list_pluck( get_tags( [ 'orderby' => 'count', 'order' => 'DESC', 'number' => 40, 'hide_empty' => false ] ) ?: [], 'name' ) );
 
         $keys   = [];
         $keys[] = sprintf( '"title": the final post title in %s, under 65 characters, including the focus keyword', $s['language'] );
@@ -256,8 +257,8 @@ class RankBixSEO_AI_Writer {
 
         $job['data']['plan'] = [
             'title'              => $title,
-            'seo_title'          => self::fit_title( sanitize_text_field( (string) ( $p['seo_title'] ?? $title ) ), $s ),
-            'meta_description'   => sanitize_text_field( (string) ( $p['meta_description'] ?? '' ) ),
+            'seo_title'          => self::fit_title( RankBixSEO_Meta::clean_text( (string) ( $p['seo_title'] ?? $title ) ), $s ),
+            'meta_description'   => RankBixSEO_Meta::clean_text( (string) ( $p['meta_description'] ?? '' ) ),
             'slug'               => self::keyword_slug( sanitize_title( (string) ( $p['slug'] ?? $title ) ), $keyword ),
             'excerpt'            => sanitize_textarea_field( (string) ( $p['excerpt'] ?? '' ) ),
             'category'           => '' !== $forced ? $forced : sanitize_text_field( (string) ( $p['category'] ?? '' ) ),
@@ -682,8 +683,7 @@ class RankBixSEO_AI_Writer {
             if ( 'image:featured' === $step ) set_post_thumbnail( $post_id, (int) $img['id'] );
         }
 
-        $score = (int) apply_filters( 'rankbix_seo_calculate_post_score', 0, (int) $post_id );
-        update_post_meta( $post_id, '_rankbix_seo_score', $score );
+        $score = RankBixSEO_Meta::store_score( (int) $post_id ); // the same score the posts list shows
         $job['data']['score'] = $score;
 
         /* translators: 1: post ID, 2: SEO score */
@@ -709,12 +709,28 @@ class RankBixSEO_AI_Writer {
         return "<!-- wp:paragraph -->\n<p>{$inner}</p>\n<!-- /wp:paragraph -->";
     }
 
-    private static function image_block( int $id, string $alt ): string {
-        $src = (string) wp_get_attachment_image_url( $id, 'large' );
+    /**
+     * An image block. $src keeps the size the original post used (default: the "large" size); $href keeps a
+     * link around the image.
+     */
+    private static function image_block( int $id, string $alt, string $src = '', string $href = '' ): string {
+        $sized = '' === $src;
+        if ( $sized ) $src = (string) wp_get_attachment_image_url( $id, 'large' );
         if ( '' === $src ) return '';
-        return '<!-- wp:image {"id":' . $id . ',"sizeSlug":"large","linkDestination":"none"} -->' . "\n"
-            . '<figure class="wp-block-image size-large"><img src="' . esc_url( $src ) . '" alt="' . esc_attr( $alt ) . '" class="wp-image-' . $id . '"/></figure>' . "\n"
+        $attrs = [ 'id' => $id ];
+        if ( $sized ) $attrs['sizeSlug'] = 'large';
+        $attrs['linkDestination'] = '' !== $href ? 'custom' : 'none';
+        $img = '<img src="' . esc_url( $src ) . '" alt="' . esc_attr( $alt ) . '" class="wp-image-' . $id . '"/>';
+        if ( '' !== $href ) $img = '<a href="' . esc_url( $href ) . '">' . $img . '</a>';
+        return '<!-- wp:image ' . wp_json_encode( $attrs ) . ' -->' . "\n"
+            . '<figure class="wp-block-image' . ( $sized ? ' size-large' : '' ) . '">' . $img . '</figure>' . "\n"
             . '<!-- /wp:image -->';
+    }
+
+    /** A heading block that keeps inline formatting and links (already limited by clean_html()). */
+    private static function heading_html( int $level, string $inner ): string {
+        $attrs = 2 === $level ? '' : ' {"level":' . $level . '}';
+        return "<!-- wp:heading{$attrs} -->\n<h{$level} class=\"wp-block-heading\">" . $inner . "</h{$level}>\n<!-- /wp:heading -->";
     }
 
     /** Convert cleaned HTML into native blocks so the post is editable block by block. */
@@ -747,28 +763,40 @@ class RankBixSEO_AI_Writer {
                 $c = $inner( $node );
                 if ( '' !== $c ) $out[] = self::paragraph( $c );
             } elseif ( in_array( $tag, [ 'h3', 'h4' ], true ) ) {
-                $out[] = self::heading( (int) substr( $tag, 1 ), $node->textContent );
+                // Links and bold/italic in a heading are kept (textContent dropped them).
+                $c = $inner( $node );
+                if ( '' !== $c ) $out[] = self::heading_html( (int) substr( $tag, 1 ), $c );
             } elseif ( in_array( $tag, [ 'ul', 'ol' ], true ) ) {
-                $items = '';
-                foreach ( $node->childNodes as $li ) {
-                    if ( XML_ELEMENT_NODE === $li->nodeType && 'li' === strtolower( $li->nodeName ) ) {
-                        $items .= "<!-- wp:list-item -->\n<li>" . $inner( $li ) . "</li>\n<!-- /wp:list-item -->\n";
-                    }
+                $list = self::list_block( $node, $doc );
+                if ( '' !== $list ) $out[] = $list;
+            } elseif ( 'blockquote' === $tag ) {
+                // A quote stays a quote block, with its links (it became a plain paragraph without them).
+                $paras = [];
+                foreach ( $node->childNodes as $child ) {
+                    $c = XML_ELEMENT_NODE === $child->nodeType && 'p' === strtolower( $child->nodeName ) ? $inner( $child ) : trim( (string) $doc->saveHTML( $child ) );
+                    if ( '' !== trim( wp_strip_all_tags( $c ) ) ) $paras[] = self::paragraph( $c );
                 }
-                if ( '' !== $items ) {
-                    $out[] = '<!-- wp:list' . ( 'ol' === $tag ? ' {"ordered":true}' : '' ) . " -->\n<{$tag} class=\"wp-block-list\">" . $items . "</{$tag}>\n<!-- /wp:list -->";
-                }
-            } elseif ( in_array( $tag, [ 'figure', 'img' ], true ) ) {
+                if ( $paras ) $out[] = "<!-- wp:quote -->\n<blockquote class=\"wp-block-quote\">" . implode( "\n\n", $paras ) . "</blockquote>\n<!-- /wp:quote -->";
+            } elseif ( in_array( $tag, [ 'figure', 'img', 'a' ], true ) ) {
                 $img = 'img' === $tag ? $node : $node->getElementsByTagName( 'img' )->item( 0 );
                 if ( $img instanceof DOMElement && '' !== $img->getAttribute( 'src' ) ) {
+                    // A link around the image (<a><img></a>, or inside the figure) is kept.
+                    $link  = 'a' === $tag ? $node : ( $img->parentNode instanceof DOMElement && 'a' === strtolower( $img->parentNode->nodeName ) ? $img->parentNode : null );
+                    $href  = $link instanceof DOMElement ? $link->getAttribute( 'href' ) : '';
                     $id    = preg_match( '/wp-image-(\d+)/', $img->getAttribute( 'class' ), $m ) ? (int) $m[1] : 0;
                     $cap   = 'figure' === $tag ? $node->getElementsByTagName( 'figcaption' )->item( 0 ) : null;
                     $cap   = $cap ? '<figcaption class="wp-element-caption">' . $inner( $cap ) . '</figcaption>' : '';
+                    $plain = '<img src="' . esc_url( $img->getAttribute( 'src' ) ) . '" alt="' . esc_attr( $img->getAttribute( 'alt' ) ) . '"/>';
+                    if ( '' !== $href ) $plain = '<a href="' . esc_url( $href ) . '">' . $plain . '</a>';
                     $block = $id
-                        ? self::image_block( $id, $img->getAttribute( 'alt' ) )
-                        : "<!-- wp:image -->\n<figure class=\"wp-block-image\"><img src=\"" . esc_url( $img->getAttribute( 'src' ) ) . '" alt="' . esc_attr( $img->getAttribute( 'alt' ) ) . "\"/></figure>\n<!-- /wp:image -->";
+                        // The image's own src: an existing post keeps the size it used.
+                        ? self::image_block( $id, $img->getAttribute( 'alt' ), $img->getAttribute( 'src' ), $href )
+                        : '<!-- wp:image' . ( '' !== $href ? ' {"linkDestination":"custom"}' : '' ) . " -->\n<figure class=\"wp-block-image\">" . $plain . "</figure>\n<!-- /wp:image -->";
                     // Keep the caption inside the figure.
                     $out[] = '' !== $cap ? str_replace( '</figure>', $cap . '</figure>', $block ) : $block;
+                } elseif ( 'a' === $tag ) {
+                    $c = trim( (string) $doc->saveHTML( $node ) );
+                    if ( '' !== trim( wp_strip_all_tags( $c ) ) ) $out[] = self::paragraph( $c ); // a bare link keeps its link
                 }
             } else {
                 $c = trim( wp_strip_all_tags( $inner( $node ) ) );
@@ -776,5 +804,26 @@ class RankBixSEO_AI_Writer {
             }
         }
         return implode( "\n\n", $out );
+    }
+
+    /** A list block; a list inside an item becomes a nested list block in that item (valid block markup). */
+    private static function list_block( DOMElement $list, DOMDocument $doc ): string {
+        $tag   = strtolower( $list->nodeName );
+        $items = '';
+        foreach ( $list->childNodes as $li ) {
+            if ( XML_ELEMENT_NODE !== $li->nodeType || 'li' !== strtolower( $li->nodeName ) ) continue;
+            $text   = '';
+            $nested = '';
+            foreach ( $li->childNodes as $child ) {
+                if ( $child instanceof DOMElement && in_array( strtolower( $child->nodeName ), [ 'ul', 'ol' ], true ) ) {
+                    $nested .= self::list_block( $child, $doc );
+                } else {
+                    $text .= $doc->saveHTML( $child );
+                }
+            }
+            $items .= "<!-- wp:list-item -->\n<li>" . trim( $text ) . ( '' !== $nested ? $nested : '' ) . "</li>\n<!-- /wp:list-item -->\n";
+        }
+        if ( '' === $items ) return '';
+        return '<!-- wp:list' . ( 'ol' === $tag ? ' {"ordered":true}' : '' ) . " -->\n<{$tag} class=\"wp-block-list\">" . $items . "</{$tag}>\n<!-- /wp:list -->";
     }
 }

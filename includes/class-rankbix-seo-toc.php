@@ -6,6 +6,7 @@ class RankBixSEO_TOC {
     public function __construct() {
         add_shortcode( 'rankbix_seo_toc',  [ $this, 'render_shortcode' ] );
         add_filter( 'the_content',        [ $this, 'add_heading_ids' ], 15 );
+        add_filter( 'the_content',        [ $this, 'fill_slots' ], 16 );
         add_filter( 'the_content',        [ $this, 'maybe_auto_insert' ], 20 );
         add_action( 'wp',                 [ $this, 'maybe_enqueue_style' ] );
     }
@@ -18,12 +19,24 @@ class RankBixSEO_TOC {
         $shortcode = has_shortcode( $post->post_content, 'rankbix_seo_toc' ) || has_block( 'rankbix-seo/toc', $post );
         if ( $auto || $shortcode ) {
             $collapsible = get_post_meta( $post->ID, '_rankbix_seo_toc_collapsible', true ) === '1';
-            add_action( 'wp_enqueue_scripts', function () use ( $collapsible ) {
-                wp_enqueue_style( 'rankbix-seo-toc', RANKBIX_SEO_URL . 'assets/css/toc.css', [], RANKBIX_SEO_VERSION );
-                if ( $collapsible ) {
-                    wp_enqueue_script( 'rankbix-seo-toc', RANKBIX_SEO_URL . 'assets/js/toc.js', [], RANKBIX_SEO_VERSION, true );
-                }
+            add_action( 'wp_enqueue_scripts', static function () use ( $collapsible ) {
+                self::enqueue( $collapsible );
             } );
+        }
+    }
+
+    /**
+     * The TOC style (and script when it can collapse). Also called when a TOC is built, so a TOC placed where the
+     * check above cannot see it (a page builder's shortcode widget, a template) is still styled; a style queued
+     * after the head is printed in the footer by WordPress.
+     */
+    private static function enqueue( bool $collapsible ): void {
+        if ( is_admin() ) return;
+        $css = 'assets/css/toc.css';
+        wp_enqueue_style( 'rankbix-seo-toc', RANKBIX_SEO_URL . $css, [], (string) filemtime( RANKBIX_SEO_DIR . $css ) );
+        if ( $collapsible ) {
+            $js = 'assets/js/toc.js';
+            wp_enqueue_script( 'rankbix-seo-toc', RANKBIX_SEO_URL . $js, [], (string) filemtime( RANKBIX_SEO_DIR . $js ), true );
         }
     }
 
@@ -90,14 +103,45 @@ class RankBixSEO_TOC {
         return $list;
     }
 
-    public function render_shortcode( array $atts ): string {
+    /** @param array|string $atts */
+    public function render_shortcode( $atts ): string {
         global $post;
         if ( ! $post ) return '';
-        $meta_title = get_post_meta( $post->ID, '_rankbix_seo_toc_title', true ) ?: 'Table of Contents';
+        $meta_title = get_post_meta( $post->ID, '_rankbix_seo_toc_title', true ) ?: __( 'Table of Contents', 'rankbix-seo' );
         $meta_cols  = (int) ( get_post_meta( $post->ID, '_rankbix_seo_toc_columns', true ) ?: 1 );
         $meta_coll  = get_post_meta( $post->ID, '_rankbix_seo_toc_collapsible', true ) === '1';
-        $atts = shortcode_atts( [ 'title' => $meta_title, 'depth' => 3, 'min' => 2, 'columns' => $meta_cols ], $atts );
-        return $this->build_toc( $post->post_content, (int) $atts['depth'], (int) $atts['min'], $atts['title'], max( 1, min( 3, (int) $atts['columns'] ) ), $meta_coll, $post->ID );
+        $atts = shortcode_atts( [ 'title' => $meta_title, 'depth' => 3, 'min' => 2, 'columns' => $meta_cols ], is_array( $atts ) ? $atts : [] );
+        $args = [
+            'title'   => (string) $atts['title'],
+            'depth'   => (int) $atts['depth'],
+            'min'     => (int) $atts['min'],
+            'columns' => max( 1, min( 3, (int) $atts['columns'] ) ),
+            'coll'    => $meta_coll,
+        ];
+        // Inside the post content the headings are not final yet (blocks, other shortcodes and page builders
+        // add some), so leave a slot that fill_slots() fills from the finished content, with the same ids the
+        // headings get. Elsewhere (a widget, a template) the saved content is all there is.
+        if ( doing_filter( 'the_content' ) ) {
+            return '<div class="rankbix-seo-toc-slot" data-rbs-toc="' . esc_attr( (string) wp_json_encode( $args ) ) . '"></div>';
+        }
+        return $this->build_toc( $post->post_content, $args['depth'], $args['min'], $args['title'], $args['columns'], $args['coll'], $post->ID );
+    }
+
+    /** Replace each TOC slot with the table of contents of the finished content (after add_heading_ids()). */
+    public function fill_slots( ?string $content ): string {
+        $content = (string) $content;
+        if ( false === strpos( $content, 'rankbix-seo-toc-slot' ) ) return $content;
+        global $post;
+        $post_id = $post ? (int) $post->ID : 0;
+        return (string) preg_replace_callback(
+            '/<div class="rankbix-seo-toc-slot" data-rbs-toc="([^"]*)"><\/div>/',
+            function ( $m ) use ( $content, $post_id ) {
+                $a = json_decode( html_entity_decode( $m[1], ENT_QUOTES, 'UTF-8' ), true );
+                if ( ! is_array( $a ) ) return '';
+                return $this->build_toc( $content, (int) ( $a['depth'] ?? 3 ), (int) ( $a['min'] ?? 2 ), (string) ( $a['title'] ?? '' ), (int) ( $a['columns'] ?? 1 ), ! empty( $a['coll'] ), $post_id );
+            },
+            $content
+        );
     }
 
     public function maybe_auto_insert( ?string $content ): string {
@@ -106,8 +150,11 @@ class RankBixSEO_TOC {
         global $post;
         if ( ! $post ) return $content;
         if ( get_post_meta( $post->ID, '_rankbix_seo_toc_enabled', true ) !== '1' ) return $content;
-        if ( has_shortcode( $content, 'rankbix_seo_toc' ) || has_block( 'rankbix-seo/toc', $post ) ) return $content;
-        $title = get_post_meta( $post->ID, '_rankbix_seo_toc_title', true ) ?: 'Table of Contents';
+        // A TOC is already on the page: shortcodes and blocks have run by now, so look for their output too
+        // (has_shortcode() on the finished content never found one, and the page got two).
+        if ( has_shortcode( $content, 'rankbix_seo_toc' ) || has_block( 'rankbix-seo/toc', $post )
+            || false !== strpos( $content, 'class="rankbix-seo-toc' ) ) return $content;
+        $title = get_post_meta( $post->ID, '_rankbix_seo_toc_title', true ) ?: __( 'Table of Contents', 'rankbix-seo' );
         $cols  = (int) ( get_post_meta( $post->ID, '_rankbix_seo_toc_columns', true ) ?: 1 );
         $coll  = get_post_meta( $post->ID, '_rankbix_seo_toc_collapsible', true ) === '1';
         $toc   = $this->build_toc( $content, 3, 2, $title, $cols, $coll, $post->ID );
@@ -138,6 +185,7 @@ class RankBixSEO_TOC {
         }
 
         if ( count( $headings ) < $min ) return '';
+        self::enqueue( $collapsible );
 
         $inline_style = (string) apply_filters( 'rankbix_seo_toc_inline_style', '', $post_id );
         $style_attr   = '' !== $inline_style ? ' style="' . esc_attr( $inline_style ) . '"' : '';
@@ -157,30 +205,34 @@ class RankBixSEO_TOC {
         }
 
         if ( $collapsible ) $html .= '<div class="rankbix-seo-toc-body" id="rankbix-seo-toc-body">';
+        // A sub-list goes inside its parent item (<li>A<ol>...</ol></li>): a list directly inside a list is
+        // invalid HTML, and screen readers then count the items wrongly. $stack holds the level of each open list.
         $html .= '<ol class="rankbix-seo-toc-list">';
-        $prev_level  = 2;
-        $open_levels = 0;
-
+        $stack = [];
         foreach ( $headings as $h ) {
             $level = (int) $h['level'];
-            $text  = wp_strip_all_tags( $h['text'] );
-            $id    = $h['id'];
-
-            if ( $level > $prev_level ) {
-                $html .= '<ol>';
-                $open_levels++;
-            } elseif ( $level < $prev_level && $open_levels > 0 ) {
-                $levels_to_close = min( $prev_level - $level, $open_levels );
-                for ( $i = 0; $i < $levels_to_close; $i++ ) {
-                    $html .= '</ol>';
-                    $open_levels--;
-                }
+            $link  = '<a href="#' . esc_attr( $h['id'] ) . '">' . esc_html( wp_strip_all_tags( $h['text'] ) ) . '</a>';
+            if ( ! $stack ) {
+                $stack[] = $level;
+                $html   .= '<li>' . $link;
+                continue;
             }
-            $html      .= '<li><a href="#' . esc_attr( $id ) . '">' . esc_html( $text ) . '</a></li>';
-            $prev_level = $level;
+            if ( $level > end( $stack ) ) {
+                $stack[] = $level;
+                $html   .= '<ol><li>' . $link;
+                continue;
+            }
+            $html .= '</li>';
+            // Close sub-lists this heading is above; a level in between (h4 then h3) stays at the deeper list.
+            while ( count( $stack ) > 1 && $level < end( $stack ) && $level <= $stack[ count( $stack ) - 2 ] ) {
+                array_pop( $stack );
+                $html .= '</ol></li>';
+            }
+            $stack[ count( $stack ) - 1 ] = $level;
+            $html .= '<li>' . $link;
         }
-        while ( $open_levels-- > 0 ) {
-            $html .= '</ol>';
+        if ( $stack ) {
+            $html .= '</li>' . str_repeat( '</ol></li>', count( $stack ) - 1 );
         }
         $html .= '</ol>';
         if ( $collapsible ) $html .= '</div>';
@@ -189,10 +241,15 @@ class RankBixSEO_TOC {
         return $html;
     }
 
+    /**
+     * An id from a heading: "Tips &amp; Tricks" -> "tips-tricks". Letters of every language are kept ("Привет мир"
+     * -> "привет-мир"), so headings in Cyrillic, Greek, Arabic or Chinese no longer all become "section-1", "section-2".
+     */
     private function slugify( string $text ): string {
+        $text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
         $text = mb_strtolower( remove_accents( trim( $text ) ) );
-        $text = preg_replace( '/[^a-z0-9\s-]/', '', $text );
-        $text = preg_replace( '/[\s-]+/', '-', $text );
+        $text = (string) preg_replace( '/[^\p{L}\p{N}\s_-]/u', '', $text );
+        $text = (string) preg_replace( '/[\s_-]+/u', '-', $text );
         return trim( $text, '-' ) ?: 'section';
     }
 }
