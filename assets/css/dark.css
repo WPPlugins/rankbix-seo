@@ -1352,6 +1352,15 @@ body.rbs-theme-dark .rbs-hero-clear {
 body.rbs-theme-dark .rbs-hero-clear p {
     color: #a3b0c2;
 }
+body.rbs-theme-dark .rbs-review-icon {
+    color: #f0a43a;
+}
+body.rbs-theme-dark .rbs-review-body p {
+    color: #a3b0c2;
+}
+body.rbs-theme-dark .rbs-review-help {
+    color: #a3b0c2;
+}
 body.rbs-theme-dark .rbs-dash-stat-num {
     color: #e8edf4;
 }

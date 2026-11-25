@@ -1,19 +1,23 @@
-=== Rank Bix SEO – Lightweight SEO Toolkit with Multi-AI ===
+=== Rank Bix SEO – Lightweight SEO & AI Content Writer ===
 Contributors: sumitsingh
-Tags: seo, xml sitemap, schema, redirection, meta tags
+Tags: seo, ai writer, schema, xml sitemap, redirection
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.11
+Stable tag: 1.2.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
 
-Lightweight WordPress SEO plugin: meta tags, XML sitemaps, schema, redirects, 404 and broken link monitoring, and AI meta and post drafts.
+Lightweight SEO with an AI content writer: meta tags, XML sitemaps, schema, redirects, llms.txt and AI blog posts. No CSS or JS added to normal posts.
 
 == Description ==
 
-**Rank Bix SEO** is a lightweight SEO plugin for WordPress. Set titles and descriptions, build sitemaps and schema, manage redirects and watch for 404s and broken links, all from one plugin that only loads what you switch on. Every core SEO feature is free, with no limits.
+**Rank Bix SEO** handles the everyday SEO work of a WordPress site without slowing it down. It adds no CSS or JavaScript to a normal post, and modules you switch off don't load at all.
+
+* **Switch in minutes** - import titles, descriptions, focus keywords, canonicals, noindex and social images from Yoast SEO, Rank Math, All in One SEO or SEOPress, with a preview first.
+* **Every core SEO feature free, with no limits** - meta tags, XML sitemaps, schema, redirects, 404 monitor, breadcrumbs, IndexNow and llms.txt.
+* **AI with your own key** - SEO titles, descriptions and draft posts with OpenAI, Claude, Gemini, Groq or Cohere. No credits to buy.
 
 [rankbix.com](https://rankbix.com/) | [Features](https://rankbix.com/features/) | [Pricing](https://rankbix.com/pricing/) | [Docs](https://rankbix.com/docs/) | [Support](https://rankbix.com/support/)
 
@@ -77,14 +81,13 @@ Write SEO titles and meta descriptions with your own API key, so you pay your pr
 
 = AI Content: SEO-Ready Draft Posts =
 
-Write complete draft posts with the same API keys, one at a time or on a schedule. Turn it on in **Features**, then open **Rank Bix > AI Content**.
+Write complete draft posts with the same API keys. Turn it on in **Features**, then open **Rank Bix > AI Content**.
 
-* **Generate** - Enter a focus keyword (and a title, or click Suggest titles). Rank Bix plans the outline, SEO title, meta description, slug, tags, category and FAQs, writes each section, creates featured and inline images, and saves a draft with native blocks, Rank Bix SEO fields, FAQ schema and an SEO score
-* **Queue** - Add up to 50 keywords and get one draft every 15 minutes up to once a week, written in the background with WordPress cron
-* **History and logs** - Every post has a step-by-step log with timings and the model used. Filter by status and retry stopped posts from where they stopped
-* **Content defaults** - Brand, audience, tone, language, words to avoid, article length, sections, FAQs, category, images and one checked trusted source link
-* **No timeouts** - Each part of a post is its own small request, so long posts work on any hosting
-* **Safe by default** - Posts are saved as drafts, a daily limit protects your API bill, and if one provider is rate limited or out of quota another connected provider takes over
+* **Generate** - From a focus keyword, Rank Bix plans the outline, SEO title, meta description, slug, tags and FAQs, writes each section, adds images and saves a draft with Rank Bix SEO fields, FAQ schema and an SEO score
+* **Queue** - Add up to 50 keywords and get drafts on a schedule, written in the background
+* **Logs and retries** - A step-by-step log for every post, and retry from where a post stopped
+* **Content defaults** - Brand, audience, tone, language, length, sections and images
+* **Safe by default** - Posts are saved as drafts, a daily limit protects your API bill, and another connected provider takes over if one is rate limited or out of quota
 
 = Privacy =
 
@@ -107,8 +110,7 @@ Rank Bix SEO has no tracking and sends no usage data. It only contacts an outsid
 * **Site Audit** - SEO checks across all your posts, a single-page analyzer, and orphan pages that nothing links to
 * **Rank Tracker** - Daily keyword positions from your Search Console data
 * **Schema Templates and Rules** - Reusable JSON-LD and schema assigned by post type, plus Recipe, Event, Job Posting, Course and Software App types
-* **Client Reports** - Branded SEO reports for clients
-* **White Label** - Rebrand the plugin for client sites
+* **Client Reports** - SEO reports for clients with your agency name, logo and colours (white label)
 * **Role Manager** - Choose which roles can edit SEO fields and use Rank Bix screens
 * **WooCommerce SEO** - Richer product schema (brand, GTIN, MPN, price ranges for variable products) and product Open Graph tags
 * **Multiple locations** - Location details with map coordinates and opening hours, added to your LocalBusiness schema
@@ -285,29 +287,38 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Screenshots ==
 
-1. Dashboard with the average SEO score, the three things to fix next, content counts, SEO scores by post type and module status.
-2. Content Manager: edit SEO titles, meta descriptions, focus keywords and noindex for many posts at once, with SEO coverage bars and a score for every post.
-3. Image SEO: find images with missing alt text, add it inline or fill in every missing one at once.
-4. Duplicate Page settings: who can copy, which post types, where the link appears, and what is copied.
-5. AI Content: write an SEO-ready draft from a focus keyword with your own AI key, or queue several posts on a schedule.
+1. SEO meta box in the post editor: focus keyword with a live SEO score, Google search preview for desktop and mobile, and SEO title and meta description with length guides.
+2. Dashboard with the average SEO score, the three things to fix next, content counts, SEO scores by post type and module status.
+3. Posts list: an SEO score for every post (Good, Okay or Needs work), the SEO title and meta description in their own columns, and a filter by SEO score.
+4. Import SEO: move titles, descriptions, focus keywords, canonical URLs, noindex settings and social images from Yoast SEO, Rank Math, All in One SEO or SEOPress, with a preview first.
+5. Content Manager: edit SEO titles, meta descriptions, focus keywords and noindex for many posts at once, with SEO coverage bars and a score for every post.
 6. Redirections: add 301, 302, 307, 308 and 410 redirects, import or export them as CSV, and see hits for each one.
 7. 404 Monitor: missing pages with hit counts, a 14-day chart and a one-click redirect for each URL.
-8. Header & Footer: add scripts and tracking codes to the head, body or footer, on all pages or only chosen page types.
-9. Cookie Bar: a consent banner with Google Consent Mode v2 and Matomo support that holds scripts until the visitor agrees.
-10. Features: turn each module on or off. Disabled modules do not load at all.
+8. Features: turn each module on or off. Disabled modules do not load at all.
+9. Image SEO: find images with missing alt text, add it inline or fill in every missing one at once.
+10. AI Content: write an SEO-ready draft from a focus keyword with your own AI key, or queue several posts on a schedule.
 11. Settings: homepage SEO, title separator, content analysis and title and description templates for every post type.
-12. Import SEO: move titles, descriptions, focus keywords, canonical URLs, noindex settings and social images from Yoast SEO, Rank Math, All in One SEO or SEOPress, with a preview first.
-13. SEO meta box in the post editor: focus keyword with a live SEO score, Google search preview for desktop and mobile, and SEO title and meta description with length guides.
+12. Cookie Bar: a consent banner with Google Consent Mode v2 and Matomo support that holds scripts until the visitor agrees.
+13. Header & Footer: add scripts and tracking codes to the head, body or footer, on all pages or only chosen page types.
+14. Duplicate Page settings: who can copy, which post types, where the link appears, and what is copied.
 
 == Changelog ==
+
+= 1.2.12 =
+
+**Improvements**
+
+* **Review request on the dashboard** - After 14 days, and once at least 5 posts have a focus keyword, the Rank Bix dashboard asks once whether the plugin is helping, with Leave a review, Maybe later (asks again once, after 30 days) and I already did, plus a link to get help. It appears only on the Rank Bix dashboard, for administrators, and adds nothing to your site's pages.
 
 = 1.2.11 =
 
 **Fixes**
 
-* **Activation error** - Activating 1.2.10 on a normal (non-multisite) WordPress site stopped with "Plugin could not be activated because it triggered a fatal error". Fixed. Sites that updated from 1.2.9 without reactivating were not affected.
+* **Activation error on single sites** - The multisite setup added in 1.2.10 used a WordPress function that only exists on multisite networks, so activating 1.2.10 on a normal (non-multisite) site stopped with "Plugin could not be activated because it triggered a fatal error". Fixed. Multisite networks, and sites that updated from 1.2.9 without deactivating the plugin, were not affected.
 
 = 1.2.10 =
+
+**Known issue:** activating 1.2.10 on a site that is not a multisite network stops with a fatal error, caused by the new multisite setup code. Fixed in 1.2.11; please update.
 
 **Improvements**
 
@@ -437,6 +448,9 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.12 =
+Small update: an optional review request on the Rank Bix dashboard, shown after two weeks of use and gone after one click. Includes all 1.2.11 fixes. Safe to update; your settings are unchanged.
 
 = 1.2.11 =
 Fixes the "Plugin could not be activated because it triggered a fatal error" message some sites saw when activating 1.2.10. Includes everything in 1.2.10. Safe to update; your settings are unchanged.

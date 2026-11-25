@@ -46,6 +46,7 @@ class RankBixSEO_Admin {
         add_action( 'wp_ajax_rankbix_seo_import_redirects',      [ $this, 'ajax_import_redirects' ] );
         add_action( 'wp_ajax_rankbix_seo_bulk_delete_redirects', [ $this, 'ajax_bulk_delete_redirects' ] );
         add_action( 'wp_ajax_rankbix_seo_dismiss_onboarding',    [ $this, 'ajax_dismiss_onboarding' ] );
+        add_action( 'admin_post_rankbix_seo_review',             [ $this, 'handle_review' ] );
         add_action( 'wp_ajax_rankbix_seo_onboarding_step_done', [ $this, 'ajax_onboarding_step_done' ] );
         add_action( 'wp_ajax_rankbix_seo_tour_done',            [ $this, 'ajax_tour_done' ] );
         add_action( 'rankbix_seo_page_intro_actions',            [ $this, 'render_tour_button' ] );
@@ -1760,6 +1761,80 @@ class RankBixSEO_Admin {
         <?php
     }
 
+    /** Per-user state of the review request: since (first dashboard visit), until (hidden until), later (times put off), done. */
+    private const REVIEW_META = 'rankbix_seo_review';
+    private const REVIEW_URL  = 'https://wordpress.org/support/plugin/rankbix-seo/reviews/#new-post';
+
+    /**
+     * Asks for a WordPress.org review on the dashboard, only once the plugin is in real use: 14 days after the
+     * user first opened the dashboard and with at least 5 posts that have a focus keyword. "Maybe later" hides it
+     * for 30 days, once; any other answer hides it for good. Nothing is offered in return for a review.
+     */
+    private function render_review_card( array $health ): void {
+        /**
+         * Filter whether the dashboard may ask for a review on WordPress.org.
+         *
+         * @param bool $show True to allow it. It still waits for 14 days and 5 posts with a focus keyword.
+         */
+        if ( ! apply_filters( 'rankbix_seo_review_request', true ) ) return;
+        $uid   = get_current_user_id();
+        $state = get_user_meta( $uid, self::REVIEW_META, true );
+        $state = is_array( $state ) ? $state : [];
+        if ( empty( $state['since'] ) ) {
+            update_user_meta( $uid, self::REVIEW_META, [ 'since' => time() ] );
+            return;
+        }
+        $scored = (int) ( $health['scored'] ?? 0 );
+        if ( ! empty( $state['done'] ) || time() < (int) ( $state['until'] ?? 0 )
+            || time() - (int) $state['since'] < 14 * DAY_IN_SECONDS || $scored < 5 ) {
+            return;
+        }
+        $link = static fn( string $do ): string => wp_nonce_url( admin_url( 'admin-post.php?action=rankbix_seo_review&do=' . $do ), 'rankbix_seo_review' );
+        $what = empty( $health['posts_pages'] )
+            /* translators: %s: number of published items */
+            ? sprintf( _n( '%s published item has a focus keyword now.', '%s published items have a focus keyword now.', $scored, 'rankbix-seo' ), number_format_i18n( $scored ) )
+            /* translators: %s: number of posts and pages */
+            : sprintf( _n( '%s post or page has a focus keyword now.', '%s posts and pages have a focus keyword now.', $scored, 'rankbix-seo' ), number_format_i18n( $scored ) );
+        ?>
+        <section class="rankbix-seo-card rbs-review" aria-labelledby="rbs-review-title">
+            <svg class="rbs-review-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+            <div class="rbs-review-body">
+                <h2 id="rbs-review-title"><?php esc_html_e( 'How is Rank Bix working for you?', 'rankbix-seo' ); ?></h2>
+                <p><?php echo esc_html( $what . ' ' . __( 'If Rank Bix is helping, a short review on WordPress.org helps other site owners find it. It takes about a minute.', 'rankbix-seo' ) ); ?></p>
+                <div class="rbs-review-actions">
+                    <a class="button button-primary" href="<?php echo esc_url( $link( 'review' ) ); ?>" target="_blank" rel="noopener noreferrer" onclick="this.closest('.rbs-review').hidden=true"><?php esc_html_e( 'Leave a review', 'rankbix-seo' ); ?></a>
+                    <a class="button" href="<?php echo esc_url( $link( 'later' ) ); ?>"><?php esc_html_e( 'Maybe later', 'rankbix-seo' ); ?></a>
+                    <a href="<?php echo esc_url( $link( 'done' ) ); ?>"><?php esc_html_e( 'I already did', 'rankbix-seo' ); ?></a>
+                    <span class="rbs-review-help"><?php esc_html_e( 'Something not working?', 'rankbix-seo' ); ?> <a href="<?php echo esc_url( apply_filters( 'rankbix_seo_support_url', 'https://wordpress.org/support/plugin/rankbix-seo/' ) ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get help', 'rankbix-seo' ); ?></a></span>
+                </div>
+            </div>
+        </section>
+        <?php
+    }
+
+    /** The review card's buttons: remember the answer, then open WordPress.org or go back to the dashboard. */
+    public function handle_review(): void {
+        check_admin_referer( 'rankbix_seo_review' );
+        if ( ! current_user_can( 'manage_options' ) ) wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'rankbix-seo' ), 403 );
+        $do    = isset( $_GET['do'] ) ? sanitize_key( wp_unslash( $_GET['do'] ) ) : '';
+        $uid   = get_current_user_id();
+        $state = get_user_meta( $uid, self::REVIEW_META, true );
+        $state = is_array( $state ) ? $state : [ 'since' => time() ];
+        if ( 'later' === $do && empty( $state['later'] ) ) {
+            $state['later'] = 1;
+            $state['until'] = time() + 30 * DAY_IN_SECONDS;
+        } else {
+            $state['done'] = 1; // reviewed, already reviewed, or put off a second time
+        }
+        update_user_meta( $uid, self::REVIEW_META, $state );
+        if ( 'review' === $do ) {
+            wp_redirect( self::REVIEW_URL ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- a fixed WordPress.org address
+            exit;
+        }
+        wp_safe_redirect( admin_url( 'admin.php?page=rankbix-seo' ) );
+        exit;
+    }
+
     /** Small score trend line drawn to one scale, last point marked. Needs two days of history. */
     private function render_dash_spark( array $history ): void {
         if ( count( $history ) < 2 ) return;
@@ -1794,6 +1869,7 @@ class RankBixSEO_Admin {
         $errors_404 = rankbix_seo_module( '404_monitor' ) ? RankBixSEO_404Monitor::get_count() : null;
         $broken_lnk = rankbix_seo_module( 'broken_links', false ) ? count( RankBixSEO_BrokenLinks::get_results() ) : null;
         $health     = $this->dash_health();
+        $this->render_review_card( $health ); // first on the page: shown at most twice per person, gone for good after one answer
         $this->render_dash_hero( $health, $this->dash_fixes( $health, $errors_404, $broken_lnk ) );
 
         ?>

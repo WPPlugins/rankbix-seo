@@ -2159,6 +2159,16 @@
 .rbs-fix-more[open] { display: flex; flex-direction: column; gap: 10px; }
 .rbs-hero-clear { display: flex; gap: 14px; align-items: center; color: #16a34a; height: 100%; }
 .rbs-hero-clear p { margin: 2px 0 0; color: #646970; font-size: 13px; }
+
+/* Review request on the dashboard */
+.rbs-review { display: flex; gap: 14px; align-items: flex-start; margin: 8px 0 16px; }
+.rbs-review[hidden] { display: none; }
+.rbs-review-icon { flex: 0 0 auto; color: #d97706; margin-top: 2px; }
+.rbs-review-body { min-width: 0; }
+.rbs-review-body h2 { margin: 0 0 4px; font-size: 15px; line-height: 1.4; }
+.rbs-review-body p { margin: 0; color: #50575e; font-size: 13px; max-width: 70ch; }
+.rbs-review-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; }
+.rbs-review-help { color: #646970; font-size: 13px; }
 @media (max-width: 960px) {
     .rbs-hero { grid-template-columns: minmax(0, 1fr); }
     .rbs-hero-score { border-right: 0; border-bottom: 1px solid #e5e7eb; }
