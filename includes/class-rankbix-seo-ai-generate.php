@@ -96,7 +96,7 @@ class RankBixSEO_AI_Generate {
                 echo esc_html( sprintf( _n( '%d queued post is overdue', '%d queued posts are overdue', $n, 'rankbix-seo' ), $n ) );
             ?></strong>
             <p><?php esc_html_e( 'The queue runs with WordPress cron, which needs site visits to trigger it. It may be disabled or blocked on this server. Run the queue now, and ask your host to set up a real server cron for on-time drafts.', 'rankbix-seo' ); ?></p>
-            <button type="button" class="button button-primary" id="rbs-run-queue"><?php esc_html_e( 'Run the queue now', 'rankbix-seo' ); ?></button>
+            <button type="button" class="rankbix-seo-btn rankbix-seo-primary" id="rbs-run-queue"><?php esc_html_e( 'Run the queue now', 'rankbix-seo' ); ?></button>
         </div>
         <?php
     }
@@ -311,14 +311,14 @@ class RankBixSEO_AI_Generate {
                 <label class="rbs-composer-label" for="rbs-gen-keyword"><?php esc_html_e( 'What should the post be about?', 'rankbix-seo' ); ?></label>
                 <div class="rbs-composer-row">
                     <input type="text" id="rbs-gen-keyword" class="rbs-composer-input" required aria-required="true" aria-describedby="rbs-gen-kw-help" autocomplete="off" placeholder="<?php esc_attr_e( 'Focus keyword, e.g. how to start a blog', 'rankbix-seo' ); ?>">
-                    <button type="button" class="button button-primary rbs-composer-go" id="rbs-gen-start"><?php echo self::icon( 'spark' ); ?><span><?php esc_html_e( 'Generate', 'rankbix-seo' ); ?></span></button>
+                    <button type="button" class="rankbix-seo-btn rankbix-seo-primary rbs-composer-go" id="rbs-gen-start"><?php echo self::icon( 'spark' ); ?><span><?php esc_html_e( 'Generate', 'rankbix-seo' ); ?></span></button>
                 </div>
                 <p class="rbs-composer-help" id="rbs-gen-kw-help"><?php esc_html_e( 'The phrase you want to rank for. The draft is saved to Posts with its SEO title, description, focus keyword and FAQ schema filled in.', 'rankbix-seo' ); ?></p>
 
                 <div class="rbs-composer-title">
                     <label class="screen-reader-text" for="rbs-gen-title"><?php esc_html_e( 'Title (optional)', 'rankbix-seo' ); ?></label>
                     <input type="text" id="rbs-gen-title" placeholder="<?php esc_attr_e( 'Title (optional). Leave blank and the AI writes one', 'rankbix-seo' ); ?>">
-                    <button type="button" class="button rbs-composer-suggest" id="rbs-gen-suggest"><?php echo self::icon( 'spark' ); ?><span><?php esc_html_e( 'Suggest titles', 'rankbix-seo' ); ?></span></button>
+                    <button type="button" class="rankbix-seo-btn rbs-composer-suggest" id="rbs-gen-suggest"><?php echo self::icon( 'spark' ); ?><span><?php esc_html_e( 'Suggest titles', 'rankbix-seo' ); ?></span></button>
                 </div>
                 <div id="rbs-gen-titles" class="rbs-title-chips" role="listbox" aria-label="<?php esc_attr_e( 'Title ideas', 'rankbix-seo' ); ?>" hidden></div>
 
@@ -416,7 +416,7 @@ class RankBixSEO_AI_Generate {
                         <?php endforeach; ?>
                     </select>
                 </label>
-                <button type="button" class="button button-primary" id="rbs-q-add"><?php esc_html_e( 'Add to queue', 'rankbix-seo' ); ?></button>
+                <button type="button" class="rankbix-seo-btn rankbix-seo-primary" id="rbs-q-add"><?php esc_html_e( 'Add to queue', 'rankbix-seo' ); ?></button>
                 <span id="rbs-q-msg" class="rbs-ai-save-msg" role="status" aria-live="polite"></span>
             </div>
             <div class="rbs-queue-preview" aria-live="polite">
@@ -481,11 +481,11 @@ class RankBixSEO_AI_Generate {
         ?>
         <div class="rankbix-seo-card rbs-hist">
             <div class="rbs-hist-head">
-                <div class="rbs-hist-filter" role="group" aria-label="<?php esc_attr_e( 'Filter by status', 'rankbix-seo' ); ?>">
+                <div class="rbs-hist-filter rbs-seg" role="group" aria-label="<?php esc_attr_e( 'Filter by status', 'rankbix-seo' ); ?>">
                     <?php foreach ( $labels as $key => $label ) :
                         $n = (int) ( $counts[ '' === $key ? 'all' : $key ] ?? 0 );
                     ?>
-                    <a class="rankbix-seo-cpt-btn<?php echo $status === $key ? ' active' : ''; ?>" href="<?php echo esc_url( $key ? add_query_arg( 'status', $key, $base ) : $base ); ?>"<?php echo $status === $key ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?> <span class="rbs-count"><?php echo esc_html( number_format_i18n( $n ) ); ?></span></a>
+                    <a class="rankbix-seo-btn rankbix-seo-cpt-btn<?php echo $status === $key ? ' active rankbix-seo-primary" aria-current="true' : ''; ?>" href="<?php echo esc_url( $key ? add_query_arg( 'status', $key, $base ) : $base ); ?>"<?php echo $status === $key ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?> <span class="rbs-count"><?php echo esc_html( number_format_i18n( $n ) ); ?></span></a>
                     <?php endforeach; ?>
                 </div>
                 <?php if ( $next_run ) : ?>

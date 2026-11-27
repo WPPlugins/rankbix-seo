@@ -4,7 +4,7 @@ Tags: seo, ai writer, schema, xml sitemap, redirection
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.12
+Stable tag: 1.2.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -304,6 +304,18 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Changelog ==
 
+= 1.2.13 =
+
+**Improvements**
+
+* **Automatic llms.txt** - When the llms.txt box is empty, Rank Bix now builds the file from your site: your summary, the pages in your main menu (in menu order), cornerstone content, your latest posts and, on WooCommerce shops, products, each with a one-line description. Noindexed and password protected pages are left out, and the file updates itself about a minute after you publish or change content. An llms.txt you wrote yourself is kept as it is.
+* **Suggested redirects in the 404 Monitor** - Each missing address now shows the page it most likely meant: the same page at a new address, an old .html address or a close spelling. Click Redirect here, or Redirect all suggestions for the whole list, to add 301 redirects in one go. Images, scripts, feeds and noindexed pages are never suggested.
+* **Focus keyword in URL slug** - The check now reads the keyword the way WordPress writes slugs, so keywords with a dot or other punctuation (such as "llms.txt", "robots.txt" or "node.js"), with accents ("café"), or slugs with underscores now match. Before, a keyword with a dot could never pass this check. The keyword analysis uses the same rule, so it no longer counts a keyword found inside a longer word.
+* **Moving from free to Pro** - Activating Rank Bix SEO Pro while the free plugin is active no longer stops with a fatal error: Pro switches the free plugin off, says so, and keeps all your settings. Activating the free plugin while Pro is active is handled the same way. Deleting one copy while the other is still installed now keeps your settings and data, even with "Delete all plugin data on uninstall" ticked.
+* **Sitemap error "XML declaration allowed only at the start of the document"** - When the theme or another plugin printed blank lines before the page (often a file with empty lines after its closing ?> tag), browsers showed this error instead of the sitemap and search engines could reject it. Rank Bix now drops that stray whitespace before it sends the sitemaps, the news sitemap, llms.txt and the IndexNow key file.
+* **Consistent buttons** - Every Rank Bix screen now uses the same two buttons: solid blue for the main action and white with a blue outline for everything else, in the light and dark themes, the post editor SEO box and the dashboard widget. On Redirections, "Add redirect" and "Import / Export" now open one panel at a time, and the open one is highlighted.
+* **Clearer admin screens** - Buttons are now as tall as the fields beside them, and every two-way switch (robots.txt Editor / Tester, Desktop / Mobile preview, TOC columns) shows its selected option in solid blue, as do the filters (Posts / Pages, Missing Alt / All Images / Has Alt, AI history). Buttons in one table column share a width. The open Settings tab always scrolls into view, so the last tab (.htaccess) is no longer cut off. Text that was hard to read is fixed: in the dark theme the redirect type badges, the Google preview title, notices and colour pickers, and in the light theme the pale grey menu headings and "No keyword" label.
+
 = 1.2.12 =
 
 **Improvements**
@@ -317,8 +329,6 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 * **Activation error on single sites** - The multisite setup added in 1.2.10 used a WordPress function that only exists on multisite networks, so activating 1.2.10 on a normal (non-multisite) site stopped with "Plugin could not be activated because it triggered a fatal error". Fixed. Multisite networks, and sites that updated from 1.2.9 without deactivating the plugin, were not affected.
 
 = 1.2.10 =
-
-**Known issue:** activating 1.2.10 on a site that is not a multisite network stops with a fatal error, caused by the new multisite setup code. Fixed in 1.2.11; please update.
 
 **Improvements**
 
@@ -448,6 +458,9 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.13 =
+New: an automatic llms.txt built from your site, and suggested one-click redirects in the 404 Monitor. Also fixes the keyword-in-URL check for keywords like llms.txt. Safe to update; your settings are unchanged.
 
 = 1.2.12 =
 Small update: an optional review request on the Rank Bix dashboard, shown after two weeks of use and gone after one click. Includes all 1.2.11 fixes. Safe to update; your settings are unchanged.

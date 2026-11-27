@@ -194,6 +194,7 @@ class RankBixSEO_Sitemap {
                 wp_redirect( home_url( '/sitemap_index.xml' ), 301 );
                 exit;
             }
+            rankbix_seo_clean_output();
             header( 'Content-Type: application/xml; charset=UTF-8' );
             header( 'X-Robots-Tag: noindex' );
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -232,6 +233,7 @@ class RankBixSEO_Sitemap {
                 nocache_headers();
                 return;
             }
+            rankbix_seo_clean_output();
             header( 'Content-Type: application/xml; charset=UTF-8' );
             header( 'X-Robots-Tag: noindex' );
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

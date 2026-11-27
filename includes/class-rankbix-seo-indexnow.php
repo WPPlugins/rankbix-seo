@@ -123,6 +123,7 @@ class RankBixSEO_IndexNow {
             status_header( 404 );
             exit;
         }
+        rankbix_seo_clean_output();
         header( 'Content-Type: text/plain; charset=UTF-8' );
         echo esc_html( $this->get_key() );
         exit;

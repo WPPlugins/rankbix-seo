@@ -282,7 +282,7 @@ class RankBixSEO_HeaderFooter {
             </p>
 
             <div class="rbs-settings-save-bar">
-                <button type="submit" class="button button-primary button-large"><?php esc_html_e( 'Save', 'rankbix-seo' ); ?></button>
+                <button type="submit" class="rankbix-seo-btn rankbix-seo-primary"><?php esc_html_e( 'Save', 'rankbix-seo' ); ?></button>
                 <span id="rbs-hf-msg" style="display:none;margin-left:10px;font-weight:500"></span>
                 <span id="rbs-hf-lint-err" style="display:none;margin-left:10px;color:#c0392b;font-weight:500"><?php esc_html_e( 'Fix syntax errors before saving.', 'rankbix-seo' ); ?></span>
             </div>

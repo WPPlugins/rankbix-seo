@@ -3,6 +3,14 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
     exit;
 }
 
+// Free and Pro share every setting and table. While another Rank Bix copy is still installed (someone moved to Pro
+// and is deleting the free plugin, or the other way round), removing this one keeps all data for the copy that stays.
+foreach ( (array) glob( WP_PLUGIN_DIR . '/*/rankbix-seo.php' ) as $rankbix_seo_other ) {
+    if ( realpath( dirname( (string) $rankbix_seo_other ) ) !== realpath( __DIR__ ) ) {
+        return;
+    }
+}
+
 // Multisite: every site has its own data and its own "Delete all data on uninstall" choice, so this file runs once
 // for each site (it only cleaned the main site before). It has no functions, so including it again is safe.
 if ( is_multisite() && ! defined( 'RANKBIX_SEO_UNINSTALL_EACH_SITE' ) ) {
@@ -81,6 +89,7 @@ wp_clear_scheduled_hook( 'rankbix_gsc_cron_refresh' );
 wp_clear_scheduled_hook( 'rankbix_pro_consent_log_cleanup' );
 wp_clear_scheduled_hook( 'rankbix_seo_ai_run_queue' );
 wp_clear_scheduled_hook( 'rankbix_seo_ai_maintenance' );
+wp_clear_scheduled_hook( 'rankbix_seo_llms_refresh' );
 delete_option( 'rankbix_seo_404_table_ready' );
 
 /**
@@ -225,7 +234,7 @@ foreach ( [ 'rankbix\_seo\_%', 'rankbix\_pro\_%', 'rankbix\_rt\_%', '\_transient
 
 // With a persistent object cache (Redis, Memcached) transients are not rows in wp_options, so the sweep above
 // misses them: delete the fixed ones by name.
-foreach ( [ 'rankbix_seo_redirect_index_v2', 'rankbix_pro_redirect_patterns', 'rankbix_pro_schema_tpl_index', 'rankbix_seo_og_default_img', 'rankbix_seo_sitemap_xml', 'rankbix_seo_sitemap_index_xml', 'rankbix_seo_sitemap_pages', 'rankbix_seo_html_sm_keys', 'rankbix_seo_cf_keys', 'rankbix_pro_dash_data_v2', 'rankbix_seo_dw_404_stats', 'rankbix_seo_dw_redirect_stats', 'rankbix_seo_rules_restored' ] as $rankbix_seo_transient ) {
+foreach ( [ 'rankbix_seo_redirect_index_v2', 'rankbix_pro_redirect_patterns', 'rankbix_pro_schema_tpl_index', 'rankbix_seo_og_default_img', 'rankbix_seo_sitemap_xml', 'rankbix_seo_sitemap_index_xml', 'rankbix_seo_sitemap_pages', 'rankbix_seo_html_sm_keys', 'rankbix_seo_cf_keys', 'rankbix_pro_dash_data_v2', 'rankbix_seo_dw_404_stats', 'rankbix_seo_dw_redirect_stats', 'rankbix_seo_rules_restored', 'rankbix_seo_llms_auto', 'rankbix_seo_404_suggestions' ] as $rankbix_seo_transient ) {
     delete_transient( $rankbix_seo_transient );
 }
 

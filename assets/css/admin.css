@@ -88,7 +88,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.7px;
-    color: #c3c4c7;
+    color: #787c82;
 }
 
 .rankbix-seo-nav a {
@@ -146,8 +146,7 @@
 .rbs-info-banner-body { flex:1; min-width:0; }
 .rbs-info-banner-title { margin:0 0 4px; font-weight:600; color:var(--wp-rankbix-seo-color,#016AEA); font-size:13px; }
 .rbs-info-banner-text { margin:0 0 12px; color:#374151; font-size:13px; line-height:1.5; }
-.rbs-info-banner-btn { display:inline-flex; align-items:center; gap:6px; background:var(--wp-rankbix-seo-color,#016AEA); color:#fff; text-decoration:none; padding:7px 14px; border-radius:4px; font-size:12px; font-weight:600; line-height:1; }
-.rbs-info-banner-btn:hover { background:#005fcb; color:#fff; }
+.rbs-info-banner-btn { flex: none; }
 .rankbix-seo-card--muted { background:#f8fafc; margin-top:16px; }
 .rankbix-seo-nowrap { white-space:nowrap; }
 .rankbix-seo-toggle-muted { background:#f5f5f5; color:#333; }
@@ -187,6 +186,11 @@
     scrollbar-width: thin;
     -webkit-overflow-scrolling: touch;
 }
+
+/* More tabs behind an edge: fade that edge (set by admin.js). */
+.rankbix-seo-tabs.rbs-tabs-more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.rankbix-seo-tabs.rbs-tabs-more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+.rankbix-seo-tabs.rbs-tabs-more-left.rbs-tabs-more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 
 .rankbix-seo-tab {
     flex: 0 0 auto;
@@ -243,7 +247,7 @@
     margin-right: -20px;
     z-index: 20;
 }
-.rbs-settings-save-bar .button { margin: 0; flex-shrink: 0; }
+.rbs-settings-save-bar .rankbix-seo-btn { margin: 0; flex-shrink: 0; }
 .rbs-save-bar-hint { font-size: 12px; color: #9ca3af; }
 
 /* Settings form fields */
@@ -270,59 +274,67 @@
 .desc { font-size: 12px; color: #666; margin-top: 4px; }
 .rankbix-seo-tip { font-size: 12px; color: #50575e; background: #f0f6fb; border-left: 3px solid var(--wp-rankbix-seo-color); padding: 8px 12px; border-radius: 0 3px 3px 0; margin-top: 12px; }
 
-/* ── WP native button branding ─────────────────────────────────────── */
-/* Scoped to plugin pages so we don't affect the rest of WP admin */
-.rankbix-seo-wrap .button-primary,
-.rankbix-seo-wrap input[type="submit"].button-primary {
-    background: var(--wp-rankbix-seo-color);
-    border-color: #005fcb;
-    color: #fff;
-    text-shadow: none;
-    box-shadow: none;
-}
-.rankbix-seo-wrap .button-primary:hover,
-.rankbix-seo-wrap input[type="submit"].button-primary:hover {
-    background: #005fcb;
-    border-color: #004ab0;
-    color: #fff;
-}
-.rankbix-seo-wrap .button-primary:focus,
-.rankbix-seo-wrap input[type="submit"].button-primary:focus {
-    background: #005fcb;
-    border-color: #004ab0;
-    color: #fff;
-    box-shadow: 0 0 0 3px rgba(1,106,234,.25);
-    outline: none;
-}
-.rankbix-seo-wrap .button-secondary {
-    border-color: var(--wp-rankbix-seo-color);
-    color: var(--wp-rankbix-seo-color);
-}
-.rankbix-seo-wrap .button-secondary:hover,
-.rankbix-seo-wrap .button-secondary:focus {
-    border-color: #005fcb;
-    color: #005fcb;
-    background: #f0f4ff;
-    box-shadow: none;
-}
-
-/* Buttons */
+/* ── Buttons: two looks only ───────────────────────────────────────────
+   .rankbix-seo-btn                      secondary: white with a blue outline
+   .rankbix-seo-btn.rankbix-seo-primary  primary: solid blue
+   .rankbix-seo-sm only makes either one smaller (40px and 32px tall, as WordPress buttons and Rank Bix fields). The same rules are in meta-box.css (post editor), license.css,
+   elementor-panel.css and the dashboard widget, which load without this file. */
 .rankbix-seo-btn {
-    display: inline-block;
-    padding: 6px 14px;
-    border-radius: 3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-sizing: border-box;
+    min-height: 40px;
+    margin: 0;
+    padding: 0 16px;
+    border: 1px solid var(--wp-rankbix-seo-color, #016aea);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--wp-rankbix-seo-color, #016aea);
+    font-family: inherit;
     font-size: 13px;
     font-weight: 600;
-    cursor: pointer;
-    border: 1px solid #c3c4c7;
-    background: #f6f7f7;
-    color: #2c3338;
-    text-decoration: none;
     line-height: 1.5;
+    text-decoration: none;
+    text-shadow: none;
+    box-shadow: none;
+    white-space: nowrap;
+    vertical-align: middle;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
 }
-.rankbix-seo-btn:hover { background: #1873e2db !important; border-color: #1873e2db !important; }
-.rankbix-seo-primary   { background: var(--wp-rankbix-seo-color); color: #fff; border-color: #005fcb; }
-.rankbix-seo-primary:hover { background: #005fcb; color: #fff; }
+.rankbix-seo-btn:hover,
+.rankbix-seo-btn:focus { background: #eef5ff; border-color: #005fcb; color: #005fcb; }
+.rankbix-seo-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(1, 106, 234, .25); }
+.rankbix-seo-btn.rankbix-seo-primary { background: var(--wp-rankbix-seo-color, #016aea); border-color: var(--wp-rankbix-seo-color, #016aea); color: #fff; }
+.rankbix-seo-btn.rankbix-seo-primary:hover,
+.rankbix-seo-btn.rankbix-seo-primary:focus { background: #005fcb; border-color: #005fcb; color: #fff; }
+.rankbix-seo-btn:disabled,
+.rankbix-seo-btn.disabled,
+.rankbix-seo-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.rankbix-seo-btn:disabled:hover,
+.rankbix-seo-btn.disabled:hover { background: #fff; border-color: var(--wp-rankbix-seo-color, #016aea); color: var(--wp-rankbix-seo-color, #016aea); }
+.rankbix-seo-btn.rankbix-seo-primary:disabled:hover,
+.rankbix-seo-btn.rankbix-seo-primary.disabled:hover { background: var(--wp-rankbix-seo-color, #016aea); color: #fff; }
+.rankbix-seo-btn.rankbix-seo-sm { min-height: 32px; padding: 0 12px; font-size: 12px; }
+.rankbix-seo-btn svg { flex: none; }
+/* The browser's "Choose File" button, as a secondary button. */
+.rankbix-seo-wrap input[type="file"]::file-selector-button { margin-right: 10px; min-height: 40px; padding: 0 16px; border: 1px solid var(--wp-rankbix-seo-color, #016aea); border-radius: 6px; background: #fff; color: var(--wp-rankbix-seo-color, #016aea); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.rankbix-seo-wrap input[type="file"]::file-selector-button:hover { background: #eef5ff; border-color: #005fcb; color: #005fcb; }
+/* Chrome cut off underscores in single-line fields ("%post_title%" read "%post title%"). */
+.rankbix-seo-wrap :is(input[type="text"], input[type="url"], input[type="search"], input[type="email"], input[type="number"], input[type="tel"], input:not([type])) { line-height: 1.5; }
+/* Two-way (or few-way) switch: joined .rankbix-seo-btn buttons, the selected one .rankbix-seo-primary. */
+.rbs-seg { display: inline-flex; flex-wrap: nowrap; }
+.rbs-seg > .rankbix-seo-btn { margin: 0; border-radius: 0; }
+.rbs-seg > .rankbix-seo-btn + .rankbix-seo-btn { margin-left: -1px; }
+.rbs-seg > .rankbix-seo-btn:first-child { border-radius: 6px 0 0 6px; }
+.rbs-seg > .rankbix-seo-btn:last-child { border-radius: 0 6px 6px 0; }
+.rbs-seg > .rankbix-seo-btn.rankbix-seo-primary { position: relative; z-index: 1; }
+.rbs-seg > label.rankbix-seo-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; margin: 0; } /* labels get display:block elsewhere */
+.rbs-seg > label.rankbix-seo-btn input[type="radio"] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.rbs-seg > label.rankbix-seo-btn:has(input:checked) { background: var(--wp-rankbix-seo-color, #016aea); border-color: var(--wp-rankbix-seo-color, #016aea); color: #fff; z-index: 1; }
+.rbs-seg > label.rankbix-seo-btn:has(input:focus-visible) { box-shadow: 0 0 0 3px rgba(1, 106, 234, .25); z-index: 2; }
 
 /* Redirections table */
 .rankbix-seo-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -337,9 +349,6 @@
 .rankbix-seo-badge-301 { background: #e3f2fd; color: #0d47a1; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; }
 .rankbix-seo-badge-302 { background: #fff8e1; color: #e65100; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; }
 .rankbix-seo-badge-307 { background: #fce4ec; color: #880e4f; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; }
-.rankbix-seo-btn.rankbix-seo-sm { font-size: 11px; padding: 3px 8px; }
-.rankbix-seo-btn.rankbix-seo-edit { background: #e3f2fd; color: #0d47a1; border-color: #90caf9; }
-.rankbix-seo-btn.rankbix-seo-danger { background: #fce4ec; color: #c62828; border-color: #ef9a9a; }
 .rankbix-seo-table td[data-label="Actions"] { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; vertical-align: middle; }
 .rbs-table-toolbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px; }
 .rbs-table-toolbar h3 { margin:0; }
@@ -654,10 +663,7 @@
 .rbp-danger-action > div { display: flex; flex-direction: column; gap: 3px; }
 .rbp-danger-action strong { font-size: 13px; color: #1d2327; }
 .rbp-danger-action span { font-size: 12px; color: #777; }
-.rbp-danger-btn { border-color: #c0392b !important; color: #c0392b !important; white-space: nowrap; flex-shrink: 0; }
-.rbp-danger-btn:hover { background: #fdf0f0 !important; }
-.rbp-danger-btn--delete { background: #c0392b !important; color: #fff !important; }
-.rbp-danger-btn--delete:hover { background: #a93226 !important; }
+.rbp-danger-btn { flex-shrink: 0; }
 
 /* ---- Danger Zone confirmation modal ---- */
 .rbp-danger-modal-wrap {
@@ -985,11 +991,8 @@
 .rbs-ob-step-desc code { background: #f3f4f6; padding: 1px 4px; border-radius: 3px; font-size: 11px; word-break: break-all; }
 .rbs-ob-badge { display: inline-block; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 10px; margin-left: 6px; vertical-align: middle; line-height: 1.6; }
 .rbs-ob-badge--warn { background: #fef3c7; color: #92400e; }
-.rbs-ob-markdone { flex-shrink: 0; align-self: center; background: none; border: 1px solid #c3c4c7; border-radius: 4px; cursor: pointer; font-size: 11px; padding: 3px 9px; color: #555; line-height: 1.5; }
-.rbs-ob-markdone:hover { border-color: #2271b1; color: #2271b1; }
-.rbs-ob-showme { flex-shrink: 0; align-self: center; font-size: 11px; font-weight: 500; line-height: 1.5; padding: 3px 10px; border-radius: 4px; background: #eff6ff; color: var(--wp-rankbix-seo-color); text-decoration: none; white-space: nowrap; }
-.rbs-ob-showme:hover { background: #dbeafe; color: var(--wp-rankbix-seo-color); }
-.rbs-ob-showme:focus-visible { outline: 2px solid var(--wp-rankbix-seo-color); outline-offset: 1px; box-shadow: none; }
+.rbs-ob-markdone,
+.rbs-ob-showme { flex-shrink: 0; align-self: center; }
 
 /* ── Dashboard: SEO Scores widget ──────────────────────────────── */
 .rbs-score-pt-form { display: flex; align-items: center; }
@@ -1016,8 +1019,7 @@
 .rbs-score-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
 .rbs-score-lbl { flex: 1; color: #374151; }
 .rbs-score-num { font-weight: 700; font-size: 14px; color: #111827; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
-.rbs-score-link { font-size: 12px; color: var(--wp-rankbix-seo-color, #016AEA); text-decoration: none; padding: 2px 8px; border: 1px solid currentColor; border-radius: 4px; white-space: nowrap; }
-.rbs-score-link:hover { background: var(--wp-rankbix-seo-color, #016AEA); color: #fff; }
+.rbs-score-link { flex-shrink: 0; }
 .rbs-score-note { margin: 6px 0 0; font-size: 11px; color: #9ca3af; }
 .rbp-score-dist { border-top: 1px solid #f1f5f9; margin-top: 14px; padding-top: 14px; display: flex; flex-direction: column; gap: 2px; }
 
@@ -1175,6 +1177,12 @@
 }
 @media (max-width: 900px) { .rbs-404-summary { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 500px) { .rbs-404-summary { grid-template-columns: 1fr; } }
+/* Suggested page column and its buttons */
+.rbs-404-sugg { max-width: 260px; }
+.rbs-404-sugg a { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.rbs-404-sugg-done { color: #16a34a; font-weight: 600; font-size: 12.5px; }
+.rbs-404-actions { white-space: nowrap; }
+.rbs-404-actions form + a { margin-left: 4px; }
 
 .rbs-404-stat {
     background: #fff;
@@ -1450,20 +1458,7 @@
 }
 .rbx-rtxt-view-link:hover { text-decoration: underline; }
 
-/* ── pill tab switcher ── */
-.rbx-rtxt-tabs {
-    display: flex; background: #f5f7fb; border: 1px solid #e2e8f0;
-    border-radius: 999px; padding: 3px; gap: 2px;
-}
-.rbx-rtxt-tab {
-    padding: 5px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
-    letter-spacing: .01em; cursor: pointer; border: none; background: transparent;
-    color: #475569; font-family: inherit; transition: all .15s;
-}
-.rbx-rtxt-tab--on {
-    background: #fff; color: #0d1526;
-    box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 0 0 .5px rgba(0,0,0,.05);
-}
+/* ── Editor / Tester switch: .rbs-seg (joined Rank Bix buttons) ── */
 
 /* ── views ── */
 .rbx-rtxt-view { display: none; }
@@ -1585,12 +1580,7 @@
 .rbx-rtxt-pill:hover { border-color: #1f6bff; color: #1f6bff; }
 .rbx-rtxt-pill--on { background: #1f6bff; border-color: #1f6bff; color: #fff; }
 
-.rbx-rtxt-run-btn {
-    padding: 8px 18px; background: #1f6bff; color: #fff; border: none;
-    border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer;
-    font-family: inherit; transition: background .12s; white-space: nowrap; flex-shrink: 0;
-}
-.rbx-rtxt-run-btn:hover { background: #1558e0; }
+.rbx-rtxt-run-btn { flex-shrink: 0; }
 
 /* ── result card ── */
 .rbx-rtxt-result {
@@ -1650,19 +1640,6 @@
 /* ── robots.txt action buttons ── */
 .rbx-rtxt-foot { flex-direction: column; align-items: flex-start; gap: 8px; }
 .rbx-rtxt-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 2px; }
-.rbx-rtxt-action-btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 13px; border-radius: 6px; font-size: 12px; font-weight: 600;
-    cursor: pointer; border: 1.5px solid #e2e8f0; background: #fff;
-    color: #475569; font-family: inherit; transition: all .13s;
-}
-.rbx-rtxt-action-btn:hover { border-color: #6366f1; color: #6366f1; background: rgba(99,102,241,.05); }
-.rbx-rtxt-action-btn--generate {
-    border-color: #1f6bff; color: #1f6bff; background: rgba(31,107,255,.06);
-}
-.rbx-rtxt-action-btn--generate:hover { background: rgba(31,107,255,.12); }
-.rbx-rtxt-action-btn--danger { border-color: #fecaca; color: #dc2626; background: #fff5f5; }
-.rbx-rtxt-action-btn--danger:hover { background: #fee2e2; border-color: #dc2626; }
 .rbx-rtxt-action-msg {
     font-size: 12px; font-style: italic; color: #94a3b8; transition: color .15s;
 }
@@ -1779,7 +1756,7 @@
 }
 
 /* ---- Quick tour ---- */
-.rbs-tour-launch.button { float: right; display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0 12px; font-size: 12px; min-height: 30px; }
+.rbs-tour-launch.rankbix-seo-btn { float: right; margin: 2px 0 0 12px; }
 .rbs-tour-launch-icon { color: var(--wp-rankbix-seo-color); flex-shrink: 0; }
 
 .rbs-tour-overlay { position: fixed; inset: 0; z-index: 100050; background: transparent; transition: background-color .2s ease; }
@@ -1830,15 +1807,14 @@
 .rbs-tour-skip { background: none; border: 0; padding: 0; font-size: 12px; color: #646970; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .rbs-tour-skip:hover { color: #1d2327; }
 .rbs-tour-nav { display: flex; gap: 6px; margin-left: auto; }
-.rbs-tour-nav .button { min-height: 30px; line-height: 28px; }
-.rbs-tour-skip[hidden], .rbs-tour-nav .button[hidden] { display: none !important; }
+.rbs-tour-skip[hidden], .rbs-tour-nav .rankbix-seo-btn[hidden] { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
     .rbs-tour-spot, .rbs-tour-overlay { transition: none; }
     .rbs-tour-pop { animation: none; }
 }
 @media (max-width: 600px) {
-    .rbs-tour-launch.button { float: none; margin: 0 0 10px; }
+    .rbs-tour-launch.rankbix-seo-btn { float: none; margin: 0 0 10px; }
 }
 
 /* ---- AI keys: OpenAI-compatible provider (Settings > Tools) ---- */
@@ -2000,12 +1976,11 @@
 .rbs-composer-row { display: flex; gap: 10px; }
 .rbs-composer-input { flex: 1; min-width: 0; height: 48px; padding: 0 16px !important; font-size: 15px !important; border: 1px solid #c3c4c7 !important; border-radius: 10px !important; box-shadow: none !important; transition: border-color .15s, box-shadow .15s; }
 .rbs-composer-input:focus { border-color: var(--wp-rankbix-seo-color) !important; box-shadow: 0 0 0 3px rgba(1, 106, 234, .15) !important; outline: none; }
-.button.rbs-composer-go { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; font-size: 14px; font-weight: 600; border-radius: 10px; }
+.rankbix-seo-btn.rbs-composer-go { gap: 8px; height: 48px; padding: 0 22px; font-size: 14px; }
 .rbs-composer-help { margin: 8px 0 0; font-size: 12px; color: #646970; }
 .rbs-composer-title { display: flex; gap: 8px; margin-top: 18px; }
 .rbs-composer-title input { flex: 1; min-width: 0; height: 38px; border-radius: 8px; border-color: #dcdcde; }
-.button.rbs-composer-suggest { display: inline-flex; align-items: center; gap: 6px; height: 38px; border-radius: 8px; color: var(--wp-rankbix-seo-color); border-color: #c5d9f7; background: #f5f9ff; }
-.button.rbs-composer-suggest:hover { background: #eaf2ff; border-color: var(--wp-rankbix-seo-color); }
+.rankbix-seo-btn.rbs-composer-suggest { min-height: 38px; }
 .rbs-title-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .rbs-title-chip { padding: 7px 12px; font-size: 13px; line-height: 1.4; text-align: left; color: #1d2327; background: #fff; border: 1px solid #dcdcde; border-radius: 999px; cursor: pointer; transition: border-color .15s, background .15s; }
 .rbs-title-chip:hover { border-color: var(--wp-rankbix-seo-color); }
@@ -2042,16 +2017,12 @@
 .rbs-gen-step-time { font-size: 11px; color: #8c8f94; font-variant-numeric: tabular-nums; }
 .rbs-gen-step.is-current .rbs-gen-step-time { color: var(--wp-rankbix-seo-color); font-weight: 600; }
 @media (max-width: 1100px) { .rbs-gen-layout { grid-template-columns: 1fr; } .rbs-gen-summary { position: static; } }
-@media (max-width: 600px) { .rbs-composer-row, .rbs-composer-title { flex-wrap: wrap; } .button.rbs-composer-go { width: 100%; justify-content: center; } .rbs-opt-more { margin-left: 0; } }
+@media (max-width: 600px) { .rbs-composer-row, .rbs-composer-title { flex-wrap: wrap; } .rankbix-seo-btn.rbs-composer-go { width: 100%; justify-content: center; } .rbs-opt-more { margin-left: 0; } }
 @media (prefers-reduced-motion: reduce) { .rbs-composer-input, .rbs-title-chip { transition: none; } }
 .rbs-opt-chip select.rbs-opt-chip-input { line-height: 26px; }
 
 /* ---- Filter buttons (shared: Bulk Editor, Image SEO, AI Content history) ---- */
-.rankbix-seo-cpt-btn { padding: 5px 12px; border-radius: 3px; font-size: 12px; text-decoration: none; border: 1px solid #ddd; background: #fff; color: #555; }
-.rankbix-seo-cpt-btn.active { background: var(--wp-rankbix-seo-color); color: #fff; border-color: var(--wp-rankbix-seo-color); }
-.rankbix-seo-cpt-btn:hover { border-color: var(--wp-rankbix-seo-color); color: var(--wp-rankbix-seo-color); }
-.rankbix-seo-cpt-btn.active:hover { background: #005fcb; color: #fff; }
-.rbs-hist-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Filters (Posts / Pages, image and history filters) are .rbs-seg switches: see the button rules. */
 .rbs-hist-filter .rankbix-seo-cpt-btn { display: inline-flex; align-items: center; gap: 6px; }
 .rbs-count { display: inline-block; min-width: 18px; padding: 0 6px; font-size: 11px; line-height: 18px; text-align: center; border-radius: 999px; background: #f0f0f1; color: #50575e; font-variant-numeric: tabular-nums; }
 .rankbix-seo-cpt-btn.active .rbs-count { background: rgba(255, 255, 255, .25); color: #fff; }
@@ -2154,7 +2125,7 @@
 .rbs-fix--mid  .rbs-fix-bar { background: #d97706; }
 .rbs-fix-body strong { display: block; font-size: 13px; color: #1d2327; }
 .rbs-fix-body span { display: block; font-size: 12px; color: #646970; margin-top: 1px; }
-.rbs-fix-cta.button { white-space: nowrap; }
+.rbs-fix-cta.rankbix-seo-btn { white-space: nowrap; }
 .rbs-fix-more summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: #016AEA; padding: 2px 0 6px; }
 .rbs-fix-more[open] { display: flex; flex-direction: column; gap: 10px; }
 .rbs-hero-clear { display: flex; gap: 14px; align-items: center; color: #16a34a; height: 100%; }
@@ -2175,7 +2146,7 @@
 }
 @media (max-width: 600px) {
     .rbs-fix { grid-template-columns: 4px minmax(0, 1fr); }
-    .rbs-fix-cta.button { grid-column: 2; justify-self: start; }
+    .rbs-fix-cta.rankbix-seo-btn { grid-column: 2; justify-self: start; }
 }
 
 /* ── Dashboard: compact stats ───────────────────────────────────── */

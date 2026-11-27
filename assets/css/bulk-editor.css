@@ -26,7 +26,7 @@
 
 .rankbix-seo-score-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 3px; }
 
-.rankbix-seo-cpt-filter { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.rankbix-seo-cpt-filter { margin-bottom: 16px; }
 
 .rankbix-seo-bulk-toolbar {
     background: #fff;
@@ -69,18 +69,6 @@
     to { transform: rotate(360deg); }
 }
 
-/* Generate button (pro) */
-.rbs-generate-btn {
-    background: #eef5ff !important;
-    border-color: var(--wp-rankbix-seo-color, #016AEA) !important;
-    color: var(--wp-rankbix-seo-color, #016AEA) !important;
-    font-weight: 600 !important;
-}
-.rbs-generate-btn:hover {
-    background: var(--wp-rankbix-seo-color, #016AEA) !important;
-    color: #fff !important;
-}
-.rbs-generate-btn:disabled { opacity: 0.6; cursor: default; }
 
 /* Rows filled by generate */
 .rankbix-seo-bulk-table tr.rbs-ai-filled td       { background: #f0fff4; }

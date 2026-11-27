@@ -156,6 +156,90 @@ class RankBixSEO_404Monitor {
         return self::get_paged( $limit, 0 );
     }
 
+    const SUGGEST_CACHE = 'rankbix_seo_404_suggestions';
+
+    /**
+     * The published page a missing address most likely meant, for a one-click redirect:
+     *  - a page with the same last part of the address in another place ("/blog/speed-guide" for "/speed-guide"), or
+     *  - the page whose slug is closest, when it is a clear match (shared words, similar spelling).
+     * Never for files (images, scripts, feeds) or WordPress's own folders, and never a noindexed or password
+     * protected page. Cached for half a day per address, so the 404 Monitor list stays fast.
+     *
+     * @return array{id: int, title: string, url: string}|null
+     */
+    public static function suggest( string $uri ): ?array {
+        $key   = md5( $uri );
+        $cache = get_transient( self::SUGGEST_CACHE );
+        $cache = is_array( $cache ) ? $cache : [];
+        if ( array_key_exists( $key, $cache ) ) {
+            $post = $cache[ $key ] ? get_post( (int) $cache[ $key ] ) : null;
+            return ( $post && 'publish' === $post->post_status ) ? self::suggestion( $post ) : null;
+        }
+        $post = self::find_suggestion( $uri );
+        if ( count( $cache ) > 1000 ) $cache = array_slice( $cache, -500, null, true ); // keep the cache small
+        $cache[ $key ] = $post ? (int) $post->ID : 0;
+        set_transient( self::SUGGEST_CACHE, $cache, 12 * HOUR_IN_SECONDS );
+        return $post ? self::suggestion( $post ) : null;
+    }
+
+    private static function suggestion( WP_Post $post ): array {
+        return [ 'id' => (int) $post->ID, 'title' => get_the_title( $post ), 'url' => (string) get_permalink( $post ) ];
+    }
+
+    private static function find_suggestion( string $uri ): ?WP_Post {
+        global $wpdb;
+        $path = strtolower( trim( rawurldecode( (string) wp_parse_url( $uri, PHP_URL_PATH ) ), '/' ) );
+        $base = strtolower( trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' ) ); // 'mysite' on a subfolder install
+        if ( '' !== $base && ( $path === $base || 0 === strpos( $path, $base . '/' ) ) ) $path = trim( substr( $path, strlen( $base ) ), '/' );
+        if ( '' === $path || preg_match( '#^(wp-content|wp-includes|wp-admin|wp-json|xmlrpc|feed)(/|$)|/feed/?$#', $path ) ) return null;
+        if ( preg_match( '/\.(jpe?g|png|gif|webp|avif|svg|ico|bmp|css|js|map|json|xml|txt|woff2?|ttf|eot|otf|pdf|zip|gz|mp4|mp3|webm|mov)$/', $path ) ) return null;
+        $parts = explode( '/', $path );
+        $last  = (string) preg_replace( '/\.(html?|php|aspx?)$/', '', (string) end( $parts ) ); // old "page.html" addresses
+        $slug  = trim( (string) preg_replace( '/[^\p{L}\p{M}\p{N}]+/u', '-', remove_accents( $last ) ), '-' );
+        if ( mb_strlen( $slug ) < 3 ) return null;
+
+        $stop   = [ 'the', 'and', 'for', 'with', 'from', 'your', 'you', 'how', 'what', 'why', 'are', 'was', 'this', 'that', 'page', 'html' ];
+        $tokens = array_values( array_filter( explode( '-', $slug ), static fn( $t ) => mb_strlen( $t ) >= 3 && ! is_numeric( $t ) && ! in_array( $t, $stop, true ) ) );
+        if ( ! $tokens ) return null;
+        usort( $tokens, static fn( $a, $b ) => mb_strlen( $b ) <=> mb_strlen( $a ) ); // longest words say most about the page
+        $types = RankBixSEO_Indexing::sitemap_post_types();
+        if ( ! $types ) return null;
+
+        $in    = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+        $like  = array_map( static fn( $t ) => '%' . $wpdb->esc_like( $t ) . '%', array_slice( $tokens, 0, 2 ) );
+        $where = implode( ' OR ', array_fill( 0, count( $like ), 'post_name LIKE %s' ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $in and $where are lists of placeholders; results cached in suggest()
+        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_name FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_password = '' AND post_type IN ($in) AND ( $where ) LIMIT 200", array_merge( $types, $like ) ) );
+
+        $want   = array_unique( explode( '-', $slug ) );
+        $scored = [];
+        foreach ( (array) $rows as $row ) {
+            $name = strtolower( rawurldecode( (string) $row->post_name ) );
+            if ( $name === $slug ) {
+                $score = 100; // the same page under another address
+            } else {
+                $have   = array_unique( explode( '-', $name ) );
+                $shared = count( array_intersect( $want, $have ) );
+                if ( ! $shared ) continue;
+                $words  = 100 * $shared / count( array_unique( array_merge( $want, $have ) ) );
+                similar_text( $slug, $name, $spelling );
+                $score  = ( $words + $spelling ) / 2;
+            }
+            if ( $score >= 60 ) $scored[ (int) $row->ID ] = $score;
+        }
+        arsort( $scored );
+        foreach ( array_slice( array_keys( $scored ), 0, 5 ) as $id ) {
+            $post = get_post( $id );
+            if ( ! $post || RankBixSEO_Indexing::post_noindex( $post ) ) continue;
+            // Never suggest the missing address itself (a page published since the 404 was logged).
+            $target = strtolower( trim( rawurldecode( (string) wp_parse_url( (string) get_permalink( $post ), PHP_URL_PATH ) ), '/' ) );
+            if ( '' !== $base && 0 === strpos( $target, $base . '/' ) ) $target = substr( $target, strlen( $base ) + 1 );
+            if ( $target === $path ) continue;
+            return $post;
+        }
+        return null;
+    }
+
     public static function create_table(): void {
         global $wpdb;
         $table   = $wpdb->prefix . self::TABLE;

@@ -32,7 +32,7 @@ class RankBixSEO_Keywords {
             'text' => 'Keyword in meta description',
         ];
         $results[] = [
-            'pass' => strpos( mb_strtolower( $post->post_name ), str_replace( ' ', '-', $kw ) ) !== false,
+            'pass' => RankBixSEO_Meta::slug_has_keyword( $post->post_name, $kw ), // same rule as the SEO score
             'text' => 'Keyword in URL slug',
         ];
 

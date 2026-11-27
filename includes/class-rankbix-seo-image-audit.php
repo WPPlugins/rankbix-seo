@@ -26,8 +26,8 @@ class RankBixSEO_ImageAudit {
     public function enqueue( string $hook ): void {
         if ( 'rank-bix-seo_page_rankbix-seo-image-audit' !== $hook ) return;
 
-        wp_enqueue_style( 'rankbix-seo-admin',       RANKBIX_SEO_URL . 'assets/css/admin.css',        [], RANKBIX_SEO_VERSION );
-        wp_enqueue_style( 'rankbix-seo-image-audit', RANKBIX_SEO_URL . 'assets/css/image-audit.css',  [ 'rankbix-seo-admin' ], RANKBIX_SEO_VERSION );
+        wp_enqueue_style( 'rankbix-seo-admin',       RANKBIX_SEO_URL . 'assets/css/admin.css',        [], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/css/admin.css' ) );
+        wp_enqueue_style( 'rankbix-seo-image-audit', RANKBIX_SEO_URL . 'assets/css/image-audit.css',  [ 'rankbix-seo-admin' ], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/css/image-audit.css' ) );
     }
 
     public function add_menu(): void {
@@ -244,7 +244,7 @@ class RankBixSEO_ImageAudit {
         <!-- Toolbar -->
         <div class="rankbix-seo-card" style="padding:14px 18px;">
             <div class="rbx-ia-toolbar">
-                <div class="rbx-ia-filters">
+                <div class="rbx-ia-filters rbs-seg" role="group" aria-label="<?php esc_attr_e( 'Filter images', 'rankbix-seo' ); ?>">
                     <?php
                     $tabs = [
                         'missing' => sprintf(
@@ -258,7 +258,7 @@ class RankBixSEO_ImageAudit {
                     foreach ( $tabs as $key => $label ) :
                         $href = admin_url( 'admin.php?page=rankbix-seo-image-audit&alt_filter=' . $key );
                         ?>
-                        <a class="rankbix-seo-cpt-btn<?php echo $filter === $key ? ' active' : ''; ?>" href="<?php echo esc_url( $href ); ?>">
+                        <a class="rankbix-seo-btn rankbix-seo-cpt-btn<?php echo $filter === $key ? ' active rankbix-seo-primary" aria-current="true' : ''; ?>" href="<?php echo esc_url( $href ); ?>">
                             <?php echo esc_html( $label ); ?>
                         </a>
                     <?php endforeach; ?>
@@ -266,7 +266,7 @@ class RankBixSEO_ImageAudit {
 
                 <?php if ( $missing_count > 0 ) : ?>
                 <div class="rbx-ia-bulk-wrap">
-                    <button id="rbx-bulk-fill" class="button button-secondary" data-nonce="<?php echo esc_attr( $nonce ); ?>">
+                    <button id="rbx-bulk-fill" class="rankbix-seo-btn" data-nonce="<?php echo esc_attr( $nonce ); ?>">
                         <?php esc_html_e( 'Auto-fill All Missing', 'rankbix-seo' ); ?>
                     </button>
                     <span id="rbx-bulk-status" class="rbx-ia-bulk-status" style="display:none"></span>
@@ -372,10 +372,10 @@ class RankBixSEO_ImageAudit {
                     </td>
                     <td class="rbx-ia-td-actions">
                         <div class="rbx-ia-actions-wrap">
-                            <button type="button" class="button button-primary button-small rbx-ia-save" data-id="<?php echo esc_attr( (string) $att->ID ); ?>">
+                            <button type="button" class="rankbix-seo-btn rankbix-seo-primary rankbix-seo-sm rbx-ia-save" data-id="<?php echo esc_attr( (string) $att->ID ); ?>">
                                 <?php esc_html_e( 'Save', 'rankbix-seo' ); ?>
                             </button>
-                            <button type="button" class="button button-small rbx-ia-suggest" data-id="<?php echo esc_attr( (string) $att->ID ); ?>">
+                            <button type="button" class="rankbix-seo-btn rankbix-seo-sm rbx-ia-suggest" data-id="<?php echo esc_attr( (string) $att->ID ); ?>">
                                 <?php esc_html_e( 'Suggest', 'rankbix-seo' ); ?>
                             </button>
                         </div>

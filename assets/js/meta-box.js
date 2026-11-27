@@ -78,8 +78,7 @@
         document.querySelectorAll('.rbs-serp-view').forEach(function(el) { el.style.display = 'none'; });
         var target = document.getElementById('rbs_serp_' + view);
         if (target) target.style.display = '';
-        document.querySelectorAll('.rbs-serp-device-btn').forEach(function(b) { b.classList.remove('active'); });
-        if (btn) btn.classList.add('active');
+        document.querySelectorAll('.rbs-serp-device-btn').forEach(function(b) { var on = b === btn; b.classList.toggle('active', on); b.classList.toggle('rankbix-seo-primary', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     };
 
     window.rmsToggleAnalysis = function(btn) {

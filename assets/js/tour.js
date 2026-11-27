@@ -81,9 +81,9 @@
         var skip = el('button', 'rbs-tour-skip', cfg.i18n.skip);
         skip.type = 'button';
         var nav = el('div', 'rbs-tour-nav');
-        var back = el('button', 'button rbs-tour-back', cfg.i18n.back);
+        var back = el('button', 'rankbix-seo-btn rbs-tour-back', cfg.i18n.back);
         back.type = 'button';
-        var next = el('button', 'button button-primary rbs-tour-next', cfg.i18n.next);
+        var next = el('button', 'rankbix-seo-btn rankbix-seo-primary rbs-tour-next', cfg.i18n.next);
         next.type = 'button';
         nav.appendChild(back);
         nav.appendChild(next);

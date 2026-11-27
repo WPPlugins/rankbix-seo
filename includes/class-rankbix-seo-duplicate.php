@@ -102,7 +102,7 @@ class RankBixSEO_Duplicate {
             return;
         }
 
-        wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', array(), RANKBIX_SEO_VERSION );
+        wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', array(), RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/css/admin.css' ) );
     }
 
     /**
@@ -151,7 +151,7 @@ class RankBixSEO_Duplicate {
         }
 
         echo '<div class="misc-pub-section rankbix-seo-duplicate-editor-link">';
-        echo '<a href="' . esc_url( $this->get_duplicate_url( $post->ID ) ) . '" class="button button-secondary">' . esc_html( $this->get_link_title() ) . '</a>';
+        echo '<a href="' . esc_url( $this->get_duplicate_url( $post->ID ) ) . '" class="rankbix-seo-btn">' . esc_html( $this->get_link_title() ) . '</a>';
         echo '</div>';
     }
 

@@ -387,12 +387,12 @@ class RankBixSEO_Meta {
                                 <svg class="rbs-serp-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4,6 8,10 12,6"/></svg>
                                 <span><?php esc_html_e( 'Search Preview', 'rankbix-seo' ); ?></span>
                             </button>
-                            <div class="rbs-serp-device-toggle">
-                                <button type="button" class="rbs-serp-device-btn active" data-view="desktop" onclick="rbsSerpView('desktop',this)">
+                            <div class="rbs-serp-device-toggle rbs-seg" role="group" aria-label="<?php esc_attr_e( 'Preview device', 'rankbix-seo' ); ?>">
+                                <button type="button" class="rankbix-seo-btn rankbix-seo-sm rankbix-seo-primary rbs-serp-device-btn active" aria-pressed="true" data-view="desktop" onclick="rbsSerpView('desktop',this)">
                                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="2" width="14" height="10" rx="1.5"/><line x1="5" y1="14" x2="11" y2="14"/><line x1="8" y1="12" x2="8" y2="14"/></svg>
                                     Desktop
                                 </button>
-                                <button type="button" class="rbs-serp-device-btn" data-view="mobile" onclick="rbsSerpView('mobile',this)">
+                                <button type="button" class="rankbix-seo-btn rankbix-seo-sm rbs-serp-device-btn" aria-pressed="false" data-view="mobile" onclick="rbsSerpView('mobile',this)">
                                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg"><rect x="4.5" y="1" width="7" height="14" rx="1.5"/><circle cx="8" cy="12.5" r="0.7" fill="currentColor" stroke="none"/></svg>
                                     Mobile
                                 </button>
@@ -656,7 +656,7 @@ class RankBixSEO_Meta {
 						</button>
 
 						<button type="button"
-							class="rankbix-seo-btn rankbix-seo-secondary"
+							class="rankbix-seo-btn"
 							onclick="rmsAiGenerate('title')"
 							id="rankbix_seo_ai_btn_title"
 							disabled>
@@ -664,7 +664,7 @@ class RankBixSEO_Meta {
 						</button>
 
 						<button type="button"
-							class="rankbix-seo-btn rankbix-seo-secondary"
+							class="rankbix-seo-btn"
 							onclick="rmsAiGenerate('desc')"
 							id="rankbix_seo_ai_btn_desc"
 							disabled>
@@ -674,12 +674,12 @@ class RankBixSEO_Meta {
                         <div id="rankbix_seo_ai_title_wrap" class="rankbix-seo-ai-result-wrap">
                             <label>Suggested SEO Title</label>
                             <div class="rankbix-seo-ai-result" id="rankbix_seo_ai_title_result"></div>
-                            <button type="button" class="rankbix-seo-btn rankbix-seo-green" onclick="rmsApplyAi('title')">Use This Title</button>
+                            <button type="button" class="rankbix-seo-btn rankbix-seo-primary" onclick="rmsApplyAi('title')">Use This Title</button>
                         </div>
                         <div id="rankbix_seo_ai_desc_wrap" class="rankbix-seo-ai-result-wrap">
                             <label>Suggested Meta Description</label>
                             <div class="rankbix-seo-ai-result" id="rankbix_seo_ai_desc_result"></div>
-                            <button type="button" class="rankbix-seo-btn rankbix-seo-green" onclick="rmsApplyAi('desc')">Use This Description</button>
+                            <button type="button" class="rankbix-seo-btn rankbix-seo-primary" onclick="rmsApplyAi('desc')">Use This Description</button>
                         </div>
                         <div id="rankbix_seo_ai_error" class="rankbix-seo-ai-error"></div>
                     </div>
@@ -727,9 +727,9 @@ class RankBixSEO_Meta {
                         </div>
                         <div class="rankbix-seo-flex-grow">
                             <input type="hidden" name="rankbix_seo_og_image_id" id="rankbix_seo_og_image_id" value="<?php echo esc_attr( $og_image_id ); ?>">
-                            <button type="button" class="rankbix-seo-btn rankbix-seo-secondary" id="rankbix_seo_og_upload_btn" onclick="rmsOgUpload()"><?php echo $og_image_url ? 'Change Image' : 'Select Image'; ?></button>
+                            <button type="button" class="rankbix-seo-btn" id="rankbix_seo_og_upload_btn" onclick="rmsOgUpload()"><?php echo $og_image_url ? 'Change Image' : 'Select Image'; ?></button>
                             <?php if ( $og_image_url ): ?>
-                            <button type="button" class="rankbix-seo-btn rankbix-seo-danger rankbix-seo-ml-6" onclick="rmsOgRemove()">&times; Remove</button>
+                            <button type="button" class="rankbix-seo-btn rankbix-seo-ml-6" onclick="rmsOgRemove()">&times; Remove</button>
                             <?php endif; ?>
                             <p class="rankbix-seo-small-muted">Recommended: 1200&times;630px. Falls back to featured image.</p>
                         </div>
@@ -919,9 +919,9 @@ class RankBixSEO_Meta {
                     </div>
                     <div class="rankbix-seo-flex rankbix-seo-mb-4" style="align-items:center;gap:8px;margin-top:8px">
                         <label class="rankbix-seo-small-muted">Columns:</label>
-                        <div class="rbs-toc-col-picker">
+                        <div class="rbs-toc-col-picker rbs-seg" role="radiogroup" aria-label="<?php esc_attr_e( 'Columns', 'rankbix-seo' ); ?>">
                             <?php foreach ( [ 1, 2, 3 ] as $n ) : ?>
-                            <label class="rbs-toc-col-opt<?php echo $toc_columns === $n ? ' active' : ''; ?>">
+                            <label class="rankbix-seo-btn rankbix-seo-sm rbs-toc-col-opt<?php echo $toc_columns === $n ? ' active' : ''; ?>">
                                 <input type="radio" name="rankbix_seo_toc_columns" value="<?php echo esc_attr( (string) $n ); ?>" <?php checked( $toc_columns, $n ); ?>>
                                 <?php echo esc_html( (string) $n ); ?>
                             </label>
@@ -1021,7 +1021,7 @@ class RankBixSEO_Meta {
                 <div class="rankbix-seo-section-box">
                     <div class="rankbix-seo-flex rankbix-seo-mb-10">
                         <h4>Internal Linking Suggestions</h4>
-                        <button type="button" class="rankbix-seo-btn rankbix-seo-secondary rankbix-seo-sm" onclick="rmsLinkSuggest()">Find Related Posts</button>
+                        <button type="button" class="rankbix-seo-btn rankbix-seo-sm" onclick="rmsLinkSuggest()">Find Related Posts</button>
                     </div>
                     <div id="rankbix_seo_link_suggest_results" class="rankbix-seo-muted-13">Click to find posts you can link to from this content.</div>
                 </div>
@@ -2362,7 +2362,7 @@ class RankBixSEO_Meta {
             update_post_meta( $post_id, '_rankbix_seo_score', $score );
         }
 
-        $color = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $kw ? '#c0392b' : '#bdc3c7' ) );
+        $color = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $kw ? '#c0392b' : '#787c82' ) );
         // One set of labels everywhere: Good (70+), Okay (40-69), Needs work (below 40).
         $label = $score >= 70 ? __( 'Good', 'rankbix-seo' ) : ( $score >= 40 ? __( 'Okay', 'rankbix-seo' ) : ( $kw ? __( 'Needs work', 'rankbix-seo' ) : __( 'No keyword', 'rankbix-seo' ) ) );
 
@@ -2404,9 +2404,13 @@ class RankBixSEO_Meta {
 
     /** The keyword as whole parts of the slug: "red shoes" is in "best-red-shoes", "car" is not in "careers-guide". */
     public static function slug_has_keyword( string $slug, string $kw ): bool {
-        $kw_slug = trim( (string) preg_replace( '/[\s\-_]+/u', '-', mb_strtolower( trim( $kw ) ) ), '-' );
+        // The keyword as WordPress writes it in a slug: accents removed, and any run of spaces or
+        // punctuation as one hyphen ("llms.txt" is "llms-txt", "node.js" is "node-js", "café" is "cafe").
+        // Only spaces and underscores were converted before, so a keyword with a dot could never match.
+        $kw_slug = trim( (string) preg_replace( '/[^\p{L}\p{M}\p{N}]+/u', '-', mb_strtolower( remove_accents( trim( $kw ) ) ) /* \p{M}: vowel signs in Hindi and other scripts */ ), '-' );
         if ( '' === $kw_slug ) return false;
-        return false !== strpos( '-' . mb_strtolower( urldecode( $slug ) ) . '-', '-' . $kw_slug . '-' );
+        $slug = (string) preg_replace( '/[\s_]+/u', '-', mb_strtolower( urldecode( $slug ) ) ); // WordPress keeps underscores in slugs
+        return false !== strpos( '-' . $slug . '-', '-' . $kw_slug . '-' );
     }
 
     /** A title or description as visitors see it: %variables% filled in for the post, entities decoded. */

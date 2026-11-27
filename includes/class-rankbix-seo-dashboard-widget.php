@@ -72,25 +72,25 @@ class RankBixSEO_DashboardWidget {
 
             <!-- Quick links -->
             <div class="rankbix-dw-links">
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings#general' ) ); ?>" class="rankbix-dw-btn">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-settings#general' ) ); ?>" class="rankbix-seo-btn rankbix-seo-sm">
                     <?php esc_html_e( 'Settings', 'rankbix-seo' ); ?>
                 </a>
                 <?php if ( rankbix_seo_module( 'redirections' ) ) : ?>
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-redirections' ) ); ?>" class="rankbix-dw-btn">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-redirections' ) ); ?>" class="rankbix-seo-btn rankbix-seo-sm">
                     <?php esc_html_e( 'Redirections', 'rankbix-seo' ); ?>
                 </a>
                 <?php endif; ?>
                 <?php if ( rankbix_seo_module( '404_monitor' ) ) : ?>
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-404-monitor' ) ); ?>" class="rankbix-dw-btn">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-404-monitor' ) ); ?>" class="rankbix-seo-btn rankbix-seo-sm">
                     <?php esc_html_e( '404 Monitor', 'rankbix-seo' ); ?>
                 </a>
                 <?php endif; ?>
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content' ) ); ?>" class="rankbix-dw-btn">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content' ) ); ?>" class="rankbix-seo-btn rankbix-seo-sm">
                     <?php esc_html_e( 'Bulk SEO', 'rankbix-seo' ); ?>
                 </a>
                 <?php foreach ( apply_filters( 'rankbix_seo_dashboard_quick_links', [] ) as $link ) : ?>
                     <?php if ( empty( $link['href'] ) || empty( $link['label'] ) ) continue; ?>
-                    <a href="<?php echo esc_url( $link['href'] ); ?>" class="rankbix-dw-btn rankbix-dw-btn--pro">
+                    <a href="<?php echo esc_url( $link['href'] ); ?>" class="rankbix-seo-btn rankbix-seo-sm">
                         <?php echo esc_html( $link['label'] ); ?>
                     </a>
                 <?php endforeach; ?>
@@ -494,15 +494,16 @@ class RankBixSEO_DashboardWidget {
     display: flex; flex-wrap: wrap; gap: 6px;
     padding: 12px 14px;
 }
-.rankbix-dw-btn {
-    font-size: 12px; font-weight: 500;
-    padding: 4px 10px; border-radius: 3px;
-    background: #f0f0f1; color: #1d2327;
-    text-decoration: none; border: 1px solid #c3c4c7; line-height: 1.6;
+/* The secondary Rank Bix button (admin.css is not loaded on the WordPress dashboard). */
+.rankbix-dw-links .rankbix-seo-btn {
+    display: inline-flex; align-items: center; box-sizing: border-box;
+    min-height: 32px; padding: 0 12px; border-radius: 6px;
+    border: 1px solid #016AEA; background: #fff; color: #016AEA;
+    font-size: 12px; font-weight: 600; line-height: 1.5; text-decoration: none; white-space: nowrap;
+    transition: background-color .15s, border-color .15s, color .15s;
 }
-.rankbix-dw-btn:hover { background: #016AEA; color: #fff; border-color: #016AEA; }
-.rankbix-dw-btn--pro { background: #f5f0ff; color: #6941c6; border-color: #d6bcfa; }
-.rankbix-dw-btn--pro:hover { background: #6941c6; color: #fff; border-color: #6941c6; }
+.rankbix-dw-links .rankbix-seo-btn:hover,
+.rankbix-dw-links .rankbix-seo-btn:focus { background: #eef5ff; border-color: #005fcb; color: #005fcb; }
 
 /* Footer */
 .rankbix-dw-footer {

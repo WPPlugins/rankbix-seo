@@ -95,11 +95,11 @@
                 if (state.skipped && state.skipped.length) result.classList.add('has-skipped');
                 var actions = el('span', 'rbs-gen-result-actions');
                 if (state.edit_url) {
-                    var a = el('a', 'button button-primary', byStatus ? t.editPost : t.edit);
+                    var a = el('a', 'rankbix-seo-btn rankbix-seo-primary', byStatus ? t.editPost : t.edit);
                     a.href = state.edit_url;
                     actions.appendChild(a);
                 }
-                var again = el('button', 'button', t.another);
+                var again = el('button', 'rankbix-seo-btn', t.another);
                 again.type = 'button';
                 again.addEventListener('click', function () {
                     run.hidden = true;
@@ -124,7 +124,7 @@
             } else {
                 result.appendChild(el('strong', '', state.status === 'cancelled' ? t.cancelled : t.failed));
                 if (state.error) result.appendChild(el('span', 'rbs-gen-err', state.error));
-                var retry = el('button', 'button', t.retry);
+                var retry = el('button', 'rankbix-seo-btn', t.retry);
                 retry.type = 'button';
                 retry.addEventListener('click', function () {
                     retry.disabled = true;

@@ -27,7 +27,7 @@ class RankBixSEO_Importer {
         if ( 'rank-bix-seo_page_rankbix-seo-import' !== $hook && 'rank-bix-seo_page_rankbix-seo-content' !== $hook ) {
             return;
         }
-        wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION );
+        wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/css/admin.css' ) );
         wp_enqueue_script( 'rankbix-seo-importer', RANKBIX_SEO_URL . 'assets/js/importer.js', [], (string) filemtime( RANKBIX_SEO_DIR . 'assets/js/importer.js' ), true ); // file date: an old cached copy would import only the first batch
         wp_localize_script( 'rankbix-seo-importer', 'rankbixSeoImportData', [
             'nonce' => wp_create_nonce( 'rankbix_seo_import' ),
@@ -709,8 +709,8 @@ class RankBixSEO_Importer {
                     <span><?php esc_html_e( 'Overwrite existing RankBix SEO data', 'rankbix-seo' ); ?></span>
                 </label>
                 <div class="rankbix-seo-flex">
-                    <button type="button" class="button" onclick="rmsImportPreview('<?php echo esc_js( $source ); ?>')"><?php esc_html_e( 'Preview', 'rankbix-seo' ); ?></button>
-                    <button type="button" class="button button-primary" onclick="rmsImportRun('<?php echo esc_js( $source ); ?>','<?php echo esc_js( $info['label'] ); ?>')">
+                    <button type="button" class="rankbix-seo-btn" onclick="rmsImportPreview('<?php echo esc_js( $source ); ?>')"><?php esc_html_e( 'Preview', 'rankbix-seo' ); ?></button>
+                    <button type="button" class="rankbix-seo-btn rankbix-seo-primary" onclick="rmsImportRun('<?php echo esc_js( $source ); ?>','<?php echo esc_js( $info['label'] ); ?>')">
                         <?php
                         /* translators: %s: plugin name e.g. "Yoast SEO" */
                         printf( esc_html__( 'Import from %s', 'rankbix-seo' ), esc_html( $info['label'] ) );

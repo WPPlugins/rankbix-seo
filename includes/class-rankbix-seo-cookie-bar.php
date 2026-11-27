@@ -492,7 +492,7 @@ class RankBixSEO_CookieBar {
         <?php do_action( 'rankbix_seo_cookiebar_settings_cards' ); ?>
 
         <div class="rankbix-seo-sticky-bar">
-            <button type="button" id="rbx-cb-save" class="button button-primary"><?php esc_html_e( 'Save Settings', 'rankbix-seo' ); ?></button>
+            <button type="button" id="rbx-cb-save" class="rankbix-seo-btn rankbix-seo-primary"><?php esc_html_e( 'Save Settings', 'rankbix-seo' ); ?></button>
             <span id="rbx-cb-saved" style="display:none;color:#46b450;font-weight:600;margin-left:10px;">&#10003; <?php esc_html_e( 'Saved', 'rankbix-seo' ); ?></span>
         </div>
 

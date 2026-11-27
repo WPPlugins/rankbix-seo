@@ -57,9 +57,9 @@ class RankBixSEO_BulkEditor {
             return;
         }
 
-        wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION );
-        wp_enqueue_style( 'rankbix-seo-bulk-editor', RANKBIX_SEO_URL . 'assets/css/bulk-editor.css', [ 'rankbix-seo-admin' ], RANKBIX_SEO_VERSION );
-        wp_enqueue_script( 'rankbix-seo-bulk-editor', RANKBIX_SEO_URL . 'assets/js/bulk-editor.js', [], RANKBIX_SEO_VERSION, true );
+        wp_enqueue_style( 'rankbix-seo-admin', RANKBIX_SEO_URL . 'assets/css/admin.css', [], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/css/admin.css' ) );
+        wp_enqueue_style( 'rankbix-seo-bulk-editor', RANKBIX_SEO_URL . 'assets/css/bulk-editor.css', [ 'rankbix-seo-admin' ], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/css/bulk-editor.css' ) );
+        wp_enqueue_script( 'rankbix-seo-bulk-editor', RANKBIX_SEO_URL . 'assets/js/bulk-editor.js', [], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/js/bulk-editor.js' ), true );
         $ai_provider = '';
         $ai_model    = '';
         if ( class_exists( 'RankBixPro_ContentAI' ) ) {
@@ -271,10 +271,10 @@ class RankBixSEO_BulkEditor {
         <div class="rankbix-seo-card">
             <p class="desc rankbix-seo-tight-desc"><?php esc_html_e( 'Built for large sites: this editor works in paginated batches, so it stays fast even when you have thousands of posts, pages, products, or custom post types.', 'rankbix-seo' ); ?></p>
 
-            <div class="rankbix-seo-cpt-filter">
+            <div class="rankbix-seo-cpt-filter rbs-seg" role="group" aria-label="<?php esc_attr_e( 'Content type', 'rankbix-seo' ); ?>">
                 <?php foreach ( $cpts as $cpt ) : ?>
                     <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content&tab=bulk&type=' . $cpt->name . '&post_status=' . $status . '&per_page=' . $per_page . ( $search ? '&s=' . rawurlencode( $search ) : '' ) . ( $seo_state ? '&seo_state=' . $seo_state : '' ) ) ); ?>"
-                       class="rankbix-seo-cpt-btn <?php echo ( $type === $cpt->name ) ? 'active' : ''; ?>">
+                       class="rankbix-seo-btn rankbix-seo-cpt-btn<?php echo ( $type === $cpt->name ) ? ' active rankbix-seo-primary" aria-current="true' : ''; ?>">
                         <?php echo esc_html( $cpt->labels->name ); ?>
                     </a>
                 <?php endforeach; ?>
@@ -314,8 +314,8 @@ class RankBixSEO_BulkEditor {
 					<?php endforeach; ?>
 				</select>
 				
-                <button type="submit" class="button button-primary"><?php esc_html_e( 'Apply Filters', 'rankbix-seo' ); ?></button>
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content&tab=bulk&type=' . $type ) ); ?>" class="button"><?php esc_html_e( 'Reset', 'rankbix-seo' ); ?></a>
+                <button type="submit" class="rankbix-seo-btn rankbix-seo-primary"><?php esc_html_e( 'Apply Filters', 'rankbix-seo' ); ?></button>
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-content&tab=bulk&type=' . $type ) ); ?>" class="rankbix-seo-btn"><?php esc_html_e( 'Reset', 'rankbix-seo' ); ?></a>
             </form>
 
             <?php if ( $cov_total > 0 ) : ?>
@@ -360,10 +360,10 @@ class RankBixSEO_BulkEditor {
             <?php endif; ?>
 
             <div class="rankbix-seo-bulk-toolbar">
-                <button type="button" onclick="rmsBulkSave()" class="button button-primary" id="rankbix_seo_bulk_save_btn"><?php esc_html_e( 'Save All Changes', 'rankbix-seo' ); ?></button>
-                <button type="button" onclick="rmsBulkReset()" class="button" id="rankbix_seo_bulk_reset_btn"><?php esc_html_e( 'Undo Changes', 'rankbix-seo' ); ?></button>
+                <button type="button" onclick="rmsBulkSave()" class="rankbix-seo-btn rankbix-seo-primary" id="rankbix_seo_bulk_save_btn"><?php esc_html_e( 'Save All Changes', 'rankbix-seo' ); ?></button>
+                <button type="button" onclick="rmsBulkReset()" class="rankbix-seo-btn" id="rankbix_seo_bulk_reset_btn"><?php esc_html_e( 'Undo Changes', 'rankbix-seo' ); ?></button>
                 <?php if ( class_exists( 'RankBixPro_ContentAI' ) ) : ?>
-                <button type="button" onclick="rmsBulkGenerate()" class="button rbs-generate-btn" id="rankbix_seo_bulk_generate_btn" style="display:none;">
+                <button type="button" onclick="rmsBulkGenerate()" class="rankbix-seo-btn rbs-generate-btn" id="rankbix_seo_bulk_generate_btn" style="display:none;">
                     &#10024; <?php esc_html_e( 'Generate SEO for selected', 'rankbix-seo' ); ?>
                 </button>
                 <?php endif; ?>
@@ -397,7 +397,7 @@ class RankBixSEO_BulkEditor {
                             $noindex   = (string) get_post_meta( $p->ID, '_rankbix_seo_noindex', true );
                             $stored    = class_exists( 'RankBixPro_ContentAI' ) ? (int) get_post_meta( $p->ID, '_rankbix_pro_seo_score', true ) : 0;
                             $score     = (int) apply_filters( 'rankbix_seo_post_score', $stored > 0 ? $stored : self::quick_score( $p, $seo_title, $seo_desc, $focus_kw ), $p->ID );
-                            $score_col = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $focus_kw ? '#c0392b' : '#bdc3c7' ) );
+                            $score_col = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $focus_kw ? '#c0392b' : '#787c82' ) );
                             $tl        = mb_strlen( $seo_title );
                             $dl        = mb_strlen( $seo_desc );
                             ?>

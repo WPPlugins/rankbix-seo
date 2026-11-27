@@ -62,7 +62,7 @@
     flex-wrap: wrap;
 }
 
-.rbx-ia-filters   { display: flex; gap: 6px; flex-wrap: wrap; }
+.rbx-ia-filters   { max-width: 100%; overflow-x: auto; }
 .rbx-ia-bulk-wrap { display: flex; align-items: center; gap: 10px; }
 .rbx-ia-bulk-status { font-size: 13px; color: #555; }
 
@@ -227,7 +227,7 @@
     align-items: stretch;
 }
 
-.rbx-ia-actions-wrap .button {
+.rbx-ia-actions-wrap .rankbix-seo-btn {
     width: 100%;
     text-align: center;
     justify-content: center;

@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.12
+ * Version:     1.2.13
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -27,10 +27,80 @@ if ( version_compare( PHP_VERSION, '7.4', '<' ) ) {
     return;
 }
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.12' );
+/*
+ * One Rank Bix at a time. Pro contains the whole free plugin and both declare the same functions, so loading both
+ * stopped the site with a fatal error (activating Pro while the free plugin was active failed). The copy that loads
+ * second now steps aside, and Pro switches the free plugin off (see rankbix_seo_switch_off_free()).
+ */
+if ( defined( 'RANKBIX_SEO_VERSION' ) ) {
+    if ( file_exists( __DIR__ . '/pro/class-rankbix-pro-loader.php' ) ) {
+        // Pro is being activated while the free plugin runs: switch the free plugin off. Pro loads in full from the
+        // next page; the free plugin already set up the settings and tables they share.
+        register_activation_hook( __FILE__, static function ( $network_wide = false ) {
+            if ( function_exists( 'rankbix_seo_switch_off_free' ) ) rankbix_seo_switch_off_free( is_multisite() && $network_wide );
+            // Pro's own first-install default: the tools that change server files or permissions start off.
+            if ( false === get_option( 'rankbix_pro_modules' ) ) {
+                add_option( 'rankbix_pro_modules', [ 'htaccess' => 0, 'role_manager' => 0 ], '', true );
+            }
+            delete_option( 'rewrite_rules' ); // rebuilt with Pro's rules on the next page
+        } );
+        // A network-active free plugin loads first on every site of a network, so Pro cannot start until it is off.
+        add_action( 'admin_notices', static function () {
+            if ( ! function_exists( 'rankbix_seo_free_plugin_file' ) || ! is_multisite() || null === rankbix_seo_free_plugin_file( true ) ) return;
+            echo '<div class="notice notice-warning rankbix-seo-notice"><p>' . esc_html__( 'Rank Bix SEO Pro cannot start while the free Rank Bix SEO plugin is network-active. Ask your network administrator to deactivate the free plugin in Network Admin > Plugins. Pro includes all of it and keeps your settings.', 'rankbix-seo' ) . '</p></div>';
+        } );
+    }
+    return;
+}
+
+/*
+ * PHP creates a file's functions and classes when it reads the file, before the return above runs, so a second
+ * copy would still stop with "Cannot redeclare". Inside this block they are only created when the block runs.
+ */
+if ( ! defined( 'RANKBIX_SEO_VERSION' ) ) {
+
+define( 'RANKBIX_SEO_VERSION',  '1.2.13' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
+
+/** The free plugin's main file among the active plugins (whatever its folder is called), or null. */
+function rankbix_seo_free_plugin_file( bool $network = false ): ?string {
+    $list = $network ? array_keys( (array) get_site_option( 'active_sitewide_plugins', [] ) ) : (array) get_option( 'active_plugins', [] );
+    foreach ( $list as $file ) {
+        $file = (string) $file;
+        if ( 'rankbix-seo.php' === basename( $file ) && ! file_exists( WP_PLUGIN_DIR . '/' . dirname( $file ) . '/pro/class-rankbix-pro-loader.php' ) ) {
+            return $file;
+        }
+    }
+    return null;
+}
+
+/**
+ * Pro includes everything in the free plugin, so Pro switches the free plugin off when both are active. Silently:
+ * the free plugin's deactivation clean-up would remove the llms.txt file and scheduled tasks Pro still uses.
+ * Settings are shared, so nothing is lost.
+ */
+function rankbix_seo_switch_off_free( $network = false ): void {
+    $network = true === $network; // admin_init passes nothing; Network Activate of Pro passes true
+    $free    = rankbix_seo_free_plugin_file( $network );
+    if ( null === $free ) return;
+    if ( ! function_exists( 'deactivate_plugins' ) ) require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    deactivate_plugins( $free, true, $network );
+    set_transient( 'rankbix_seo_free_switched_off', 1, DAY_IN_SECONDS );
+}
+
+if ( file_exists( __DIR__ . '/pro/class-rankbix-pro-loader.php' ) ) {
+    add_action( 'admin_init', 'rankbix_seo_switch_off_free' ); // the free plugin activated while Pro is active
+    add_action( 'admin_notices', static function () {
+        if ( ! get_transient( 'rankbix_seo_free_switched_off' ) || ! current_user_can( 'activate_plugins' ) ) return;
+        delete_transient( 'rankbix_seo_free_switched_off' );
+        $name = '<strong>' . esc_html__( 'Rank Bix SEO Pro', 'rankbix-seo' ) . '</strong>';
+        /* translators: %s: "Rank Bix SEO Pro" in bold */
+        $text = sprintf( esc_html__( '%s is active. The free Rank Bix SEO plugin was switched off because Pro already includes all of it. Your settings are unchanged, and you can delete the free plugin.', 'rankbix-seo' ), $name );
+        echo '<div class="notice notice-success is-dismissible rankbix-seo-notice"><p>' . wp_kses( $text, [ 'strong' => [] ] ) . '</p></div>';
+    } );
+}
 
 $rankbix_seo_modules = [
     'includes/class-rankbix-seo-icons.php',
@@ -72,6 +142,89 @@ function rankbix_seo_is_page_view(): bool {
     $cron      = wp_doing_cron() || isset( $_GET['doing_wp_cron'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- ALTERNATE_WP_CRON runs events inside a page request
     $page_view = ! ( is_admin() || wp_doing_ajax() || $cron || $rest || ( defined( 'WP_CLI' ) && WP_CLI ) || ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) );
     return $page_view;
+}
+
+/**
+ * Whether the current user may use a Rank Bix screen. Administrators always can; other roles only when an
+ * add-on grants it through the `rankbix_seo_user_can` filter (the Pro Role Manager does).
+ *
+ * @param string $area 'redirections', '404_monitor', 'settings' or 'bulk_editor'.
+ */
+function rankbix_seo_can( string $area ): bool {
+    if ( current_user_can( 'manage_options' ) ) return true;
+    return is_user_logged_in() && (bool) apply_filters( 'rankbix_seo_user_can', false, $area );
+}
+
+/** The capability to register a Rank Bix screen with: one the current user has when they may use it. */
+function rankbix_seo_cap( string $area ): string {
+    return rankbix_seo_can( $area ) && ! current_user_can( 'manage_options' ) ? 'read' : 'manage_options';
+}
+
+/**
+ * Returns true if a free module is enabled.
+ * Reads from the rankbix_seo_modules array option.
+ * Second param is the default when the key hasn't been saved yet.
+ */
+function rankbix_seo_module( string $slug, bool $default = true ): bool {
+    static $cache = null;
+    if ( null === $cache ) {
+        $cache = (array) get_option( 'rankbix_seo_modules', [] );
+    }
+    if ( array_key_exists( $slug, $cache ) ) {
+        return (bool) $cache[ $slug ];
+    }
+    // Migration: fall back to legacy per-feature options for existing installs.
+    $legacy = [
+        'sitemap'          => [ 'rankbix_seo_sitemap_enabled',      true  ],
+        'keyword_analysis' => [ 'rankbix_seo_keyword_analysis',     true  ],
+        'duplicate'        => [ 'rankbix_seo_duplicate_enabled',    true  ],
+        'indexnow'         => [ 'rankbix_seo_indexnow_enabled',     true  ],
+        'llmstxt'          => [ 'rankbix_seo_llmstxt_enabled',      true  ],
+        '404_monitor'      => [ 'rankbix_seo_404_monitor_enabled',  true  ],
+        'broken_links'     => [ 'rankbix_seo_broken_links_enabled', false ],
+    ];
+    if ( isset( $legacy[ $slug ] ) ) {
+        [ $opt, $def ] = $legacy[ $slug ];
+        return (bool) get_option( $opt, $def );
+    }
+    return $default;
+}
+
+/**
+ * Whether the Image SEO admin page loads: the Image SEO module, or a Pro image module that has its
+ * settings on that page (via the rankbix_seo_image_page filter).
+ */
+function rankbix_seo_image_page(): bool {
+    return (bool) apply_filters( 'rankbix_seo_image_page', rankbix_seo_module( 'image_audit' ) );
+}
+
+/**
+ * Whether the current user may change a file in the WordPress folder (.htaccess, robots.txt, llms.txt). On a
+ * multisite network every site shares those files, so only a network administrator may change them there.
+ */
+function rankbix_seo_can_edit_server_files(): bool {
+    return current_user_can( 'manage_options' ) && ( ! is_multisite() || current_user_can( 'manage_network_options' ) );
+}
+
+function rankbix_pro_module( string $slug, bool $default = true ): bool {
+    static $cache = null;
+    if ( null === $cache ) {
+        $cache = (array) get_option( 'rankbix_pro_modules', [] );
+    }
+    return array_key_exists( $slug, $cache ) ? (bool) $cache[ $slug ] : $default;
+}
+
+/**
+ * Drops blank lines that other code printed before a file Rank Bix sends (usually a theme or plugin file with blank
+ * lines after its closing ?>). An XML sitemap must start with <?xml, so browsers showed "XML declaration allowed only
+ * at the start of the document" and search engines could reject it. Only buffers holding nothing but whitespace go.
+ */
+function rankbix_seo_clean_output(): void {
+    while ( ob_get_level() > 0 && '' === trim( (string) ob_get_contents() ) ) {
+        $status = ob_get_status();
+        if ( empty( $status['flags'] ) || ! ( $status['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE ) ) break;
+        ob_end_clean();
+    }
 }
 
 // Classes used only by the admin, AJAX, cron or the REST API: loaded the first time they are used.
@@ -133,11 +286,6 @@ add_filter( 'wp_kses_allowed_html', function ( array $tags, string $context ): a
     return $tags;
 }, 10, 2 );
 
-/**
- * Returns true if a free module is enabled.
- * Reads from the rankbix_seo_modules array option.
- * Second param is the default when the key hasn't been saved yet.
- */
 // Every redirect write clears rankbix_seo_redirect_count; the front-end redirect caches follow it.
 add_action( 'delete_transient_rankbix_seo_redirect_count', static function () {
     delete_transient( 'rankbix_seo_redirect_index' );
@@ -151,71 +299,6 @@ foreach ( [ 'edit_attachment', 'delete_attachment', 'wp_update_attachment_metada
     add_filter( $rankbix_seo_hook, static function ( $v = null ) { delete_transient( 'rankbix_seo_og_default_img' ); return $v; } );
 }
 unset( $rankbix_seo_hook );
-
-/**
- * Whether the current user may use a Rank Bix screen. Administrators always can; other roles only when an
- * add-on grants it through the `rankbix_seo_user_can` filter (the Pro Role Manager does).
- *
- * @param string $area 'redirections', '404_monitor', 'settings' or 'bulk_editor'.
- */
-function rankbix_seo_can( string $area ): bool {
-    if ( current_user_can( 'manage_options' ) ) return true;
-    return is_user_logged_in() && (bool) apply_filters( 'rankbix_seo_user_can', false, $area );
-}
-
-/** The capability to register a Rank Bix screen with: one the current user has when they may use it. */
-function rankbix_seo_cap( string $area ): string {
-    return rankbix_seo_can( $area ) && ! current_user_can( 'manage_options' ) ? 'read' : 'manage_options';
-}
-
-function rankbix_seo_module( string $slug, bool $default = true ): bool {
-    static $cache = null;
-    if ( null === $cache ) {
-        $cache = (array) get_option( 'rankbix_seo_modules', [] );
-    }
-    if ( array_key_exists( $slug, $cache ) ) {
-        return (bool) $cache[ $slug ];
-    }
-    // Migration: fall back to legacy per-feature options for existing installs.
-    $legacy = [
-        'sitemap'          => [ 'rankbix_seo_sitemap_enabled',      true  ],
-        'keyword_analysis' => [ 'rankbix_seo_keyword_analysis',     true  ],
-        'duplicate'        => [ 'rankbix_seo_duplicate_enabled',    true  ],
-        'indexnow'         => [ 'rankbix_seo_indexnow_enabled',     true  ],
-        'llmstxt'          => [ 'rankbix_seo_llmstxt_enabled',      true  ],
-        '404_monitor'      => [ 'rankbix_seo_404_monitor_enabled',  true  ],
-        'broken_links'     => [ 'rankbix_seo_broken_links_enabled', false ],
-    ];
-    if ( isset( $legacy[ $slug ] ) ) {
-        [ $opt, $def ] = $legacy[ $slug ];
-        return (bool) get_option( $opt, $def );
-    }
-    return $default;
-}
-
-/**
- * Whether the Image SEO admin page loads: the Image SEO module, or a Pro image module that has its
- * settings on that page (via the rankbix_seo_image_page filter).
- */
-function rankbix_seo_image_page(): bool {
-    return (bool) apply_filters( 'rankbix_seo_image_page', rankbix_seo_module( 'image_audit' ) );
-}
-
-/**
- * Whether the current user may change a file in the WordPress folder (.htaccess, robots.txt, llms.txt). On a
- * multisite network every site shares those files, so only a network administrator may change them there.
- */
-function rankbix_seo_can_edit_server_files(): bool {
-    return current_user_can( 'manage_options' ) && ( ! is_multisite() || current_user_can( 'manage_network_options' ) );
-}
-
-function rankbix_pro_module( string $slug, bool $default = true ): bool {
-    static $cache = null;
-    if ( null === $cache ) {
-        $cache = (array) get_option( 'rankbix_pro_modules', [] );
-    }
-    return array_key_exists( $slug, $cache ) ? (bool) $cache[ $slug ] : $default;
-}
 
 // Auto-load pro features if the pro folder is present  -  no direct class references.
 $rankbix_pro_entry = RANKBIX_SEO_DIR . 'pro/class-rankbix-pro-loader.php';
@@ -466,3 +549,5 @@ final class RankBixSEO {
 }
 
 RankBixSEO::instance();
+
+} // end of the one-copy block opened under the RANKBIX_SEO_VERSION check

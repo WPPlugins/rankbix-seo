@@ -33,6 +33,8 @@ class RankBixSEO_NewsSitemap {
             exit;
         }
 
+        rankbix_seo_clean_output();
+
         header( 'Content-Type: application/xml; charset=UTF-8' );
         header( 'X-Robots-Tag: noindex, follow' );
 

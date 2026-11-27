@@ -282,7 +282,7 @@ class RankBixSEO_AI_Content {
                     <li><?php esc_html_e( 'Your own writing prompt with one-click tokens', 'rankbix-seo' ); ?></li>
                 </ul>
             </div>
-            <a class="button button-primary" href="https://rankbix.com/pricing/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'See Rank Bix Pro', 'rankbix-seo' ); ?></a>
+            <a class="rankbix-seo-btn rankbix-seo-primary" href="https://rankbix.com/pricing/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'See Rank Bix Pro', 'rankbix-seo' ); ?></a>
         </div>
         <?php
     }
@@ -298,7 +298,7 @@ class RankBixSEO_AI_Content {
         <div class="rbs-ai-empty rankbix-seo-card">
             <strong><?php esc_html_e( 'Connect an AI provider first', 'rankbix-seo' ); ?></strong>
             <p><?php esc_html_e( 'Rank Bix uses your own API key, so you only pay your provider for what you generate. Gemini and Groq both have free tiers.', 'rankbix-seo' ); ?></p>
-            <a class="button button-primary" href="<?php echo esc_url( RankBixSEO_AI_Providers::url() ); ?>"><?php esc_html_e( 'Add an API key', 'rankbix-seo' ); ?></a>
+            <a class="rankbix-seo-btn rankbix-seo-primary" href="<?php echo esc_url( RankBixSEO_AI_Providers::url() ); ?>"><?php esc_html_e( 'Add an API key', 'rankbix-seo' ); ?></a>
         </div>
         <?php endif; ?>
 
@@ -485,7 +485,7 @@ class RankBixSEO_AI_Content {
                 <?php endif; ?>
                 <textarea id="rbs-aic-template" name="aic[template]" rows="12" class="rbs-aic-template" <?php echo $editable ? '' : 'readonly'; ?>><?php echo esc_textarea( $tpl ); ?></textarea>
                 <div class="rbs-aic-tpl-actions">
-                    <button type="button" class="button" id="rbs-aic-preview"><?php esc_html_e( 'Preview full prompt', 'rankbix-seo' ); ?></button>
+                    <button type="button" class="rankbix-seo-btn" id="rbs-aic-preview"><?php esc_html_e( 'Preview full prompt', 'rankbix-seo' ); ?></button>
                     <?php if ( $editable ) : ?>
                     <button type="button" class="button-link" id="rbs-aic-reset"><?php esc_html_e( 'Reset to default', 'rankbix-seo' ); ?></button>
                     <?php endif; ?>
@@ -494,7 +494,7 @@ class RankBixSEO_AI_Content {
             </div>
 
             <div class="rbs-settings-save-bar">
-                <button type="button" class="button button-primary button-large" id="rbs-aic-save"><?php esc_html_e( 'Save content defaults', 'rankbix-seo' ); ?></button>
+                <button type="button" class="rankbix-seo-btn rankbix-seo-primary" id="rbs-aic-save"><?php esc_html_e( 'Save content defaults', 'rankbix-seo' ); ?></button>
                 <span id="rbs-aic-msg" class="rbs-ai-save-msg" role="status" aria-live="polite"></span>
                 <span id="rbs-aic-dirty" class="rbs-aic-dirty" hidden><?php esc_html_e( 'Unsaved changes', 'rankbix-seo' ); ?></span>
             </div>

@@ -11,6 +11,7 @@
         var panel = document.getElementById('tab-' + id);
         if (panel) panel.classList.add('active');
         if (btn)   btn.classList.add('active');
+        if (btn)   rmsTabIntoView(btn);
         _activeTab = id;
         try { sessionStorage.setItem(TAB_KEY, id); } catch(e) {}
         if (history.pushState) { history.pushState(null, null, '#' + id); }
@@ -24,6 +25,30 @@
             saveBar.style.display = insideForm ? '' : 'none';
         }
     };
+
+    // The tab row scrolls sideways when it is wider than the page: keep the open tab in view and fade the edge
+    // that has more tabs behind it, so a cut-off tab (".htaccess") is never the only hint.
+    function rmsTabFade(bar) {
+        var more = bar.scrollWidth - bar.clientWidth > 2;
+        bar.classList.toggle('rbs-tabs-more-right', more && bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2);
+        bar.classList.toggle('rbs-tabs-more-left', more && bar.scrollLeft > 2);
+    }
+    window.rmsTabIntoView = function(btn) {
+        var bar = btn.closest('.rankbix-seo-tabs');
+        if (!bar) return;
+        var br = bar.getBoundingClientRect(), tr = btn.getBoundingClientRect();
+        if (tr.right > br.right) bar.scrollLeft += tr.right - br.right + 32;
+        else if (tr.left < br.left) bar.scrollLeft -= br.left - tr.left + 32;
+        rmsTabFade(bar);
+    };
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.rankbix-seo-tabs').forEach(function(bar) {
+            var on = bar.querySelector('.rankbix-seo-tab.active');
+            if (on) rmsTabIntoView(on); else rmsTabFade(bar);
+            bar.addEventListener('scroll', function() { rmsTabFade(bar); }, { passive: true });
+            window.addEventListener('resize', function() { rmsTabFade(bar); });
+        });
+    });
 
     document.addEventListener('DOMContentLoaded', function() {
         // URL-based nav tabs (Technical SEO, Content, Schema) use PHP to set the active

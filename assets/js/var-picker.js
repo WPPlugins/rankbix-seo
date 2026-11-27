@@ -86,7 +86,7 @@
             name.type = 'text';
             name.placeholder = t.other || 'Other custom field name';
             name.setAttribute('aria-label', t.other || 'Other custom field name');
-            var add = el('button', 'button button-small', t.add || 'Insert');
+            var add = el('button', 'rankbix-seo-btn rankbix-seo-sm', t.add || 'Insert');
             add.type = 'button';
             other.appendChild(name);
             other.appendChild(add);

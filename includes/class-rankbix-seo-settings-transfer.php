@@ -232,13 +232,13 @@ final class RankBixSEO_Settings_Transfer {
                 <div class="rankbix-seo-field">
                     <label class="rankbix-seo-field-label-strong"><?php esc_html_e( 'Export', 'rankbix-seo' ); ?></label>
                     <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'Downloads one .json file with all your settings.', 'rankbix-seo' ); ?></div>
-                    <a class="button" href="<?php echo esc_url( self::export_url() ); ?>"><?php esc_html_e( 'Download settings file', 'rankbix-seo' ); ?></a>
+                    <a class="rankbix-seo-btn" href="<?php echo esc_url( self::export_url() ); ?>"><?php esc_html_e( 'Download settings file', 'rankbix-seo' ); ?></a>
                 </div>
                 <div class="rankbix-seo-field">
                     <label class="rankbix-seo-field-label-strong" for="rbs-settings-file"><?php esc_html_e( 'Import', 'rankbix-seo' ); ?></label>
                     <div class="desc rankbix-seo-mb-8"><?php esc_html_e( 'Replaces the settings found in the file. Settings not in the file stay as they are. Export this site first if you may want to go back.', 'rankbix-seo' ); ?></div>
                     <input type="file" id="rbs-settings-file" name="rankbix_seo_settings_file" accept=".json,application/json" form="rbs-settings-import">
-                    <button type="submit" class="button" form="rbs-settings-import"><?php esc_html_e( 'Import settings', 'rankbix-seo' ); ?></button>
+                    <button type="submit" class="rankbix-seo-btn" form="rbs-settings-import"><?php esc_html_e( 'Import settings', 'rankbix-seo' ); ?></button>
                 </div>
             </div>
         </div>

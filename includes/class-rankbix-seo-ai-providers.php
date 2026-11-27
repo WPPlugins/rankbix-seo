@@ -27,7 +27,7 @@ class RankBixSEO_AI_Providers {
         <div class="rbs-ai-empty rankbix-seo-card">
             <strong><?php esc_html_e( 'No AI provider is set up yet', 'rankbix-seo' ); ?></strong>
             <p><?php esc_html_e( 'Add an API key in Settings > Tools. Rank Bix uses your own key, so you only pay your provider for what you generate. Gemini and Groq both have free tiers.', 'rankbix-seo' ); ?></p>
-            <a class="button button-primary" href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'Add an API key', 'rankbix-seo' ); ?></a>
+            <a class="rankbix-seo-btn rankbix-seo-primary" href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'Add an API key', 'rankbix-seo' ); ?></a>
         </div>
         <?php
         return true;
@@ -56,7 +56,7 @@ class RankBixSEO_AI_Providers {
                     <h3><?php esc_html_e( 'Connected providers', 'rankbix-seo' ); ?></h3>
                     <p class="rankbix-seo-note"><?php esc_html_e( 'Test that each key and model works before generating content.', 'rankbix-seo' ); ?></p>
                 </div>
-                <a class="button" href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'Manage API keys', 'rankbix-seo' ); ?></a>
+                <a class="rankbix-seo-btn" href="<?php echo esc_url( self::url() ); ?>"><?php esc_html_e( 'Manage API keys', 'rankbix-seo' ); ?></a>
             </div>
             <ul class="rbs-ai-list">
                 <?php foreach ( $configured as $slug ) :
@@ -73,7 +73,7 @@ class RankBixSEO_AI_Providers {
                         <span class="rbs-ai-status is-img"><?php esc_html_e( 'Can create images', 'rankbix-seo' ); ?></span>
                         <?php endif; ?>
                     </div>
-                    <button type="button" class="button rbs-ai-test"><?php esc_html_e( 'Test connection', 'rankbix-seo' ); ?></button>
+                    <button type="button" class="rankbix-seo-btn rbs-ai-test"><?php esc_html_e( 'Test connection', 'rankbix-seo' ); ?></button>
                     <span class="rbs-ai-result" role="status" aria-live="polite"></span>
                 </li>
                 <?php endforeach; ?>
