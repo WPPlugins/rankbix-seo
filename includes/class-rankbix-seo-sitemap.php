@@ -36,6 +36,11 @@ class RankBixSEO_Sitemap {
         // A noindex or exclusion setting changes which URLs belong in the sitemap.
         add_action( 'updated_option', [ $this, 'bust_on_option' ], 10, 1 );
         add_action( 'added_option',   [ $this, 'bust_on_option' ], 10, 1 );
+        // A page's own noindex box can change without a post save (Content Manager bulk editor, Elementor panel,
+        // importer, Duplicate Page): the page must still leave (or rejoin) the sitemap at once.
+        add_action( 'added_post_meta',   [ $this, 'bust_on_noindex_meta' ], 10, 3 );
+        add_action( 'updated_post_meta', [ $this, 'bust_on_noindex_meta' ], 10, 3 );
+        add_action( 'deleted_post_meta', [ $this, 'bust_on_noindex_meta' ], 10, 3 );
     }
 
     /* ---------------------------------------------------------------
@@ -73,6 +78,13 @@ class RankBixSEO_Sitemap {
         if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) return;
         if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status ) return;
         $this->bust_sitemap_cache();
+    }
+
+    /** The noindex box of a published post changed: clear the cached sitemap files (drafts were never listed). */
+    public function bust_on_noindex_meta( $meta_id, $object_id, $meta_key ): void {
+        if ( '_rankbix_seo_noindex' !== $meta_key ) return;
+        if ( 'publish' !== get_post_status( (int) $object_id ) ) return;
+        self::flush_cache();
     }
 
     public function bust_on_option( $option ): void {

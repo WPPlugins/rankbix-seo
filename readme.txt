@@ -2,9 +2,9 @@
 Contributors: sumitsingh
 Tags: seo, ai writer, schema, xml sitemap, redirection
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.13
+Stable tag: 1.2.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -304,6 +304,19 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Changelog ==
 
+= 1.2.14 =
+
+**Improvements**
+
+* **Redirect from the post editor** - The Advanced tab of the SEO box has a "Redirect this page" field, with 301 or 302. It is saved in the Redirections list, so you can change it in either place. It works once a post is published, is never offered for the homepage, refuses a redirect to the page itself and warns about loops.
+* **Header & Footer and the Cookie Bar** - While the Cookie Bar is on, the Header & Footer screen now says that its scripts wait until a visitor accepts cookies, and shows the opening tag for a script that must always run: `<script data-rbx-consent="necessary">`.
+* **Noindexed pages leave the sitemap at once** - A page set to noindex from the Content Manager, the Elementor panel or an import now leaves the sitemap straight away. Before, it could stay listed for up to a day.
+* **Admin toolbar on some themes** - The Rank Bix SEO item in the toolbar no longer breaks on themes that style every image: the label stays next to its icon instead of dropping onto the page.
+* **No other plugin notices on Rank Bix screens** - Notices from other plugins and the theme no longer show on Rank Bix screens, including old-style error boxes that WordPress moved into the Rank Bix menu. Rank Bix's own and WordPress's own notices still show, and other admin screens are not changed.
+* **LinkedIn Post Inspector in the toolbar** - Rank Bix SEO > External Tools in the toolbar now opens the page in LinkedIn Post Inspector, which makes LinkedIn show your new title, description and image after you change them.
+* **One SEO score everywhere** - The Content Manager, the SEO Score box, the posts list and the reports now always show the same score. Before, a post could keep an old high score after its focus keyword was removed by the AI Writer, an import or the Elementor panel. Saved scores now follow every change, including turning the Pro SEO Score or Keyword Analysis module on or off, and after updating, scores saved by earlier versions are corrected in the background. With Keyword Analysis off, the score in the SEO box now shows instead of a dash.
+* **Tested with WordPress 7.2.**
+
 = 1.2.13 =
 
 **Improvements**
@@ -329,6 +342,8 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 * **Activation error on single sites** - The multisite setup added in 1.2.10 used a WordPress function that only exists on multisite networks, so activating 1.2.10 on a normal (non-multisite) site stopped with "Plugin could not be activated because it triggered a fatal error". Fixed. Multisite networks, and sites that updated from 1.2.9 without deactivating the plugin, were not affected.
 
 = 1.2.10 =
+
+**Known issue:** activating 1.2.10 on a site that is not a multisite network stops with a fatal error, caused by the new multisite setup code. Fixed in 1.2.11; please update.
 
 **Improvements**
 
@@ -411,53 +426,13 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 * News sitemap: the title is now the article headline (a custom SEO title could show its %variables%), titles and the site name are written as valid XML (an &nbsp; in a title broke the file), and Chinese sites get zh-cn or zh-tw as Google requires. Image titles in the XML sitemap are written as valid XML too.
 * Keyword density now finds keywords written in non-Latin scripts.
 
-= 1.2.8 =
-
-**New Features**
-
-* **Local Business block** - Show your business name, address, a tap-to-call phone number, opening hours in plain words (Mo-Fr 09:00-17:00 becomes Monday - Friday 09:00 - 17:00) and a Get directions link, from your Local Business settings. Choose which parts to show in the block sidebar. A page with the block also gets LocalBusiness schema; the home page already has it.
-* **HTML Sitemap block** - The [rankbix_seo_sitemap] list as a block, with switches for pages, posts, categories and tags, 1 to 4 columns, and title or date order.
-* **Cookie Settings Link block** - A link or a button in your theme's button style that reopens the cookie banner, so visitors can change or withdraw consent. Handy in block theme footers.
-* All three show a live preview in the editor and load their small stylesheet only on pages that use them.
-* **Category, tag and author SEO** - Every category, tag, custom taxonomy term and author archive can have its own SEO title, meta description and noindex, set on its edit screen (author archives on the user profile, for administrators). Empty fields use your templates as before, and noindexed archives are left out of the XML and HTML sitemaps. The importer brings these over from Yoast, Rank Math and SEOPress.
-* **Social Title and Social Description** - Optional fields in the Social tab of the SEO box, for the title and description shown when a post is shared on Facebook, LinkedIn and X. Empty fields use the SEO title and meta description, as before. The importer brings them over from Yoast, Rank Math, AIOSEO and SEOPress.
-* **Broken links list** - The Broken Link Checker now shows each broken link with its status, every post it appears in (with edit links) and when it was checked.
-
-**Improvements**
-
-* **Hold scripts by category** - Script handles held in the Cookie Bar settings can name their consent category, for example facebook-pixel:marketing, so a marketing script waits for marketing consent. A handle on its own still waits for analytics consent, as before.
-* **Developer hooks for the Cookie Bar** - New filters rankbix_seo_cookie_held_scripts, rankbix_seo_cookie_banner_replaced and rankbix_seo_hf_consent_category let a theme or another plugin choose which scripts wait for which consent category.
-* **Cleaner uninstall** - When you choose to delete all data on uninstall, the consent log and rank tracking tables and their daily tasks from Rank Bix SEO Pro are removed too.
-* **New screenshots** - Updated screenshots of every main screen, plus light and dark mode.
-* **Faster pages** - Admin-only code (AI Content, Bulk Editor, Importer, Image Audit and more) no longer loads when visitors view your pages, each page's title, description and social image are worked out once instead of up to three times, the HTML sitemap is cached until your content changes, and the thin content word count is saved with each post.
-* **One SEO score everywhere** - The score ring, the posts list column, the score filters and the Bulk Editor now use the same 14 checks, including keyword in subheadings and keyword density, and count page builder content.
-* **Cleaner 404 log** - Ad and campaign tracking parameters (utm_, fbclid, gclid and similar) are left out, so one missing page is one row.
-* **Better importing** - Posts are found by any SEO field, not only a title, the social image is imported, and Yoast, Rank Math and AIOSEO variables are turned into real text.
-* **Developer hooks** - rankbix_seo_user_can and rankbix_seo_user_can_edit_meta let an add-on give other roles access to Rank Bix screens and the SEO box.
-
-**Fixes**
-
-* The News sitemap no longer gives a not found error.
-* Empty alt="" attributes are filled by automatic alt text, and alt text containing a dollar sign is kept as written.
-* Redirects keep query strings and #anchors, export includes every redirect, 410 redirects import without a destination, and redirects stop when the module is off.
-* A redirect that points to its own page no longer loops on sites installed in a subfolder.
-* A setting saved for the first time while another page was still loading could be read as empty for up to 12 hours. Fixed.
-* The Broken Link Checker re-checks the links it found, removes links that work again or were removed from the post, and reports a link that is in several posts against all of them.
-* Image Audit no longer skips images between batches.
-* Duplicated posts keep custom fields that contain quotes or backslashes.
-* An AI writing job that keeps being interrupted stops after 6 tries with a clear message, instead of retrying forever.
-* No more "add_theme_support was called incorrectly" notice in the debug log on every page view.
-* The HTML Sitemap block's Newest first order now really lists the newest posts first.
-* Sites using Polylang or WPML no longer list translated pages twice in the XML sitemap.
-* Product schema uses the same image as social shares and leaves the image out when there is none, instead of an empty value Google reports as invalid.
-* FAQ and How-to blocks placed inside groups, columns or synced patterns now get their schema too.
-* The og:url tag now matches the page's canonical address (including a custom canonical), so social shares count for one address.
-* Table of contents links always land on their heading, including headings with their own anchor and repeated titles, and a new heading id never repeats an existing one.
-* IndexNow sends one ping per change, only for real public pages (never menus, templates or noindexed pages), now includes custom post types, and uses the real address when a post is unpublished.
 
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.14 =
+New: redirect a page from the SEO box. Every screen now shows the same SEO score, noindexed pages leave the sitemap at once, and other plugins' notices no longer show on Rank Bix screens. Tested with WordPress 7.2. Safe to update; your settings are unchanged.
 
 = 1.2.13 =
 New: an automatic llms.txt built from your site, and suggested one-click redirects in the 404 Monitor. Also fixes the keyword-in-URL check for keywords like llms.txt. Safe to update; your settings are unchanged.

@@ -337,6 +337,13 @@ img#rankbix_seo_prev_img, img#rankbix_seo_og_preview_img {
 .rankbix-seo-max-snippet-row input { width: 140px; }
 .rankbix-seo-max-snippet-row small { font-size: 11px; color: #999; }
 
+/* Redirect this page (Advanced tab) */
+.rbs-post-redirect-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.rankbix-seo-mb .rbs-post-redirect-row input[type="text"] { flex: 1 1 260px; width: auto; min-width: 0; min-height: 40px; margin: 0; }
+.rankbix-seo-mb .rbs-post-redirect-row select { flex: 0 0 auto; width: auto; min-width: 160px; min-height: 40px; margin: 0; padding-right: 32px; } /* the SEO box makes fields full width */
+.rbs-post-redirect small { display: block; line-height: 1.5; }
+.rbs-post-redirect-note { margin: 8px 0 0; padding: 8px 10px; border-left: 3px solid #d97706; background: #fffbeb; color: #78350f; font-size: 12px; }
+
 /* Link analyser */
 .rankbix-seo-link-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .rankbix-seo-link-stat { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 12px; text-align: center; }

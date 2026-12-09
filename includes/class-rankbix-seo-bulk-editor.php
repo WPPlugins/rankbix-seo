@@ -395,8 +395,12 @@ class RankBixSEO_BulkEditor {
                             $seo_desc  = (string) get_post_meta( $p->ID, '_rankbix_seo_description', true );
                             $focus_kw  = (string) get_post_meta( $p->ID, '_rankbix_seo_focus_keyword', true );
                             $noindex   = (string) get_post_meta( $p->ID, '_rankbix_seo_noindex', true );
-                            $stored    = class_exists( 'RankBixPro_ContentAI' ) ? (int) get_post_meta( $p->ID, '_rankbix_pro_seo_score', true ) : 0;
-                            $score     = (int) apply_filters( 'rankbix_seo_post_score', $stored > 0 ? $stored : self::quick_score( $p, $seo_title, $seo_desc, $focus_kw ), $p->ID );
+                            // Worked out now, like the posts list column and the editor: a saved number could be out of
+                            // date (a post kept a high score after its focus keyword was removed). A saved one that
+                            // differs is corrected, so every screen shows the same score.
+                            $score     = (int) apply_filters( 'rankbix_seo_post_score', self::quick_score( $p, $seo_title, $seo_desc, $focus_kw ), $p->ID );
+                            $saved     = class_exists( 'RankBixPro_ContentAI' ) ? get_post_meta( $p->ID, '_rankbix_pro_seo_score', true ) : get_post_meta( $p->ID, '_rankbix_seo_score', true );
+                            if ( (string) $score !== (string) $saved ) RankBixSEO_Meta::refresh_stored_scores( $p->ID );
                             $score_col = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $focus_kw ? '#c0392b' : '#787c82' ) );
                             $tl        = mb_strlen( $seo_title );
                             $dl        = mb_strlen( $seo_desc );

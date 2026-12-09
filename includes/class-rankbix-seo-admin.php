@@ -41,6 +41,7 @@ class RankBixSEO_Admin {
         add_action( 'template_redirect',     [ $this, 'handle_redirects' ], 1 );
         add_action( 'admin_notices',         [ $this, 'suppress_all_notices' ], 0 );
         add_action( 'all_admin_notices',     [ $this, 'suppress_all_notices' ], 0 );
+        add_action( 'in_admin_header',       [ $this, 'strip_third_party_notices' ], 9999 ); // just before notices print
         add_action( 'admin_head',            [ $this, 'suppress_notices_css' ] );
         add_action( 'wp_ajax_rankbix_seo_export_redirects',      [ $this, 'ajax_export_redirects' ] );
         add_action( 'wp_ajax_rankbix_seo_import_redirects',      [ $this, 'ajax_import_redirects' ] );
@@ -504,7 +505,7 @@ class RankBixSEO_Admin {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
 
-        $icon   = '<img src="' . esc_url( RANKBIX_SEO_URL . 'assets/images/menu-icon.svg' ) . '" style="width: 12px;height: 32px;vertical-align: top;margin: 0px 5px;" alt="">';
+        $icon   = '<img class="rankbix-seo-toolbar-icon" src="' . esc_url( RANKBIX_SEO_URL . 'assets/images/menu-icon.svg' ) . '" width="12" height="32" style="width: 12px;height: 32px;vertical-align: top;margin: 0px 5px;" alt="">';
         $alerts = $this->get_seo_alerts();
         $nav_dot = ! empty( $alerts ) ? ' <span class="rankbix-seo-nav-dot"></span>' : '';
 
@@ -671,6 +672,10 @@ class RankBixSEO_Admin {
             'rankbix-seo-ext-fb' => [
                 __( 'Facebook Sharing Debugger', 'rankbix-seo' ),
                 'https://developers.facebook.com/tools/debug/?q=' . rawurlencode( $current_url ),
+            ],
+            'rankbix-seo-ext-linkedin' => [ // refreshes LinkedIn's cached preview (title, description, image)
+                __( 'LinkedIn Post Inspector', 'rankbix-seo' ),
+                'https://www.linkedin.com/post-inspector/inspect/' . rawurlencode( $current_url ),
             ],
             'rankbix-seo-ext-schema' => [
                 __( 'Schema Markup Validator', 'rankbix-seo' ),
@@ -900,6 +905,28 @@ class RankBixSEO_Admin {
             @keyframes rankbix-nav-pulse {
                 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.7); }
                 50%       { opacity: 0.85; box-shadow: 0 0 0 4px rgba(248, 113, 113, 0); }
+            }
+            /* Themes and plugins style every img (display:block, height:auto, max-width:100%, borders): that put
+               the icon on its own line and pushed "Rank Bix SEO" below the toolbar. */
+            #wpadminbar #wp-admin-bar-rankbix-seo-toolbar > .ab-item { white-space: nowrap !important; }
+            #wpadminbar img.rankbix-seo-toolbar-icon {
+                display: inline-block !important;
+                float: none !important;
+                position: static !important;
+                width: 12px !important;
+                height: 32px !important;
+                min-width: 0 !important;
+                max-width: none !important;
+                max-height: none !important;
+                margin: 0 5px !important;
+                padding: 0 !important;
+                border: 0 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                background: none !important;
+                vertical-align: top !important;
+                object-fit: contain !important;
+                opacity: 1 !important;
             }
             #wpadminbar .rankbix-seo-nav-dot {
                 display: inline-block;
@@ -1154,6 +1181,28 @@ class RankBixSEO_Admin {
                 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.7); }
                 50%       { opacity: 0.85; box-shadow: 0 0 0 4px rgba(248, 113, 113, 0); }
             }
+            /* Themes and plugins style every img (display:block, height:auto, max-width:100%, borders): that put
+               the icon on its own line and pushed "Rank Bix SEO" below the toolbar. */
+            #wpadminbar #wp-admin-bar-rankbix-seo-toolbar > .ab-item { white-space: nowrap !important; }
+            #wpadminbar img.rankbix-seo-toolbar-icon {
+                display: inline-block !important;
+                float: none !important;
+                position: static !important;
+                width: 12px !important;
+                height: 32px !important;
+                min-width: 0 !important;
+                max-width: none !important;
+                max-height: none !important;
+                margin: 0 5px !important;
+                padding: 0 !important;
+                border: 0 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                background: none !important;
+                vertical-align: top !important;
+                object-fit: contain !important;
+                opacity: 1 !important;
+            }
             #wpadminbar .rankbix-seo-nav-dot {
                 display: inline-block;
                 width: 8px;
@@ -1261,9 +1310,52 @@ class RankBixSEO_Admin {
     }
 
     public function suppress_all_notices(): void {
-        // Intentionally empty  -  notice suppression is CSS-only (notice-suppress.css).
-        // Removing all admin_notices hooks would also hide critical security alerts
-        // from other plugins (Wordfence, Jetpack, core update nags, etc.).
+        // Intentionally empty: other plugins' notices are removed in strip_third_party_notices(), before they print.
+    }
+
+    /**
+     * Rank Bix screens show only Rank Bix and WordPress core notices. Every other plugin's or theme's notice is
+     * removed before WordPress prints it (in_admin_header runs just before the notices): CSS alone missed
+     * old-style <div class="error"> boxes, which WordPress then moved into the Rank Bix menu. Other admin screens
+     * are not touched. Core is kept for notices such as a crashed plugin being paused.
+     */
+    public function strip_third_party_notices(): void {
+        if ( ! $this->is_our_page() ) return;
+        global $wp_filter;
+        foreach ( [ 'admin_notices', 'all_admin_notices', 'network_admin_notices', 'user_admin_notices' ] as $hook ) {
+            if ( empty( $wp_filter[ $hook ] ) ) continue;
+            foreach ( $wp_filter[ $hook ]->callbacks as $priority => $callbacks ) {
+                foreach ( $callbacks as $callback ) {
+                    if ( ! self::notice_is_ours_or_core( $callback['function'] ) ) {
+                        remove_action( $hook, $callback['function'], $priority );
+                    }
+                }
+            }
+        }
+    }
+
+    /** Whether a notice callback is defined in Rank Bix (free or Pro) or in WordPress core, by the file it lives in. */
+    private static function notice_is_ours_or_core( $fn ): bool {
+        try {
+            if ( is_string( $fn ) && false !== strpos( $fn, '::' ) ) $fn = explode( '::', $fn, 2 );
+            if ( is_array( $fn ) && 2 === count( $fn ) ) {
+                $ref = new ReflectionMethod( $fn[0], (string) $fn[1] );
+            } elseif ( $fn instanceof Closure || is_string( $fn ) ) {
+                $ref = new ReflectionFunction( $fn );
+            } elseif ( is_object( $fn ) && method_exists( $fn, '__invoke' ) ) {
+                $ref = new ReflectionMethod( $fn, '__invoke' );
+            } else {
+                return false;
+            }
+        } catch ( ReflectionException $e ) {
+            return false;
+        }
+        $file = wp_normalize_path( (string) $ref->getFileName() );
+        if ( '' === $file ) return false; // PHP's own functions: never a notice
+        foreach ( [ RANKBIX_SEO_DIR, ABSPATH . 'wp-admin/', ABSPATH . WPINC . '/' ] as $dir ) {
+            if ( 0 === strpos( $file, wp_normalize_path( $dir ) ) ) return true;
+        }
+        return false;
     }
 
     public function suppress_notices_css(): void {
@@ -4764,6 +4856,77 @@ class RankBixSEO_Admin {
         }
 
         return $warnings;
+    }
+
+    /**
+     * The address a post's own redirect starts from (the "Redirect this page" field in the SEO box): its site path,
+     * or '' while it has no final address (not published) and for the homepage, which is never redirected there.
+     */
+    public function post_redirect_path( int $post_id ): string {
+        if ( 'publish' !== get_post_status( $post_id ) ) return '';
+        if ( (int) get_option( 'page_on_front' ) === $post_id ) return '';
+        $url = get_permalink( $post_id );
+        if ( ! $url ) return '';
+        $path = $this->normalize_redirect_path( (string) $url );
+        return ( '' === $path || '/' === $path ) ? '' : $path;
+    }
+
+    /** The redirect that starts at this post's address, with or without the trailing slash; null when none. */
+    public function post_redirect_get( int $post_id ): ?object {
+        $path = $this->post_redirect_path( $post_id );
+        if ( '' === $path || ! get_option( 'rankbix_seo_redirects_table_ready' ) ) return null;
+        global $wpdb;
+        $one = untrailingslashit( $path );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom redirects table, editor screen only
+        $row = $wpdb->get_row( $wpdb->prepare(
+            "SELECT id, from_url, to_url, redirect_type, enabled FROM {$wpdb->prefix}rankbix_seo_redirects WHERE from_url IN (%s, %s) ORDER BY id ASC LIMIT 1",
+            $one, $one . '/'
+        ) );
+        return $row ?: null;
+    }
+
+    /**
+     * Save the SEO box's "Redirect this page" field into the redirects table (the same list as the Redirections
+     * screen). An empty field removes the redirect the box was showing ($shown_id) and nothing else.
+     *
+     * @return string[] Warnings (HTML with <code>) to show in the SEO box.
+     */
+    public function post_redirect_save( int $post_id, string $raw_to, int $type, int $shown_id ): array {
+        $path = $this->post_redirect_path( $post_id );
+        if ( '' === $path ) return [];
+        $this->maybe_create_redirects_table();
+        global $wpdb;
+        $table = $wpdb->prefix . 'rankbix_seo_redirects';
+        $row   = $this->post_redirect_get( $post_id );
+        if ( $row && 410 === (int) $row->redirect_type ) return []; // "Gone" is managed on the Redirections screen
+        $to = $this->normalize_redirect_target( self::clean_redirect_input( $raw_to ) );
+
+        if ( '' === $to ) {
+            if ( $row && $shown_id === (int) $row->id ) $this->db_delete_redirect( (int) $row->id );
+            return [];
+        }
+        $to_path = untrailingslashit( substr( $to, 0, strcspn( $to, '?#' ) ) );
+        if ( 0 === stripos( $to, home_url() ) || '/' === ( $to[0] ?? '' ) ) {
+            $to_path = untrailingslashit( $this->normalize_redirect_path( $to ) );
+        }
+        if ( $to_path === untrailingslashit( $path ) ) {
+            return [ 'Not saved: <code>' . esc_html( $path ) . '</code> would redirect to itself.' ];
+        }
+
+        $data = [
+            'from_url'      => $row ? (string) $row->from_url : $path,
+            'to_url'        => $to,
+            'redirect_type' => in_array( $type, [ 301, 302, 307, 308 ], true ) ? $type : 301,
+            'enabled'       => 1,
+        ];
+        if ( ! $row ) $data['notes'] = __( 'Set in the post editor', 'rankbix-seo' );
+        $data = (array) apply_filters( 'rankbix_seo_redirect_data', $data );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom redirects table
+        $row ? $wpdb->update( $table, $data, [ 'id' => (int) $row->id ] ) : $wpdb->insert( $table, $data );
+        $id = $row ? (int) $row->id : (int) $wpdb->insert_id;
+        delete_transient( 'rankbix_seo_dw_redirect_stats' );
+        delete_transient( 'rankbix_seo_redirect_count' ); // also clears the redirect index, so it works at once
+        return $this->detect_redirect_issues( (string) $data['from_url'], $to, $id );
     }
 
     public function ajax_bulk_delete_redirects(): void {

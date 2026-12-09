@@ -4,6 +4,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 class RankBixSEO_Meta {
 
     private array $pre_update_data = [];
+    /** "Redirect this page" values from the SEO box, saved once the post's final address is known. */
+    private array $pending_redirect = [];
 
     private static ?self $instance = null;
 
@@ -59,8 +61,19 @@ class RankBixSEO_Meta {
         // Every save (block editor, classic, page builders, REST, imports) stores the score the posts list shows,
         // after the SEO box and Pro have saved their fields (priority 10).
         add_action( 'save_post', [ __CLASS__, 'store_score_on_save' ], 20, 2 );
+        // The saved scores follow their inputs however they change (AI Writer, importer, Elementor panel, Content
+        // Manager), not only on a post save: a post kept a high score after its focus keyword was gone.
+        add_action( 'added_post_meta',   [ __CLASS__, 'queue_rescore' ], 10, 3 );
+        add_action( 'updated_post_meta', [ __CLASS__, 'queue_rescore' ], 10, 3 );
+        add_action( 'deleted_post_meta', [ __CLASS__, 'queue_rescore' ], 10, 3 );
+        add_action( self::RESCORE_HOOK,  [ __CLASS__, 'rescore_batch' ] );
+        add_action( 'admin_init',        [ __CLASS__, 'maybe_start_rescore' ] );
+        // Turning Pro's SEO Score or Keyword Analysis on or off changes how the score is worked out: rescan.
+        add_action( 'update_option_rankbix_pro_modules', [ __CLASS__, 'rescore_on_module_change' ], 10, 2 );
+        add_action( 'update_option_rankbix_seo_modules', [ __CLASS__, 'rescore_on_module_change' ], 10, 2 );
         add_action( 'pre_post_update', [ $this, 'capture_pre_update_permalink' ], 1, 2 );
         add_action( 'save_post',       [ $this, 'maybe_create_slug_redirect' ], 9999, 3 );
+        add_action( 'save_post',       [ $this, 'save_post_redirect' ], 10000 ); // after the slug redirect and permalink plugins
         add_action( 'admin_notices',   [ $this, 'slug_redirect_notice' ] );
         add_action( 'add_attachment',  [ $this, 'auto_alt_from_title' ] );
     }
@@ -79,6 +92,87 @@ class RankBixSEO_Meta {
         $desc  = (string) get_post_meta( $post->ID, '_rankbix_seo_description',    true );
         $kw    = (string) get_post_meta( $post->ID, '_rankbix_seo_focus_keyword',  true );
         return (int) apply_filters( 'rankbix_seo_post_score', self::score( $post, $title, $desc, $kw ), $post->ID );
+    }
+
+    /** Post fields the SEO score is worked out from. */
+    const SCORE_INPUTS = [ '_rankbix_seo_focus_keyword', '_rankbix_seo_title', '_rankbix_seo_description', '_rankbix_seo_focus_keywords_extra' ];
+    /** Cron hook of the one-time rescan that corrects scores saved before they followed their inputs. */
+    const RESCORE_HOOK = 'rankbix_seo_rescore_batch';
+    /** Bump to rescan every post again after a change to how scores are saved. */
+    const RESCORE_VERSION = 1;
+    /** @var array<int, true> Posts whose score inputs changed in this request. */
+    private static array $rescore_queue = [];
+
+    /** A score input changed: work the post's scores out again once, at the end of this request. */
+    public static function queue_rescore( $meta_id, $post_id, $meta_key ): void {
+        if ( ! in_array( $meta_key, self::SCORE_INPUTS, true ) ) return;
+        if ( ! self::$rescore_queue ) add_action( 'shutdown', [ __CLASS__, 'run_rescore_queue' ] );
+        self::$rescore_queue[ (int) $post_id ] = true;
+    }
+
+    public static function run_rescore_queue(): void {
+        $ids = array_keys( self::$rescore_queue );
+        self::$rescore_queue = [];
+        foreach ( $ids as $id ) self::refresh_stored_scores( (int) $id );
+    }
+
+    /**
+     * Work out the score once and save it everywhere it is kept: _rankbix_seo_score (posts list filters, toolbar,
+     * dashboard) and, with Pro, _rankbix_pro_seo_score and its checks (SEO Score box, reports). Returns it.
+     */
+    public static function refresh_stored_scores( int $post_id ): int {
+        $post = get_post( $post_id );
+        if ( ! $post || in_array( $post->post_status, [ 'trash', 'auto-draft', 'inherit' ], true ) ) return 0;
+        if ( ! isset( RankBixSEO_Indexing::content_post_types()[ $post->post_type ] ) ) return 0; // not builder templates
+        if ( class_exists( 'RankBixPro_ContentAI' ) ) {
+            $result = RankBixPro_ContentAI::instance()->calculate( $post_id );
+            update_post_meta( $post_id, '_rankbix_pro_seo_score', (int) $result['score'] );
+            update_post_meta( $post_id, '_rankbix_pro_seo_score_details', $result['checks'] );
+            $score = (int) apply_filters( 'rankbix_seo_post_score', (int) $result['score'], $post_id );
+            update_post_meta( $post_id, '_rankbix_seo_score', $score );
+            return $score;
+        }
+        $score = self::store_score( $post_id );
+        if ( class_exists( 'RankBixPro_Loader' ) ) {
+            // Pro is installed with its SEO Score module off: every screen shows this score, so Pro's reports keep it
+            // too. Its checks belong to Pro's own scoring and are worked out again when the module is turned on.
+            update_post_meta( $post_id, '_rankbix_pro_seo_score', $score );
+            delete_post_meta( $post_id, '_rankbix_pro_seo_score_details' );
+        }
+        return $score;
+    }
+
+    /** Pro's SEO Score or Keyword Analysis was turned on or off: rescan every post with the new way of scoring. */
+    public static function rescore_on_module_change( $old, $new ): void {
+        $old = (array) $old; $new = (array) $new;
+        $changed = false;
+        foreach ( [ 'seo_score', 'keyword_analysis' ] as $key ) {
+            if ( array_key_exists( $key, $old ) || array_key_exists( $key, $new ) ) {
+                $changed = $changed || ( (int) ( $old[ $key ] ?? 1 ) !== (int) ( $new[ $key ] ?? 1 ) );
+            }
+        }
+        if ( ! $changed ) return;
+        wp_clear_scheduled_hook( self::RESCORE_HOOK ); // start again from the first post
+        wp_schedule_single_event( time() + 5, self::RESCORE_HOOK, [ 0 ] );
+    }
+
+    /** Once (per RESCORE_VERSION): correct every saved score in the background, 100 posts at a time. */
+    public static function maybe_start_rescore(): void {
+        if ( (int) get_option( 'rankbix_seo_rescore_v', 0 ) >= self::RESCORE_VERSION ) return;
+        update_option( 'rankbix_seo_rescore_v', self::RESCORE_VERSION, true );
+        if ( ! wp_next_scheduled( self::RESCORE_HOOK, [ 0 ] ) ) wp_schedule_single_event( time() + 30, self::RESCORE_HOOK, [ 0 ] );
+    }
+
+    /** One batch of the rescan: the next 100 posts after ID $after, then schedule the next batch. */
+    public static function rescore_batch( $after = 0 ): void {
+        global $wpdb;
+        $types = array_keys( RankBixSEO_Indexing::content_post_types() );
+        if ( ! $types ) return;
+        $in = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $in has one %s per type; a background batch
+        $ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND post_type IN ($in) AND post_status IN ('publish','future','draft','pending','private') ORDER BY ID ASC LIMIT 100", array_merge( [ (int) $after ], $types ) ) ) );
+        foreach ( $ids as $id ) self::refresh_stored_scores( $id );
+        if ( 100 === count( $ids ) ) wp_schedule_single_event( time() + 5, self::RESCORE_HOOK, [ end( $ids ) ] );
     }
 
     /** Work out and save the score (read by the posts list filters). Returns it. */
@@ -906,6 +1000,7 @@ class RankBixSEO_Meta {
                         <small>-1 = unlimited, 0 = no snippet</small>
                     </div>
                 </div>
+                <?php $this->render_post_redirect( $post ); ?>
                 <?php if ( rankbix_seo_module( 'toc' ) ) : ?>
                 <div class="rankbix-seo-section-box">
                     <h4>Table of Contents</h4>
@@ -2078,6 +2173,15 @@ class RankBixSEO_Meta {
             update_post_meta( $post_id, '_rankbix_seo_' . $rf, isset( $_POST[ 'rankbix_seo_' . $rf ] ) ? '1' : '0' );
         }
 
+        // "Redirect this page": kept until the post's final address is known (save_post_redirect()).
+        if ( isset( $_POST['rankbix_seo_redirect_to'] ) && rankbix_seo_module( 'redirections' ) && rankbix_seo_can( 'redirections' ) ) {
+            $this->pending_redirect[ $post_id ] = [
+                'to'    => RankBixSEO_Admin::clean_redirect_input( wp_unslash( $_POST['rankbix_seo_redirect_to'] ) ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_redirect_input()
+                'type'  => isset( $_POST['rankbix_seo_redirect_type'] ) ? absint( wp_unslash( $_POST['rankbix_seo_redirect_type'] ) ) : 301,
+                'shown' => isset( $_POST['rankbix_seo_redirect_shown'] ) ? absint( wp_unslash( $_POST['rankbix_seo_redirect_shown'] ) ) : 0,
+            ];
+        }
+
         if ( isset( $_POST['rankbix_seo_maxsnippet'] ) && $_POST['rankbix_seo_maxsnippet'] !== '' ) {
             update_post_meta( $post_id, '_rankbix_seo_maxsnippet', max( -1, min( 300, intval( wp_unslash( $_POST['rankbix_seo_maxsnippet'] ) ) ) ) );
         } else {
@@ -2934,6 +3038,81 @@ class RankBixSEO_Meta {
                 60
             );
         }
+    }
+
+    /** "Redirect this page" in the Advanced tab: the same redirect list as the Redirections screen. */
+    private function render_post_redirect( WP_Post $post ): void {
+        if ( ! rankbix_seo_module( 'redirections' ) || ! rankbix_seo_can( 'redirections' ) ) return;
+        $admin = self::redirects();
+        if ( ! $admin ) return;
+        $path = $admin->post_redirect_path( $post->ID );
+        $row  = '' === $path ? null : $admin->post_redirect_get( $post->ID );
+        $key  = 'rankbix_seo_post_redirect_msg_' . $post->ID . '_' . get_current_user_id();
+        $msgs = get_transient( $key );
+        $msgs = is_array( $msgs ) ? $msgs : []; // (array) false would print one empty warning
+        if ( $msgs ) delete_transient( $key );
+        $list = admin_url( 'admin.php?page=rankbix-seo-redirections' );
+        ?>
+        <div class="rankbix-seo-section-box rbs-post-redirect">
+            <h4><?php esc_html_e( 'Redirect this page', 'rankbix-seo' ); ?></h4>
+            <?php if ( '' === $path ) : ?>
+                <p class="rankbix-seo-small-muted"><?php echo (int) get_option( 'page_on_front' ) === $post->ID ? esc_html__( 'The homepage cannot be redirected from here.', 'rankbix-seo' ) : esc_html__( 'Available once this post is published, when its address is final.', 'rankbix-seo' ); ?></p>
+            <?php elseif ( $row && 410 === (int) $row->redirect_type ) : ?>
+                <p class="rankbix-seo-small-muted">
+                    <?php echo wp_kses( sprintf( /* translators: %s: page path */ __( '%s returns 410 Gone.', 'rankbix-seo' ), '<code>' . esc_html( $path ) . '</code>' ), [ 'code' => [] ] ); ?>
+                    <a href="<?php echo esc_url( add_query_arg( 'edit', (int) $row->id, $list ) ); ?>"><?php esc_html_e( 'Change it in Redirections', 'rankbix-seo' ); ?></a>
+                </p>
+            <?php else :
+                $type = $row ? (int) $row->redirect_type : 301;
+                $types = [ 301 => __( '301 Permanent', 'rankbix-seo' ), 302 => __( '302 Temporary', 'rankbix-seo' ) ];
+                if ( ! isset( $types[ $type ] ) ) $types[ $type ] = (string) $type; // 307 or 308, set on the Redirections screen
+                ?>
+                <div class="rbs-post-redirect-row">
+                    <label class="screen-reader-text" for="rankbix_seo_redirect_to"><?php esc_html_e( 'Redirect to', 'rankbix-seo' ); ?></label>
+                    <input type="text" id="rankbix_seo_redirect_to" name="rankbix_seo_redirect_to" value="<?php echo esc_attr( $row ? (string) $row->to_url : '' ); ?>" placeholder="<?php esc_attr_e( '/new-page/ or https://example.com/page/', 'rankbix-seo' ); ?>" autocomplete="off">
+                    <label class="screen-reader-text" for="rankbix_seo_redirect_type"><?php esc_html_e( 'Redirect type', 'rankbix-seo' ); ?></label>
+                    <select id="rankbix_seo_redirect_type" name="rankbix_seo_redirect_type">
+                        <?php foreach ( $types as $code => $label ) : ?>
+                            <option value="<?php echo esc_attr( (string) $code ); ?>" <?php selected( $type, $code ); ?>><?php echo esc_html( $label ); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <input type="hidden" name="rankbix_seo_redirect_shown" value="<?php echo esc_attr( (string) ( $row ? (int) $row->id : 0 ) ); ?>">
+                <small class="rankbix-seo-small-muted">
+                    <?php echo wp_kses( sprintf( /* translators: %s: page path */ __( 'Visitors and search engines that open %s go to this address instead. Leave it empty for no redirect.', 'rankbix-seo' ), '<code>' . esc_html( $path ) . '</code>' ), [ 'code' => [] ] ); ?>
+                    <a href="<?php echo esc_url( $row ? add_query_arg( 'edit', (int) $row->id, $list ) : $list ); ?>"><?php esc_html_e( 'Saved in Redirections', 'rankbix-seo' ); ?></a>
+                </small>
+                <?php if ( $row && ! (int) $row->enabled ) : ?>
+                    <p class="rbs-post-redirect-note"><?php esc_html_e( 'This redirect is switched off in Redirections. Saving the post switches it on.', 'rankbix-seo' ); ?></p>
+                <?php endif; ?>
+            <?php endif; ?>
+            <?php foreach ( $msgs as $m ) : ?>
+                <p class="rbs-post-redirect-note"><?php echo wp_kses( (string) $m, [ 'code' => [] ] ); ?></p>
+            <?php endforeach; ?>
+        </div>
+        <?php
+    }
+
+    /** The admin class, for the redirect helpers the SEO box shares with the Redirections screen. */
+    private static function redirects(): ?RankBixSEO_Admin {
+        if ( ! class_exists( 'RankBixSEO_Admin' ) ) return null;
+        static $admin = null;
+        return $admin ?? ( $admin = ( new ReflectionClass( 'RankBixSEO_Admin' ) )->newInstanceWithoutConstructor() );
+    }
+
+    /**
+     * Save "Redirect this page" from the SEO box into the redirects table, after the slug redirect, once the
+     * post's address is final. Warnings (loop, chain) show in the SEO box the next time it opens.
+     */
+    public function save_post_redirect( int $post_id ): void {
+        if ( ! isset( $this->pending_redirect[ $post_id ] ) ) return;
+        $in = $this->pending_redirect[ $post_id ];
+        unset( $this->pending_redirect[ $post_id ] );
+        $admin = self::redirects();
+        if ( ! $admin ) return;
+        $warnings = $admin->post_redirect_save( $post_id, $in['to'], $in['type'], $in['shown'] );
+        $key      = 'rankbix_seo_post_redirect_msg_' . $post_id . '_' . get_current_user_id();
+        $warnings ? set_transient( $key, $warnings, 10 * MINUTE_IN_SECONDS ) : delete_transient( $key );
     }
 
     /**

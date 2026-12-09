@@ -254,6 +254,15 @@ class RankBixSEO_HeaderFooter {
         ];
         ?>
         <form id="rbs-hf-form">
+            <?php if ( rankbix_seo_module( 'cookiebar', false ) ) : // scripts here are held until consent (output_*() above) ?>
+            <div class="rankbix-seo-tip rbs-hf-consent-tip" style="margin:0 0 16px">
+                <strong><?php esc_html_e( 'The Cookie Bar is on, so scripts here wait until a visitor accepts cookies.', 'rankbix-seo' ); ?></strong>
+                <?php esc_html_e( 'That is right for tracking codes. A script that must always run, such as one that only changes the page layout, needs this opening tag:', 'rankbix-seo' ); ?>
+                <code>&lt;script data-rbx-consent="necessary"&gt;</code>.
+                <?php esc_html_e( 'For advertising tags use', 'rankbix-seo' ); ?> <code>data-rbx-consent="marketing"</code>.
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rankbix-seo-cookie-bar' ) ); ?>"><?php esc_html_e( 'Cookie Bar settings', 'rankbix-seo' ); ?></a>
+            </div>
+            <?php endif; ?>
             <?php foreach ( $sections as $section ) : ?>
             <div class="rankbix-seo-card" style="margin-bottom:16px">
                 <div class="rankbix-seo-tools-header" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">

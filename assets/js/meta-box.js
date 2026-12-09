@@ -214,9 +214,11 @@
     };
 
     function rmsRenderAnalysis(checks, score) {
+        // The score ring first: with Keyword Analysis turned off there is no checks panel, but the ring still shows
+        // the post's score (it showed "-" while the posts list and Content Manager showed the number).
+        rmsUpdateScoreRing(checks, score);
         var panel = document.getElementById('rankbix_seo_analysis_panel');
         if (!panel) return;
-        rmsUpdateScoreRing(checks, score);
         var issues  = checks.filter(function(c) { return !c.pass; });
         var passing = checks.filter(function(c) { return c.pass; });
         var html = '';
