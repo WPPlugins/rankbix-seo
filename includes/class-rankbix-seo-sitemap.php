@@ -287,6 +287,22 @@ class RankBixSEO_Sitemap {
      * Which URLs belong in the sitemap
      * ------------------------------------------------------------- */
 
+    /**
+     * Term IDs of a taxonomy left out of the XML and HTML sitemaps by code.
+     *
+     * @return int[]
+     */
+    private static function excluded_term_ids( string $taxonomy ): array {
+        /**
+         * Filter the categories, tags or other terms left out of the sitemaps.
+         *
+         * @since 1.2.15
+         * @param int[]  $term_ids Term IDs to leave out. Empty by default.
+         * @param string $taxonomy The taxonomy, e.g. "category" or "product_cat".
+         */
+        return array_values( array_filter( array_map( 'intval', (array) apply_filters( 'rankbix_seo_sitemap_exclude_term_ids', [], $taxonomy ) ) ) );
+    }
+
     /** IDs left out of every sitemap by code (rankbix_seo_sitemap_exclude_ids filter). */
     private static function excluded_ids(): array {
         return array_values( array_filter( array_map( 'intval', (array) apply_filters( 'rankbix_seo_sitemap_exclude_ids', [] ) ) ) );
@@ -382,19 +398,11 @@ class RankBixSEO_Sitemap {
      *
      * @return array<int, string> term_id => post_modified_gmt ('' when unknown)
      */
-    /** Terms with posts, by name, without those noindexed on their own (for the HTML sitemap). */
-    private static function indexed_terms( string $taxonomy ) {
-        $terms = get_terms( [ 'taxonomy' => $taxonomy, 'hide_empty' => true, 'orderby' => 'name', 'order' => 'ASC' ] );
-        if ( is_wp_error( $terms ) ) return $terms;
-        $hidden = RankBixSEO_Archive_SEO::noindexed_term_ids( $taxonomy );
-        return $hidden ? array_values( array_filter( $terms, static fn( $t ) => ! in_array( (int) $t->term_id, $hidden, true ) ) ) : $terms;
-    }
-
     private static function term_dates( string $taxonomy ): array {
         global $wpdb;
         $terms = get_terms( [ 'taxonomy' => $taxonomy, 'hide_empty' => true, 'fields' => 'ids', 'orderby' => 'term_id', 'order' => 'ASC' ] );
         if ( is_wp_error( $terms ) || ! $terms ) return [];
-        $terms = array_diff( array_map( 'intval', $terms ), RankBixSEO_Archive_SEO::noindexed_term_ids( $taxonomy ) ); // noindexed on their own
+        $terms = array_diff( array_map( 'intval', $terms ), RankBixSEO_Archive_SEO::noindexed_term_ids( $taxonomy ), self::excluded_term_ids( $taxonomy ) ); // noindexed on their own, or left out by code
         if ( ! $terms ) return [];
         $out = array_fill_keys( array_map( 'intval', $terms ), '' );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one grouped query per taxonomy, result cached with the sitemap
@@ -411,6 +419,14 @@ class RankBixSEO_Sitemap {
             if ( isset( $out[ (int) $row->term_id ] ) ) $out[ (int) $row->term_id ] = (string) $row->modified;
         }
         return $out;
+    }
+
+    /** Terms with posts, by name, without those noindexed on their own or left out by code (for the HTML sitemap). */
+    private static function indexed_terms( string $taxonomy ) {
+        $terms = get_terms( [ 'taxonomy' => $taxonomy, 'hide_empty' => true, 'orderby' => 'name', 'order' => 'ASC' ] );
+        if ( is_wp_error( $terms ) ) return $terms;
+        $hidden = array_merge( RankBixSEO_Archive_SEO::noindexed_term_ids( $taxonomy ), self::excluded_term_ids( $taxonomy ) );
+        return $hidden ? array_values( array_filter( $terms, static fn( $t ) => ! in_array( (int) $t->term_id, $hidden, true ) ) ) : $terms;
     }
 
     /** MySQL GMT datetime to a W3C datetime, or '' for an empty date. */
@@ -445,6 +461,15 @@ class RankBixSEO_Sitemap {
             foreach ( $ids as $id ) {
                 $post = get_post( $id );
                 if ( ! $post instanceof WP_Post || RankBixSEO_Indexing::post_is_thin( $post ) ) continue;
+                /**
+                 * Filter whether a post is listed in the XML sitemap. Return false to leave it out, for example
+                 * by a custom field. Its own noindex setting still applies first.
+                 *
+                 * @since 1.2.15
+                 * @param bool    $include True by default.
+                 * @param WP_Post $post    The post.
+                 */
+                if ( ! apply_filters( 'rankbix_seo_sitemap_include_post', true, $post ) ) continue;
                 $permalink = (string) get_permalink( $post );
                 if ( '' === $permalink || isset( $seen[ $permalink ] ) ) continue;
                 $seen[ $permalink ] = true;
@@ -705,7 +730,7 @@ class RankBixSEO_Sitemap {
                 $all = array_merge( $all, $_b );
                 $_o += 500;
             } while ( count( $_b ) === 500 );
-            $pages = array_filter( $all, fn( $p ) => ! in_array( $p->ID, $excluded_ids, true ) && ! RankBixSEO_Indexing::post_noindex( $p ) );
+            $pages = array_filter( $all, fn( $p ) => ! in_array( $p->ID, $excluded_ids, true ) && ! RankBixSEO_Indexing::post_noindex( $p ) && apply_filters( 'rankbix_seo_sitemap_include_post', true, $p ) );
             if ( ! empty( $pages ) ) {
                 echo '<div class="rankbix-seo-sm-section"><h3>' . esc_html__( 'Pages', 'rankbix-seo' ) . '</h3><div class="rankbix-seo-sm-grid">';
                 foreach ( $pages as $p ) {
@@ -725,7 +750,7 @@ class RankBixSEO_Sitemap {
                 $all = array_merge( $all, $_b );
                 $_o += 500;
             } while ( count( $_b ) === 500 );
-            $posts = array_filter( $all, fn( $p ) => ! in_array( $p->ID, $excluded_ids, true ) && ! RankBixSEO_Indexing::post_noindex( $p ) );
+            $posts = array_filter( $all, fn( $p ) => ! in_array( $p->ID, $excluded_ids, true ) && ! RankBixSEO_Indexing::post_noindex( $p ) && apply_filters( 'rankbix_seo_sitemap_include_post', true, $p ) );
             if ( ! empty( $posts ) ) {
                 echo '<div class="rankbix-seo-sm-section"><h3>' . esc_html__( 'Posts', 'rankbix-seo' ) . '</h3><div class="rankbix-seo-sm-grid">';
                 foreach ( $posts as $p ) {

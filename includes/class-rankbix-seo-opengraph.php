@@ -20,6 +20,7 @@ class RankBixSEO_OpenGraph {
     }
 
     public function output_tags(): void {
+        if ( ! RankBixSEO_Meta::frontend_enabled() ) return;
         foreach ( $this->get_og_data() as $property => $content ) {
             if ( empty( $content ) ) continue;
             $attr = strpos( $property, 'twitter:' ) === 0 ? 'name' : 'property';
@@ -145,11 +146,11 @@ class RankBixSEO_OpenGraph {
             if ( is_numeric( $default_id ) ) {
                 // The site-wide default image is the same on every page: cache its URL and size.
                 $cached = get_transient( 'rankbix_seo_og_default_img' );
-                if ( is_array( $cached ) && (int) ( $cached['id'] ?? 0 ) === (int) $default_id ) {
+                if ( is_array( $cached ) && (int) ( $cached['id'] ?? 0 ) === (int) $default_id && 2 === ( $cached['v'] ?? 0 ) ) { // v2: 1200px share size
                     $data = $cached['data'];
                 } else {
                     $data = $this->image_data( (int) $default_id );
-                    set_transient( 'rankbix_seo_og_default_img', [ 'id' => (int) $default_id, 'data' => $data ] );
+                    set_transient( 'rankbix_seo_og_default_img', [ 'id' => (int) $default_id, 'v' => 2, 'data' => $data ] );
                 }
             } else {
                 $data = [ 'url' => esc_url( $default_id ), 'width' => 1200, 'height' => 630 ];
@@ -170,8 +171,29 @@ class RankBixSEO_OpenGraph {
         return null;
     }
 
+    /**
+     * The share image: the smallest copy at least 1200px wide (what Facebook, LinkedIn and X ask for) with the
+     * same shape as the upload, or the upload itself when it is smaller. "large" stops at 1024px on most sites.
+     */
     private function image_data( int $id ): ?array {
-        $img = wp_get_attachment_image_src( $id, 'large' );
+        $size = 'large';
+        $meta = wp_get_attachment_metadata( $id );
+        if ( is_array( $meta ) && ! empty( $meta['width'] ) && ! empty( $meta['height'] ) ) {
+            $size  = 'full';
+            $best  = (int) $meta['width'];
+            $ratio = $meta['width'] / $meta['height'];
+            if ( $best > 1200 ) {
+                foreach ( (array) ( $meta['sizes'] ?? [] ) as $name => $s ) {
+                    $w = (int) ( $s['width'] ?? 0 );
+                    $h = (int) ( $s['height'] ?? 0 );
+                    if ( $w >= 1200 && $w < $best && $h && abs( $w / $h - $ratio ) / $ratio < 0.02 ) {
+                        $size = (string) $name;
+                        $best = $w;
+                    }
+                }
+            }
+        }
+        $img = wp_get_attachment_image_src( $id, $size );
         if ( ! $img ) return null;
         return [ 'url' => $img[0], 'width' => $img[1], 'height' => $img[2] ];
     }

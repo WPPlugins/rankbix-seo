@@ -75,11 +75,12 @@
     // Character counter
     window.rmsBulkCount = function(el, type, warn, max) {
         var len = el.value.length;
+        var auto = parseInt(el.getAttribute('data-auto-len') || '0', 10); // the template's length, used while the field is empty
         var countEl = el.parentNode.querySelector('.rankbix-seo-cc');
         var countWrap = el.parentNode.querySelector('.rankbix-seo-char-count');
-        if (countEl) countEl.textContent = len;
+        if (countEl) countEl.textContent = len || auto;
         if (countWrap) {
-            countWrap.className = 'rankbix-seo-char-count ' + (len > max ? 'bad' : (len >= warn ? 'good' : (len > 0 ? 'warn' : '')));
+            countWrap.className = 'rankbix-seo-char-count ' + (len ? (len > max ? 'bad' : (len >= warn ? 'good' : 'warn')) : (auto ? 'is-auto' : ''));
         }
         el.className = el.className.replace(/\b(good|warn)\b/g, '').trim();
         if (len >= warn && len <= max) el.classList.add('good');

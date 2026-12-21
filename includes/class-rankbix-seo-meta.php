@@ -44,9 +44,7 @@ class RankBixSEO_Meta {
         add_action( 'wp_ajax_rankbix_seo_get_provider_models', [ $this, 'ajax_get_provider_models' ] );
         add_action( 'current_screen', function ( WP_Screen $screen ): void {
             if ( 'edit' !== $screen->base || empty( $screen->post_type ) ) return;
-            $enabled = get_option( 'rankbix_seo_enabled_post_types' );
-            $enabled = is_array( $enabled ) ? $enabled : array_values( get_post_types( [ 'public' => true ] ) );
-            if ( ! in_array( $screen->post_type, $enabled, true ) ) return;
+            if ( ! in_array( $screen->post_type, RankBixSEO_Indexing::seo_box_post_types(), true ) ) return;
             $pt        = $screen->post_type;
             $col_hook  = 'post' === $pt ? 'manage_posts_columns'       : ( 'page' === $pt ? 'manage_pages_columns'       : "manage_{$pt}_posts_columns" );
             $cell_hook = 'post' === $pt ? 'manage_posts_custom_column' : ( 'page' === $pt ? 'manage_pages_custom_column' : "manage_{$pt}_posts_custom_column" );
@@ -258,6 +256,7 @@ class RankBixSEO_Meta {
             'vars'         => [ 'title' => self::editor_vars( $post, 'title' ), 'desc' => self::editor_vars( $post, 'description' ) ],
             'hasFocus'     => (bool) get_post_meta( $post->ID, '_rankbix_seo_focus_keyword', true ),
             'initialScore' => (int) get_post_meta( $post->ID, '_rankbix_seo_score', true ),
+            'noAutoDesc'   => __( 'No description: search engines will write their own snippet from the page.', 'rankbix-seo' ),
             'faqCount'     => count( $faq_items ),
             'howtoCount'   => count( $howto_steps ),
             'defaultOg'    => (string) ( wp_get_attachment_image_url( get_option( 'rankbix_seo_og_default_image' ), 'large' ) ?: '' ),
@@ -280,11 +279,7 @@ class RankBixSEO_Meta {
          * @param bool $can True by default: everyone who can edit the post.
          */
         if ( ! apply_filters( 'rankbix_seo_user_can_edit_meta', true ) ) return;
-        $all  = get_post_types( [ 'public' => true ], 'names' );
-        unset( $all['attachment'] );
-        $saved   = get_option( 'rankbix_seo_enabled_post_types' );
-        $enabled = is_array( $saved ) ? $saved : array_values( get_post_types( [ 'public' => true ] ) );
-        foreach ( array_intersect( array_keys( $all ), $enabled ) as $cpt ) {
+        foreach ( RankBixSEO_Indexing::seo_box_post_types() as $cpt ) {
             add_meta_box( 'rankbix_seo_meta_box', __( 'Rank Bix SEO', 'rankbix-seo' ), [ $this, 'render_meta_box' ], $cpt, 'normal', 'high' );
         }
     }
@@ -584,7 +579,7 @@ class RankBixSEO_Meta {
                         <label for="rankbix_seo_desc"><?php esc_html_e( 'Meta Description', 'rankbix-seo' ); ?> <small class="rankbix-seo-small-note">(120-160 chars)</small> <span class="rbs-kw-indicator" id="rbs_kw_in_desc"></span></label>
                         <div class="rbs-var-field rbs-var-field--area">
                         <textarea id="rankbix_seo_desc" name="rankbix_seo_description"
-                                  placeholder="<?php echo esc_attr( $auto_desc ?: __( 'Write a compelling meta description...', 'rankbix-seo' ) ); ?>"
+                                  placeholder="<?php echo esc_attr( $auto_desc ?: __( 'No text on this page to build a description from. Write one here, or search engines write their own.', 'rankbix-seo' ) ); ?>"
                                   oninput="rmsCount(this,'rankbix_seo_dc',120,160);rmsLenBar('rbs_desc_fill',rmsLen(this),120,160);rmsUpdateSocialPreviews();rmsUpdateKwIndicators()"><?php echo esc_textarea( $desc ); ?></textarea>
                         <?php echo self::var_button( 'rankbix_seo_desc', 'post' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in var_button() ?>
                         </div>
@@ -1166,7 +1161,31 @@ class RankBixSEO_Meta {
      * search for "</title><script>" would end the title tag.
      */
     public function document_title(): string {
+        if ( ! self::frontend_enabled() ) return ''; // WordPress builds its own title
         return esc_html( $this->get_title() );
+    }
+
+    /**
+     * False when Rank Bix prints nothing in this page's head: no title, description, robots, canonical, social tags
+     * or schema (WordPress's own title and canonical are used). Set with the rankbix_seo_frontend_enabled filter.
+     */
+    public static function frontend_enabled(): bool {
+        static $cached = null;
+        if ( null !== $cached ) return $cached;
+        if ( is_admin() ) return true;
+        $object = get_queried_object();
+        /**
+         * Filter whether Rank Bix prints its SEO tags on the current page. Return false to leave a page to another
+         * tool (for example landing pages built elsewhere): Rank Bix then outputs no title, meta description,
+         * robots, canonical, Open Graph / Twitter tags or schema there. Cookie Bar and Header & Footer code still run.
+         *
+         * @since 1.2.15
+         * @param bool                              $enabled True by default.
+         * @param WP_Post|WP_Term|WP_User|null      $object  The page's queried object: a post, term or author, or null.
+         */
+        $enabled = (bool) apply_filters( 'rankbix_seo_frontend_enabled', true, is_object( $object ) ? $object : null );
+        if ( did_action( 'wp' ) ) $cached = $enabled; // only once the page is known
+        return $enabled;
     }
 
     public function get_description(): string {
@@ -1202,7 +1221,8 @@ class RankBixSEO_Meta {
             $title  = '' !== $custom ? $this->resolve_template( $custom, $page, $sep, $sitename ) : self::auto_title( $page );
         } elseif ( is_home() || is_front_page() ) {
             $saved = get_option( 'rankbix_seo_home_title', '' );
-            $title = $saved !== '' ? $this->resolve_template( $saved, null, $sep, $sitename ) : "$sitename $sep " . get_bloginfo( 'description' );
+            $tagline = self::readable( get_bloginfo( 'description' ) );
+            $title   = $saved !== '' ? $this->resolve_template( $saved, null, $sep, $sitename ) : ( '' !== $tagline ? "$sitename $sep $tagline" : $sitename );
         } elseif ( is_post_type_archive() ) {
             $tpl   = get_option( 'rankbix_seo_tpl_archive', '' );
             $title = $tpl
@@ -1269,7 +1289,7 @@ class RankBixSEO_Meta {
         global $wp_query;
         $split = is_singular() ? (int) get_query_var( 'page' ) : 0;
         $num   = max( (int) get_query_var( 'paged' ), $split );
-        if ( $num < 2 ) return '';
+        if ( $num < 2 || is_404() ) return ''; // a page past the last one is a 404: no "Page 9" in its title
         if ( $split >= 2 ) {
             $post = get_queried_object();
             $max  = $post instanceof WP_Post ? substr_count( $post->post_content, '<!--nextpage-->' ) + 1 : 0;
@@ -1291,6 +1311,8 @@ class RankBixSEO_Meta {
 
     const DEFAULT_TITLE_TPL = '%post_title% %sep% %site_name%';
     const DEFAULT_DESC_TPL  = '%excerpt%';
+    /** Fewer characters of real text than this make no automatic description (a search snippet is 120 to 160). */
+    const AUTO_DESC_MIN     = 50;
 
     /** Title and description templates for a post type (defaults when not set). */
     public static function post_type_templates( string $post_type ): array {
@@ -1589,11 +1611,15 @@ class RankBixSEO_Meta {
     public static function auto_excerpt( WP_Post $post, int $max = 155 ): string {
         if ( self::content_locked( $post ) ) return '';
         $text = has_excerpt( $post ) ? (string) $post->post_excerpt : self::plain_text( excerpt_remove_blocks( (string) $post->post_content ) );
-        if ( '' === $text && ! has_excerpt( $post ) ) {
+        if ( mb_strlen( $text ) < self::AUTO_DESC_MIN && ! has_excerpt( $post ) ) {
             // Builders such as Elementor may keep the text outside post_content.
-            $text = self::plain_text( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
+            $built = self::plain_text( RankBixSEO_ContentExtract::get( $post->ID, $post ) );
+            if ( mb_strlen( $built ) > mb_strlen( $text ) ) $text = $built;
         }
         $text = self::plain_text( $text );
+        // Too little text to describe the page ("Disclaimer." once a shortcode is gone): no automatic description, so
+        // search engines write their own snippet. A hand-written excerpt is always used.
+        if ( ! has_excerpt( $post ) && mb_strlen( $text ) < self::AUTO_DESC_MIN ) return '';
         if ( mb_strlen( $text ) <= $max ) return $text;
         $cut = mb_substr( $text, 0, $max );
         // End on a full sentence if one finishes late enough; a full stop after a digit ("1.") is a list number, not a sentence end.
@@ -1610,15 +1636,23 @@ class RankBixSEO_Meta {
         return '' !== (string) $post->post_password && post_password_required( $post );
     }
 
-    /** %excerpt% in a title: the excerpt or the first 20 words ('' while the post is locked). */
+    /** %excerpt% in a title: the excerpt or the first 20 words ('' while the post is locked), without shortcodes. */
     private static function short_excerpt( WP_Post $post ): string {
         if ( self::content_locked( $post ) ) return '';
-        return has_excerpt( $post ) ? get_the_excerpt( $post ) : wp_trim_words( wp_strip_all_tags( $post->post_content ), 20, '' );
+        return has_excerpt( $post ) ? self::plain_text( get_the_excerpt( $post ) ) : wp_trim_words( self::plain_text( excerpt_remove_blocks( (string) $post->post_content ) ), 20, '' );
+    }
+
+    /** Any [shortcode], [shortcode attr="x"] or [/shortcode] tag, registered or not. The text between a pair stays. */
+    public static function remove_shortcode_tags( string $text ): string {
+        return (string) preg_replace( '/\[\/?[a-z][a-z0-9_-]*(?:\s[^\[\]]*)?\/?\]/i', ' ', $text );
     }
 
     /** HTML to one line of readable text: headings end as sentences, entities and non-breaking spaces decoded. */
     private static function plain_text( string $html ): string {
         $html = strip_shortcodes( $html );
+        // strip_shortcodes() only removes shortcodes registered on this request: one from a plugin that is off, or one
+        // a plugin registers only on the front end, stayed as text ("[rank_math_html_sitemap]" became the description).
+        $html = self::remove_shortcode_tags( $html );
         $html = (string) preg_replace( '#</h[1-6]>#i', '. ', $html );
         $html = (string) preg_replace( '#<br\s*/?>|</(p|li|div|td|th|blockquote)>#i', ' ', $html );
         $text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' );
@@ -1737,11 +1771,12 @@ class RankBixSEO_Meta {
             $directives  = array_merge( $directives, self::snippet_directives( $own_snippet ) );
 
             /**
-             * Filter the robots meta directives for a singular post/page.
+             * Filter the robots meta directives of the current page: posts and pages, and (since 1.2.15) archives,
+             * search and 404 pages too.
              *
              * @since 1.3.0
-             * @param string[] $directives Array of directive strings e.g. ['noindex','nofollow'].
-             * @param WP_Post  $post       Current post object.
+             * @param string[]     $directives Array of directive strings e.g. ['noindex','nofollow'].
+             * @param WP_Post|null $post       Current post object, or null on archives, search and 404 pages.
              */
             return (array) apply_filters( 'rankbix_seo_robots_directives', $directives, $post );
         }
@@ -1759,7 +1794,8 @@ class RankBixSEO_Meta {
         if ( is_404() ) $noindex = true; // like other SEO plugins; Google drops 404s anyway
         if ( $noindex ) $directives[] = 'noindex';
 
-        return array_merge( $directives, self::snippet_directives() );
+        /** This filter is documented above: on archives, search and 404 pages $post is null (use is_category() and similar). */
+        return (array) apply_filters( 'rankbix_seo_robots_directives', array_merge( $directives, self::snippet_directives() ), null );
     }
 
     /** The Search Snippet Controls from Settings, as directives. */
@@ -1779,6 +1815,7 @@ class RankBixSEO_Meta {
      * <meta name="robots"> (WordPress 5.7+) instead of several.
      */
     public function filter_wp_robots( array $robots ): array {
+        if ( ! self::frontend_enabled() ) return $robots;
         foreach ( $this->robots_directives() as $directive ) {
             $directive = trim( (string) $directive );
             if ( '' === $directive ) continue;
@@ -1805,6 +1842,7 @@ class RankBixSEO_Meta {
     }
 
     public function output_meta_tags(): void {
+        if ( ! self::frontend_enabled() ) return;
         $desc = $this->get_description();
         if ( $desc ) {
             echo '<meta name="description" content="' . esc_attr( $desc ) . '">' . "\n";
@@ -1841,11 +1879,13 @@ class RankBixSEO_Meta {
         // The page's own post, not the global $post (code that changes or clears that before wp_head caused a fatal error).
         $post = is_singular() ? get_queried_object() : null;
         if ( $post instanceof WP_Post ) {
-            $custom = get_post_meta( $post->ID, '_rankbix_seo_description', true );
-            if ( $custom ) {
+            // Variables such as %site_name% become their values, the same as in titles and the editor preview.
+            $custom = self::own_description( $post );
+            if ( '' !== $custom ) {
                 $desc = $custom;
             } elseif ( is_front_page() && get_option( 'rankbix_seo_home_description', '' ) !== '' ) {
-                $desc = get_option( 'rankbix_seo_home_description' );
+                $home = (string) get_option( 'rankbix_seo_home_description' );
+                $desc = self::apply_template_vars( $home, self::post_template_vars( $post, $home, 'description' ) );
             } else {
                 // Post type description template; by default a clean ~155 character summary.
                 $desc = self::auto_description( $post );
@@ -1853,21 +1893,23 @@ class RankBixSEO_Meta {
         } elseif ( self::posts_page() ) {
             $page   = self::posts_page();
             $custom = (string) get_post_meta( $page->ID, '_rankbix_seo_description', true );
-            $desc   = '' !== $custom ? $custom : self::auto_description( $page );
+            $desc   = '' !== $custom ? self::own_description( $page ) : self::auto_description( $page );
         } elseif ( is_home() || is_front_page() ) {
-            $saved = get_option( 'rankbix_seo_home_description', '' );
-            $desc  = $saved !== '' ? $saved : get_bloginfo( 'description' );
+            $saved = (string) get_option( 'rankbix_seo_home_description', '' );
+            $desc  = $saved !== '' ? $this->resolve_template( $saved, null, self::separator(), self::readable( get_bloginfo( 'name' ) ) ) : get_bloginfo( 'description' );
         } elseif ( is_post_type_archive() ) {
             $pt_obj = get_queried_object();
             $desc   = $pt_obj->description ?? '';
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
             $own  = $term instanceof WP_Term ? RankBixSEO_Archive_SEO::term_description( $term ) : '';
+            if ( false !== strpos( $own, '%' ) ) $own = $this->resolve_template( $own, null, self::separator(), self::readable( get_bloginfo( 'name' ) ) );
             $d    = '' !== $own ? $own : term_description();
             $desc = $d ? wp_strip_all_tags( $d ) : '';
         } elseif ( is_author() ) {
             $author = get_queried_object();
             $own    = $author instanceof WP_User ? RankBixSEO_Archive_SEO::author_description( $author ) : '';
+            if ( false !== strpos( $own, '%' ) ) $own = $this->resolve_template( $own, null, self::separator(), self::readable( get_bloginfo( 'name' ) ) );
             $desc   = '' !== $own ? $own : ( $author->description ?? '' );
         } elseif ( is_search() ) {
             /* translators: %s: search query. */
@@ -2305,6 +2347,17 @@ class RankBixSEO_Meta {
 
         // The score for the posts list filters is saved by store_score_on_save() (save_post, priority 20), which
         // also runs for saves made without the SEO box.
+
+        /**
+         * Fires after the Rank Bix SEO box of a post has been saved (title, description, keywords, robots, schema).
+         * Use it to sync the SEO data elsewhere or clear a cache. Runs only for saves from the editor's SEO box.
+         *
+         * @since 1.2.15
+         * @param int     $post_id The post ID.
+         * @param WP_Post $post    The saved post.
+         */
+        $saved_post = get_post( $post_id );
+        if ( $saved_post ) do_action( 'rankbix_seo_meta_saved', $post_id, $saved_post );
     }
 
     /**
@@ -2397,15 +2450,23 @@ class RankBixSEO_Meta {
 
     public function add_score_column( array $cols ): array {
         $screen = get_current_screen();
-        $saved   = get_option( 'rankbix_seo_enabled_post_types' );
-        $enabled = is_array( $saved ) ? $saved : array_values( get_post_types( [ 'public' => true ] ) );
-        if ( $screen && ! in_array( $screen->post_type, $enabled, true ) ) {
+        if ( $screen && ! in_array( $screen->post_type, RankBixSEO_Indexing::seo_box_post_types(), true ) ) {
             return $cols;
         }
         $cols['rankbix_seo_seo_score']   = esc_html__( 'SEO Score', 'rankbix-seo' );
         $cols['rankbix_seo_seo_title']   = esc_html__( 'SEO Title', 'rankbix-seo' );
         $cols['rankbix_seo_seo_desc']    = esc_html__( 'SEO Desc', 'rankbix-seo' );
         return $cols;
+    }
+
+    /** A posts list cell for a field the post leaves empty: the template result, marked "Auto", or a link to set it. */
+    private static function auto_column_value( string $auto, string $edit, string $missing_label ): string {
+        if ( '' === trim( $auto ) ) {
+            return '<a href="' . esc_url( $edit ) . '" class="rbs-col-missing">' . esc_html( $missing_label ) . '</a>';
+        }
+        $tip = __( 'From your Title & Description Templates. Edit the post to write your own.', 'rankbix-seo' );
+        return '<a href="' . esc_url( $edit ) . '" class="rbs-col-text rbs-col-auto" title="' . esc_attr( $auto . "\n\n" . $tip ) . '">' . esc_html( $auto ) . '</a>'
+            . ' <span class="rbs-auto-tag" title="' . esc_attr( $tip ) . '">' . esc_html__( 'Auto', 'rankbix-seo' ) . '</span>';
     }
 
     public function render_score_column( string $col, int $post_id ): void {
@@ -2424,7 +2485,8 @@ class RankBixSEO_Meta {
                 // Two lines at most (CSS), the whole title on hover: long text made every row of the list very tall.
                 echo '<span class="rbs-col-text rbs-col-text--' . ( mb_strlen( $title ) >= 50 && mb_strlen( $title ) <= 60 ? 'good' : 'warn' ) . '" title="' . esc_attr( $title ) . '">' . esc_html( $title ) . '</span>';
             } else {
-                echo '<a href="' . esc_url( $edit ) . '" class="rbs-col-missing">' . esc_html__( 'Set title', 'rankbix-seo' ) . '</a>';
+                // No own SEO title: show the one search engines get from the Title & Description Templates.
+                echo self::auto_column_value( self::auto_title( $post ), $edit, __( 'Set title', 'rankbix-seo' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in auto_column_value()
             }
             return;
         }
@@ -2433,7 +2495,7 @@ class RankBixSEO_Meta {
             if ( $desc ) {
                 echo '<span class="rbs-col-text rbs-col-text--' . ( mb_strlen( $desc ) >= 120 && mb_strlen( $desc ) <= 160 ? 'good' : 'warn' ) . '" title="' . esc_attr( $desc ) . '">' . esc_html( $desc ) . '</span>';
             } else {
-                echo '<a href="' . esc_url( $edit ) . '" class="rbs-col-missing">' . esc_html__( 'Set description', 'rankbix-seo' ) . '</a>';
+                echo self::auto_column_value( self::auto_description( $post ), $edit, __( 'No text for a description: write one', 'rankbix-seo' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in auto_column_value()
             }
             return;
         }
@@ -2515,6 +2577,16 @@ class RankBixSEO_Meta {
         if ( '' === $kw_slug ) return false;
         $slug = (string) preg_replace( '/[\s_]+/u', '-', mb_strtolower( urldecode( $slug ) ) ); // WordPress keeps underscores in slugs
         return false !== strpos( '-' . $slug . '-', '-' . $kw_slug . '-' );
+    }
+
+    /**
+     * A post's own meta description (typed in the SEO box) as search engines get it: %variables% filled in.
+     * '' when the field is empty. Used by the meta tag, schema and sitemaps so none of them print "%site_name%".
+     */
+    public static function own_description( WP_Post $post ): string {
+        $desc = trim( (string) get_post_meta( $post->ID, '_rankbix_seo_description', true ) );
+        if ( '' === $desc || false === strpos( $desc, '%' ) ) return $desc;
+        return self::apply_template_vars( $desc, self::post_template_vars( $post, $desc, 'description' ) );
     }
 
     /** A title or description as visitors see it: %variables% filled in for the post, entities decoded. */
@@ -2622,8 +2694,7 @@ class RankBixSEO_Meta {
     public function cornerstone_filter_dropdown(): void {
 		global $typenow;
 
-		$enabled_post_types = (array) get_option( 'rankbix_seo_enabled_post_types', array_keys( get_post_types( [ 'public' => true ] ) ) );
-		if ( ! in_array( $typenow, $enabled_post_types, true ) ) {
+		if ( ! in_array( $typenow, RankBixSEO_Indexing::seo_box_post_types(), true ) ) {
 			return;
 		}
 
@@ -2697,9 +2768,7 @@ class RankBixSEO_Meta {
     public function add_seo_score_filter(): void {
         global $typenow;
         if ( ! $typenow || 'attachment' === $typenow ) return;
-        $saved_pts   = get_option( 'rankbix_seo_enabled_post_types' );
-        $enabled_pts = is_array( $saved_pts ) ? $saved_pts : array_values( get_post_types( [ 'public' => true ] ) );
-        if ( ! in_array( $typenow, $enabled_pts, true ) ) return;
+        if ( ! in_array( $typenow, RankBixSEO_Indexing::seo_box_post_types(), true ) ) return;
         $filter = isset( $_GET['rankbix_seo_score'] ) ? sanitize_key( wp_unslash( $_GET['rankbix_seo_score'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         echo '<select name="rankbix_seo_score">';
         echo '<option value="">' . esc_html__( 'All SEO Scores',         'rankbix-seo' ) . '</option>';
@@ -2714,8 +2783,7 @@ class RankBixSEO_Meta {
     public function apply_seo_score_filter( WP_Query $query ): void {
         global $pagenow, $typenow;
         if ( ! is_admin() || ! $query->is_main_query() || 'edit.php' !== $pagenow ) return;
-        $saved_pts   = get_option( 'rankbix_seo_enabled_post_types' );
-        $enabled_pts = is_array( $saved_pts ) ? $saved_pts : array_values( get_post_types( [ 'public' => true ] ) );
+        $enabled_pts = RankBixSEO_Indexing::seo_box_post_types();
         $current_pt  = $typenow ?: ( isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : 'post' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if ( ! in_array( $current_pt, $enabled_pts, true ) ) return;
         $filter = isset( $_GET['rankbix_seo_score'] ) ? sanitize_key( wp_unslash( $_GET['rankbix_seo_score'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended

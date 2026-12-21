@@ -46,7 +46,16 @@ class RankBixSEO_Schema {
         }
     }
 
+    /** Schema types this page's Rank Bix schema printed, lower case ("faqpage"), so Pro output never repeats one. */
+    private static $printed_types = [];
+
+    /** @return string[] */
+    public static function printed_types(): array {
+        return self::$printed_types;
+    }
+
     public function output_schema(): void {
+        if ( ! RankBixSEO_Meta::frontend_enabled() ) return;
         global $post;
         $schemas = [];
 
@@ -206,6 +215,9 @@ class RankBixSEO_Schema {
 
         foreach ( $schemas as $schema ) {
             if ( ! $schema ) continue;
+            foreach ( (array) ( $schema['@type'] ?? [] ) as $t ) {
+                if ( is_string( $t ) ) self::$printed_types[ strtolower( $t ) ] = strtolower( $t );
+            }
             echo '<script type="application/ld+json">' . self::json( $schema ) . '</script>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- self::json() is wp_json_encode() with JSON_HEX_TAG
         }
     }
@@ -214,8 +226,10 @@ class RankBixSEO_Schema {
         return [
             '@context'        => 'https://schema.org',
             '@type'           => 'WebSite',
+            '@id'             => home_url( '/#website' ),
             'name'            => get_bloginfo( 'name' ),
             'url'             => home_url( '/' ),
+            'publisher'       => self::entity_id() ? [ '@id' => self::entity_id() ] : [],
             'potentialAction' => [
                 '@type'       => 'SearchAction',
                 'target'      => [
@@ -240,11 +254,7 @@ class RankBixSEO_Schema {
             'datePublished' => get_the_date( 'c', $post ),
             'dateModified'  => get_the_modified_date( 'c', $post ),
             'url'           => get_permalink( $post ),
-            'author'        => [
-                '@type' => 'Person',
-                'name'  => get_the_author_meta( 'display_name', $post->post_author ),
-                'url'   => get_author_posts_url( $post->post_author ),
-            ],
+            'author'        => self::person( (int) $post->post_author ),
             'publisher'     => self::publisher(),
         ];
 
@@ -263,10 +273,40 @@ class RankBixSEO_Schema {
         return $schema;
     }
 
+    /**
+     * The stable @id of the site's Organization or Person from Settings > Social, so the WebSite, pages and
+     * articles can point to it. Empty when that block is turned off.
+     */
+    public static function entity_id(): string {
+        $type = (string) get_option( 'rankbix_seo_org_type', '' );
+        if ( '' === $type ) return '';
+        return home_url( 'Person' === $type ? '/#person' : '/#organization' );
+    }
+
+    /** A WordPress user as a Person, with the same @id wherever they appear (article author, founder). */
+    public static function person( int $user_id ): array {
+        $url     = get_author_posts_url( $user_id );
+        $website = (string) get_the_author_meta( 'user_url', $user_id );
+        return [
+            '@type'  => 'Person',
+            '@id'    => $url . '#person',
+            'name'   => get_the_author_meta( 'display_name', $user_id ),
+            'url'    => $url,
+            'sameAs' => $website && untrailingslashit( $website ) !== untrailingslashit( home_url() ) ? [ esc_url_raw( $website ) ] : [],
+        ];
+    }
+
+    /** This page's address for @id values: its canonical URL (so a theme's virtual sub-pages get their own), else the permalink. */
+    public static function page_url(): string {
+        $url = class_exists( 'RankBixSEO_Canonical' ) ? RankBixSEO_Canonical::current_url() : '';
+        return '' !== $url ? $url : (string) get_permalink();
+    }
+
     /** The publisher of articles: the Organization from Settings (name, address, logo) when set, else the site. */
     private static function publisher(): array {
         $publisher = [
             '@type' => 'Organization',
+            '@id'   => 'Organization' === get_option( 'rankbix_seo_org_type', '' ) ? self::entity_id() : '',
             'name'  => get_option( 'rankbix_seo_org_name', '' ) ?: get_bloginfo( 'name' ),
             'url'   => get_option( 'rankbix_seo_org_url', '' ) ?: home_url( '/' ),
         ];
@@ -280,9 +320,12 @@ class RankBixSEO_Schema {
         return [
             '@context'    => 'https://schema.org',
             '@type'       => 'WebPage',
+            '@id'         => self::page_url() . '#webpage',
             'name'        => get_the_title( $post ),
-            'url'         => get_permalink( $post ),
+            'url'         => self::page_url(),
             'description' => RankBixSEO_Meta::instance()->get_description(),
+            'isPartOf'    => [ '@id' => home_url( '/#website' ) ],
+            'about'       => is_front_page() && self::entity_id() ? [ '@id' => self::entity_id() ] : [],
         ];
     }
 
@@ -340,6 +383,7 @@ class RankBixSEO_Schema {
                 '@type'           => 'PostalAddress',
                 'streetAddress'   => get_option( 'rankbix_seo_local_address', '' ),
                 'addressLocality' => get_option( 'rankbix_seo_local_city', '' ),
+                'postalCode'      => trim( (string) get_option( 'rankbix_seo_local_postcode', '' ) ),
                 'addressCountry'  => get_option( 'rankbix_seo_local_country', '' ),
             ],
         ];
@@ -377,11 +421,19 @@ class RankBixSEO_Schema {
         $social   = get_option( 'rankbix_seo_org_social', '' );
 
         $schema = [
-            '@context' => 'https://schema.org',
-            '@type'    => $type,
-            'name'     => $name,
-            'url'      => esc_url( $url ),
+            '@context'      => 'https://schema.org',
+            '@type'         => $type,
+            '@id'           => self::entity_id(),
+            'name'          => $name,
+            'alternateName' => get_option( 'rankbix_seo_org_alt_name', '' ),
+            'url'           => esc_url( $url ),
+            'description'   => get_option( 'rankbix_seo_org_description', '' ),
         ];
+
+        $founder = (int) get_option( 'rankbix_seo_org_founder', 0 );
+        if ( 'Person' !== $type && $founder && get_userdata( $founder ) ) {
+            $schema['founder'] = self::person( $founder );
+        }
 
         if ( $logo_id ) {
             $logo_url = wp_get_attachment_image_url( $logo_id, 'full' );
@@ -413,14 +465,25 @@ class RankBixSEO_Schema {
         // Fall back to meta-box data.
         if ( empty( $items ) ) {
             $items = get_post_meta( $post->ID, '_rankbix_seo_faq', true );
-            if ( empty( $items ) || ! is_array( $items ) ) return null;
             // Meta-box stores ['q','a']; blocks use the same shape after normalisation.
         }
 
+        /**
+         * Filter the FAQ questions of a post before its FAQPage schema is built. Add questions from your theme's
+         * own fields, change or remove some. Return an empty array for no FAQPage on this post.
+         *
+         * @since 1.2.15
+         * @param array<int,array{q:string,a:string}> $items Questions (q) and answers (a). Answers may hold simple HTML.
+         * @param WP_Post                             $post  The post.
+         */
+        $items = apply_filters( 'rankbix_seo_faq_items', is_array( $items ) ? $items : [], $post );
+        if ( empty( $items ) || ! is_array( $items ) ) return null;
+
         $entities = [];
         foreach ( $items as $item ) {
-            $q = trim( $item['q'] ?? '' );
-            $a = trim( $item['a'] ?? '' );
+            if ( ! is_array( $item ) ) continue;
+            $q = trim( (string) ( $item['q'] ?? '' ) );
+            $a = trim( (string) ( $item['a'] ?? '' ) );
             if ( ! $q || ! $a ) continue;
             $entities[] = [
                 '@type'          => 'Question',
@@ -434,6 +497,8 @@ class RankBixSEO_Schema {
         return [
             '@context'   => 'https://schema.org',
             '@type'      => 'FAQPage',
+            '@id'        => self::page_url() . '#faq',
+            'isPartOf'   => [ '@id' => home_url( '/#website' ) ],
             'mainEntity' => $entities,
         ];
     }
@@ -529,7 +594,7 @@ class RankBixSEO_Schema {
             '@context'    => 'https://schema.org',
             '@type'       => 'HowTo',
             'name'        => $title,
-            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true )
+            'description' => RankBixSEO_Meta::own_description( $post )
                           ?: wp_trim_words( RankBixSEO_ContentExtract::get( $post->ID, $post ), 40, '' ),
             'step'        => $step_objs,
         ];
@@ -561,7 +626,7 @@ class RankBixSEO_Schema {
             'author'        => [ '@type' => 'Person', 'name' => $author ],
             'itemReviewed'  => [ '@type' => 'Thing', 'name' => $item ],
             'reviewRating'  => [ '@type' => 'Rating', 'ratingValue' => (float) $rating, 'bestRating' => 5, 'worstRating' => 1 ],
-            'description'   => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: ( RankBixSEO_Meta::content_locked( $post ) ? '' : wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ) ),
+            'description'   => RankBixSEO_Meta::own_description( $post ) ?: ( RankBixSEO_Meta::content_locked( $post ) ? '' : wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ) ),
         ];
     }
 
@@ -579,7 +644,7 @@ class RankBixSEO_Schema {
             '@type'       => 'Product',
             'name'        => get_the_title(),
             'url'         => get_permalink(),
-            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: ( RankBixSEO_Meta::content_locked( $post ) ? '' : wp_trim_words( RankBixSEO_ContentExtract::get( $post->ID, $post ), 40, '' ) ),
+            'description' => RankBixSEO_Meta::own_description( $post ) ?: ( RankBixSEO_Meta::content_locked( $post ) ? '' : wp_trim_words( RankBixSEO_ContentExtract::get( $post->ID, $post ), 40, '' ) ),
         ];
         // The same image as social shares (own social image, featured image, first image, site default).
         // An empty "image" is invalid for Google, so it is left out when there is none.
@@ -665,7 +730,7 @@ class RankBixSEO_Schema {
             '@context'    => 'https://schema.org',
             '@type'       => 'HowTo',
             'name'        => get_the_title(),
-            'description' => get_post_meta( $post->ID, '_rankbix_seo_description', true ) ?: ( RankBixSEO_Meta::content_locked( $post ) ? '' : wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ) ),
+            'description' => RankBixSEO_Meta::own_description( $post ) ?: ( RankBixSEO_Meta::content_locked( $post ) ? '' : wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '' ) ),
             'step'        => $step_objs,
         ];
         if ( $totaltime && preg_match( '/^P[0-9YMWDTHS]+$/', $totaltime ) ) $schema['totalTime'] = $totaltime;

@@ -4,7 +4,7 @@ Tags: seo, ai writer, schema, xml sitemap, redirection
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.14
+Stable tag: 1.2.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -21,7 +21,7 @@ Lightweight SEO with an AI content writer: meta tags, XML sitemaps, schema, redi
 
 [rankbix.com](https://rankbix.com/) | [Features](https://rankbix.com/features/) | [Pricing](https://rankbix.com/pricing/) | [Docs](https://rankbix.com/docs/) | [Support](https://rankbix.com/support/)
 
-https://www.youtube.com/watch?v=Rubuh5cTKt8
+https://www.youtube.com/watch?v=GjpguvBw_40
 
 = Get Every Page Right =
 
@@ -304,6 +304,29 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 
 == Changelog ==
 
+= 1.2.15 =
+
+**New**
+
+* **More developer hooks** - New hooks for developers: rankbix_seo_faq_items adds FAQ questions from your theme's own fields, rankbix_seo_frontend_enabled turns off all Rank Bix head tags on chosen pages, rankbix_seo_sitemap_include_post and rankbix_seo_sitemap_exclude_term_ids leave posts or categories out of the sitemaps, rankbix_seo_redirect and rankbix_seo_before_redirect change or log redirects, and rankbix_seo_meta_saved runs after the SEO box is saved. rankbix_seo_robots_directives now also runs on archives, search and 404 pages. Every hook, with an example, is on the new Developer hooks page at rankbix.com.
+* **Founder, alternate name and description** - The Organization / Person card in Settings > Social has three new optional fields for your schema: another name people know you by, a short description and the founder. The founder links to their author page, and the same person is used as the author of their articles.
+
+**Improvements**
+
+* **Linked schema** - Your Organization, website, pages, articles and FAQs now point to each other with fixed IDs (such as yoursite.com/#organization), so Google sees one brand instead of separate pieces. Pages a theme adds under another page now give their own address.
+* **Sharper share images** - Facebook, LinkedIn and X now get an image at least 1200px wide (it was 1024px) when the upload is big enough.
+* **Template titles shown everywhere** - Posts without their own SEO title or meta description now show the one your Title & Description Templates give them, in grey and marked Auto, in the posts list and the Content Manager (with its length), instead of "Set title". The coverage bars now read "Own SEO title" and "use the template".
+* **No shortcodes in automatic descriptions** - Automatic meta descriptions and %excerpt% no longer contain shortcodes such as [rank_math_html_sitemap], including ones from plugins that are switched off or only load on the front end. A page with too little text of its own (under 50 characters) now gets no automatic description, so search engines write their own snippet, and the SEO box, posts list and Content Manager say so.
+* **Variables readable in empty fields** - Placeholders such as %post_title% no longer lose their underscores (WordPress 7.2).
+* **Variables in descriptions now reach Google filled in** - A meta description with variables, such as %site_name% or %year%, typed in the SEO box or in Settings > General for the homepage, was printed with the variable names in the page, in schema and in the video sitemap. They are now replaced by their values, as titles always were. The homepage Google Preview in Settings now shows exactly what the homepage prints, in the same look as the post editor's Search Preview, and updates as you type, including the separator.
+* **No SEO fields on builder templates** - Elementor Saved Templates and other builder templates (header, footer and popup parts, not pages of their own) no longer get the SEO box, the SEO columns in their list, the SEO Score filter, a Content Manager tab or a row in Settings, even if they were ticked before. Real pages and custom post types are unchanged.
+* **A more honest dashboard** - The big average score at the top of the dashboard is gone. It only covered posts with a focus keyword, often a few out of many, so a high number could look like all was well next to real problems. What to fix next now has the full width, and the average is shown in the With focus keyword tile, with the number of posts it covers.
+* **Postcode in Local Business** - Settings > Local Business has a Postcode / ZIP code field next to City. It is added to the business address in the schema and shown in the Local Business block.
+* **Collapse the Rank Bix menu** - A Collapse menu button at the bottom of the Rank Bix menu shrinks it to icons only, for more room on wide screens such as the Content Manager. Hover or tab to an icon to see its name. It is saved for each user and is never shown on small screens, where the menu is already a bar above the page.
+* **Duplicates show the right score** - A copy made with Duplicate Page now shows the same SEO score in the posts list and the Content Manager as in its SEO box. The score used to be worked out before the image, categories and fields were copied.
+* **No page number on missing pages** - A page past the last one, such as /page/9/ on a blog with five pages, is a 404 page, and its title no longer says "Page 9".
+* **No focus ring after a click** - Rank Bix buttons and links no longer keep WordPress's blue focus ring, or a pressed look, after you click them. Keyboard users still see a clear ring.
+
 = 1.2.14 =
 
 **Improvements**
@@ -430,6 +453,9 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.15 =
+New: linked schema with founder details, sharper share images, template titles shown in the posts list, and variables in descriptions now filled in. Safe to update; your settings are unchanged.
 
 = 1.2.14 =
 New: redirect a page from the SEO box. Every screen now shows the same SEO score, noindexed pages leave the sitemap at once, and other plugins' notices no longer show on Rank Bix screens. Tested with WordPress 7.2. Safe to update; your settings are unchanged.

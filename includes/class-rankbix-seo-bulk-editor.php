@@ -101,7 +101,7 @@ class RankBixSEO_BulkEditor {
         $scores = [];
         $pro    = class_exists( 'RankBixPro_ContentAI' ) ? RankBixPro_ContentAI::instance() : null;
 
-        $enabled_types = get_option( 'rankbix_seo_enabled_post_types' );
+        $enabled_types = RankBixSEO_Indexing::seo_box_post_types();
         foreach ( $rows as $row ) {
             $id = absint( $row['id'] ?? 0 );
             if ( ! $id || ! current_user_can( 'edit_post', $id ) ) {
@@ -172,18 +172,9 @@ class RankBixSEO_BulkEditor {
         $status    = isset( $_GET['post_status'] ) ? sanitize_key( wp_unslash( $_GET['post_status'] ) ) : 'any';
         $seo_state = isset( $_GET['seo_state'] ) ? sanitize_key( wp_unslash( $_GET['seo_state'] ) ) : '';
 
-        $cpts = get_post_types( array( 'public' => true, 'show_ui' => true, 'show_in_nav_menus' => true ), 'objects' );
-        $exclude = array( 'attachment', 'product_variation', 'elementor_library', 'wp_template', 'wp_template_part', 'wp_navigation', 'wp_block', 'bricks_template', 'ct_template', 'fl-builder-template', 'breakdance_template', 'acf-field-group', 'acf-post-type', 'acf-taxonomy', 'acf-ui-options-page', 'jet-popup' );
-        foreach ( $exclude as $excluded_type ) {
-            unset( $cpts[ $excluded_type ] );
-        }
-        $enabled_types = get_option( 'rankbix_seo_enabled_post_types' );
-        $enabled_types = is_array( $enabled_types ) ? $enabled_types : array_values( get_post_types( [ 'public' => true ] ) );
-        foreach ( array_keys( $cpts ) as $pt ) {
-            if ( ! in_array( $pt, $enabled_types, true ) ) {
-                unset( $cpts[ $pt ] );
-            }
-        }
+        // Same post types as the SEO box (never builder templates), and only ones with an edit screen.
+        $cpts = array_intersect_key( RankBixSEO_Indexing::content_post_types(), array_flip( RankBixSEO_Indexing::seo_box_post_types() ) );
+        $cpts = array_filter( $cpts, static function ( $obj ) { return ! empty( $obj->show_ui ); } );
         if ( ! isset( $cpts[ $type ] ) ) {
             $type = 'post';
         }
@@ -293,8 +284,8 @@ class RankBixSEO_BulkEditor {
                 </select>
                 <select name="seo_state">
                     <option value="" <?php selected( $seo_state, '' ); ?>><?php esc_html_e( 'All SEO states', 'rankbix-seo' ); ?></option>
-                    <option value="missing_title" <?php selected( $seo_state, 'missing_title' ); ?>><?php esc_html_e( 'Missing SEO title', 'rankbix-seo' ); ?></option>
-                    <option value="missing_description" <?php selected( $seo_state, 'missing_description' ); ?>><?php esc_html_e( 'Missing meta description', 'rankbix-seo' ); ?></option>
+                    <option value="missing_title" <?php selected( $seo_state, 'missing_title' ); ?>><?php esc_html_e( 'SEO title from template', 'rankbix-seo' ); ?></option>
+                    <option value="missing_description" <?php selected( $seo_state, 'missing_description' ); ?>><?php esc_html_e( 'Description from template', 'rankbix-seo' ); ?></option>
                     <option value="missing_keyword" <?php selected( $seo_state, 'missing_keyword' ); ?>><?php esc_html_e( 'Missing focus keyword', 'rankbix-seo' ); ?></option>
                     <option value="noindexed" <?php selected( $seo_state, 'noindexed' ); ?>><?php esc_html_e( 'Noindexed posts', 'rankbix-seo' ); ?></option>
                 </select>
@@ -326,9 +317,10 @@ class RankBixSEO_BulkEditor {
                         echo esc_html( sprintf( __( 'SEO Coverage: %s', 'rankbix-seo' ), $cov_label ) ); ?></span>
                     <span class="rankbix-seo-small-muted"><?php echo esc_html( number_format_i18n( $cov_total ) ); ?> <?php esc_html_e( 'total posts', 'rankbix-seo' ); ?></span>
                 </div>
+                <p class="rbs-bulk-cov-note"><?php esc_html_e( 'Posts with their own SEO title and description. The rest use your Title & Description Templates, shown in grey below.', 'rankbix-seo' ); ?></p>
                 <div class="rbs-bulk-cov-rows">
                     <div class="rbs-bulk-cov-row">
-                        <span class="rbs-bulk-cov-lbl"><?php esc_html_e( 'SEO Title', 'rankbix-seo' ); ?></span>
+                        <span class="rbs-bulk-cov-lbl"><?php esc_html_e( 'Own SEO title', 'rankbix-seo' ); ?></span>
                         <div class="rbs-bulk-cov-track">
                             <div class="rbs-bulk-cov-fill rbs-bulk-cov-fill--title" style="width:<?php echo esc_attr( $cov_t_pct ); ?>%"></div>
                         </div>
@@ -336,13 +328,13 @@ class RankBixSEO_BulkEditor {
                         <?php if ( $cov_miss_t > 0 ) : ?>
                         <a href="<?php echo esc_url( $cov_base_url . '&seo_state=missing_title' ); ?>" class="rbs-bulk-cov-fix">
                             <?php
-                            /* translators: %s: number of posts missing SEO title */
-                            echo esc_html( sprintf( __( 'Fix %s missing', 'rankbix-seo' ), number_format_i18n( $cov_miss_t ) ) ); ?> &rarr;
+                            /* translators: %s: number of posts without their own SEO title */
+                            echo esc_html( sprintf( __( '%s use the template', 'rankbix-seo' ), number_format_i18n( $cov_miss_t ) ) ); ?> &rarr;
                         </a>
                         <?php endif; ?>
                     </div>
                     <div class="rbs-bulk-cov-row">
-                        <span class="rbs-bulk-cov-lbl"><?php esc_html_e( 'Meta Description', 'rankbix-seo' ); ?></span>
+                        <span class="rbs-bulk-cov-lbl"><?php esc_html_e( 'Own meta description', 'rankbix-seo' ); ?></span>
                         <div class="rbs-bulk-cov-track">
                             <div class="rbs-bulk-cov-fill rbs-bulk-cov-fill--desc" style="width:<?php echo esc_attr( $cov_d_pct ); ?>%"></div>
                         </div>
@@ -350,8 +342,8 @@ class RankBixSEO_BulkEditor {
                         <?php if ( $cov_miss_d > 0 ) : ?>
                         <a href="<?php echo esc_url( $cov_base_url . '&seo_state=missing_description' ); ?>" class="rbs-bulk-cov-fix">
                             <?php
-                            /* translators: %s: number of posts missing meta description */
-                            echo esc_html( sprintf( __( 'Fix %s missing', 'rankbix-seo' ), number_format_i18n( $cov_miss_d ) ) ); ?> &rarr;
+                            /* translators: %s: number of posts without their own meta description */
+                            echo esc_html( sprintf( __( '%s use the template', 'rankbix-seo' ), number_format_i18n( $cov_miss_d ) ) ); ?> &rarr;
                         </a>
                         <?php endif; ?>
                     </div>
@@ -404,6 +396,11 @@ class RankBixSEO_BulkEditor {
                             $score_col = $score >= 70 ? '#27ae60' : ( $score >= 40 ? '#e67e22' : ( $focus_kw ? '#c0392b' : '#787c82' ) );
                             $tl        = mb_strlen( $seo_title );
                             $dl        = mb_strlen( $seo_desc );
+                            // An empty field uses the Title & Description Templates: show that text and its length.
+                            $auto_t    = '' === $seo_title ? RankBixSEO_Meta::auto_title( $p ) : '';
+                            $auto_d    = '' === $seo_desc ? RankBixSEO_Meta::auto_description( $p ) : '';
+                            $atl       = mb_strlen( $auto_t );
+                            $adl       = mb_strlen( $auto_d );
                             ?>
                             <tr data-id="<?php echo esc_attr( (string) $p->ID ); ?>">
                                 <td data-label="Select"><input type="checkbox" class="rankbix-seo-row-check" value="<?php echo esc_attr( (string) $p->ID ); ?>"></td>
@@ -418,21 +415,25 @@ class RankBixSEO_BulkEditor {
                                 <td data-label="SEO Title">
                                     <input type="text" class="rankbix-seo-bulk-input rankbix-seo-title-input <?php echo ( $tl >= 50 && $tl <= 60 ) ? 'good' : ( $tl > 0 ? 'warn' : '' ); ?>"
                                         value="<?php echo esc_attr( $seo_title ); ?>"
-                                        placeholder="<?php echo esc_attr( wp_trim_words( $p->post_title, 10, '' ) ); ?>"
+                                        placeholder="<?php echo esc_attr( '' !== $auto_t ? $auto_t : wp_trim_words( $p->post_title, 10, '' ) ); ?>"
+                                        data-auto-len="<?php echo esc_attr( (string) $atl ); ?>"
                                         data-orig="<?php echo esc_attr( $seo_title ); ?>"
                                         oninput="rmsBulkCount(this,'title',50,60)">
-                                    <div class="rankbix-seo-char-count <?php echo ( $tl >= 50 && $tl <= 60 ) ? 'good' : ( $tl > 60 ? 'bad' : ( $tl > 0 ? 'warn' : '' ) ); ?>">
-                                        <span class="rankbix-seo-cc"><?php echo esc_html( (string) $tl ); ?></span>/60
+                                    <div class="rankbix-seo-char-count <?php echo $tl ? ( ( $tl >= 50 && $tl <= 60 ) ? 'good' : ( $tl > 60 ? 'bad' : 'warn' ) ) : ( $atl ? 'is-auto' : '' ); ?>">
+                                        <span class="rankbix-seo-cc"><?php echo esc_html( (string) ( $tl ?: $atl ) ); ?></span>/60
+                                        <span class="rbs-cc-auto" title="<?php esc_attr_e( 'From your Title & Description Templates', 'rankbix-seo' ); ?>"><?php esc_html_e( 'auto', 'rankbix-seo' ); ?></span>
                                     </div>
                                 </td>
                                 <td data-label="Meta Description">
                                     <textarea class="rankbix-seo-bulk-input rankbix-seo-desc-input <?php echo ( $dl >= 120 && $dl <= 160 ) ? 'good' : ( $dl > 0 ? 'warn' : '' ); ?>"
                                         rows="2"
-                                        placeholder="<?php esc_attr_e( 'Write a meta description…', 'rankbix-seo' ); ?>"
+                                        placeholder="<?php echo esc_attr( '' !== $auto_d ? $auto_d : __( 'No text to build a description from: write one', 'rankbix-seo' ) ); ?>"
+                                        data-auto-len="<?php echo esc_attr( (string) $adl ); ?>"
                                         data-orig="<?php echo esc_attr( $seo_desc ); ?>"
                                         oninput="rmsBulkCount(this,'desc',120,160)"><?php echo esc_textarea( $seo_desc ); ?></textarea>
-                                    <div class="rankbix-seo-char-count <?php echo ( $dl >= 120 && $dl <= 160 ) ? 'good' : ( $dl > 160 ? 'bad' : ( $dl > 0 ? 'warn' : '' ) ); ?>">
-                                        <span class="rankbix-seo-cc"><?php echo esc_html( (string) $dl ); ?></span>/160
+                                    <div class="rankbix-seo-char-count <?php echo $dl ? ( ( $dl >= 120 && $dl <= 160 ) ? 'good' : ( $dl > 160 ? 'bad' : 'warn' ) ) : ( $adl ? 'is-auto' : '' ); ?>">
+                                        <span class="rankbix-seo-cc"><?php echo esc_html( (string) ( $dl ?: $adl ) ); ?></span>/160
+                                        <span class="rbs-cc-auto" title="<?php esc_attr_e( 'From your Title & Description Templates', 'rankbix-seo' ); ?>"><?php esc_html_e( 'auto', 'rankbix-seo' ); ?></span>
                                     </div>
                                 </td>
                                 <td data-label="Focus Keyword">

@@ -532,13 +532,14 @@
         var pt = document.getElementById('rankbix_seo_prev_title');
         var pd = document.getElementById('rankbix_seo_prev_desc');
         if (pt) pt.textContent = tv || d.postTitle;
-        if (pd) pd.textContent = dv;
+        // No description at all (too little text on the page): say what search engines do instead.
+        if (pd) { pd.textContent = dv || d.noAutoDesc || ''; pd.classList.toggle('rbs-serp-desc--none', !dv); }
 
         // Mobile SERP preview
         var mt = document.getElementById('rbs_serp_m_title');
         var md = document.getElementById('rbs_serp_m_desc');
         if (mt) mt.textContent = tv || d.postTitle;
-        if (md) md.textContent = dv;
+        if (md) { md.textContent = dv || d.noAutoDesc || ''; md.classList.toggle('rbs-serp-desc--none', !dv); }
     };
 
     var titleInp = document.getElementById('rankbix_seo_title');

@@ -211,7 +211,8 @@ class RankBixSEO_Blocks {
         if ( $on( 'showName' ) ) {
             $html .= '<p class="rbx-local__name">' . esc_html( $d['name'] ) . '</p>';
         }
-        $lines = array_filter( [ $d['address'], trim( $d['city'] . ( $d['city'] && $d['country'] ? ', ' : '' ) . $d['country'] ) ] );
+        $place = trim( $d['city'] . ' ' . $d['postcode'] ); // "Leamington Spa CV31 2AU"
+        $lines = array_filter( [ $d['address'], trim( $place . ( $place && $d['country'] ? ', ' : '' ) . $d['country'] ) ] );
         if ( $on( 'showAddress' ) && $lines ) {
             $html .= '<address class="rbx-local__address">' . implode( '<br>', array_map( 'esc_html', $lines ) ) . '</address>';
         }
@@ -230,7 +231,7 @@ class RankBixSEO_Blocks {
             $html .= '</ul>';
         }
         if ( $on( 'showMap' ) ) {
-            $query = '' !== $d['lat'] && '' !== $d['lng'] ? $d['lat'] . ',' . $d['lng'] : implode( ', ', array_filter( [ $d['name'], $d['address'], $d['city'], $d['country'] ] ) );
+            $query = '' !== $d['lat'] && '' !== $d['lng'] ? $d['lat'] . ',' . $d['lng'] : implode( ', ', array_filter( [ $d['name'], $d['address'], $d['city'], $d['postcode'], $d['country'] ] ) );
             $html .= '<p class="rbx-local__map"><a href="' . esc_url( 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode( $query ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Get directions', 'rankbix-seo' ) . '</a></p>';
         }
         if ( '' === $html ) return '';
@@ -245,6 +246,7 @@ class RankBixSEO_Blocks {
             'phone'   => trim( (string) get_option( 'rankbix_seo_local_phone', '' ) ),
             'address' => trim( (string) get_option( 'rankbix_seo_local_address', '' ) ),
             'city'    => trim( (string) get_option( 'rankbix_seo_local_city', '' ) ),
+            'postcode' => trim( (string) get_option( 'rankbix_seo_local_postcode', '' ) ),
             'country' => trim( (string) get_option( 'rankbix_seo_local_country', '' ) ),
             'lat'     => trim( (string) get_option( 'rankbix_seo_local_lat', '' ) ),
             'lng'     => trim( (string) get_option( 'rankbix_seo_local_lng', '' ) ),

@@ -110,6 +110,27 @@ final class RankBixSEO_Indexing {
     }
 
     /**
+     * Post types that get the SEO box, the SEO columns in the posts list and the Content Manager: real pages of the
+     * site (content_post_types) that are ticked in Settings. Builder templates such as Elementor's Saved Templates
+     * never get them, even when an older saved list still includes them: they have no page of their own to rank.
+     *
+     * @return string[]
+     */
+    public static function seo_box_post_types(): array {
+        $types = array_keys( self::content_post_types() );
+        $saved = get_option( 'rankbix_seo_enabled_post_types' );
+        if ( is_array( $saved ) ) {
+            $types = array_intersect( $types, array_merge( $saved, [ 'post', 'page' ] ) );
+        }
+        /**
+         * Filter the post types that get the SEO box and the SEO columns.
+         *
+         * @param string[] $types Post type names.
+         */
+        return array_values( array_unique( (array) apply_filters( 'rankbix_seo_box_post_types', array_values( $types ) ) ) );
+    }
+
+    /**
      * Post types counted in SEO scores, the dashboard, the site audit and client reports, so every screen counts the
      * same posts: real pages of the site (content_post_types) that the SEO box is turned on for.
      *

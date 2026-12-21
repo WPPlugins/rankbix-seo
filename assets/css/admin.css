@@ -108,10 +108,71 @@
 .rankbix-seo-nav a:focus-visible { outline: 2px solid var(--wp-rankbix-seo-color); outline-offset: -2px; box-shadow: none; }
 .rankbix-seo-nav a.active       { background: #eff6ff; border-left-color: var(--wp-rankbix-seo-color); color: var(--wp-rankbix-seo-color); font-weight: 600; }
 
+/* Sidebar collapse button, under Documentation (looks like a menu item, like WordPress's "Collapse menu") */
+.rankbix-seo-side-toggle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    margin: 0;
+    padding: 9px 14px 9px 11px;
+    background: none;
+    border: 0;
+    border-left: 3px solid transparent;
+    font: inherit;
+    font-size: 13px;
+    color: #646970;
+    text-align: left;
+    cursor: pointer;
+}
+.rankbix-seo-side-toggle:hover { color: var(--wp-rankbix-seo-color); background: #f0f4ff; }
+.rankbix-seo-side-toggle:hover .rankbix-seo-nav-icon { opacity: 1; }
+.rankbix-seo-side-toggle:focus-visible { outline: 2px solid var(--wp-rankbix-seo-color); outline-offset: -2px; }
+.rankbix-seo-side-arrow { transition: transform .15s; }
+
+/* Collapsed: icons only. Names stay for screen readers and show in a tooltip on hover or keyboard focus.
+   Only on wide screens: below 901px the menu is already a bar above the content. */
+@media (min-width: 901px) {
+    body.rbs-side-folded .rankbix-seo-wrap { grid-template-columns: 56px minmax(0, 1fr); }
+    body.rbs-side-folded .rankbix-seo-sidebar { width: 56px; }
+    body.rbs-side-folded .rankbix-seo-sidebar-brand { justify-content: center; padding: 12px 0; }
+    body.rbs-side-folded .rankbix-seo-sidebar-title,
+    body.rbs-side-folded .rankbix-seo-nav-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    body.rbs-side-folded .rankbix-seo-nav-group { height: 1px; padding: 0; margin: 8px 12px; background: #e5e7eb; font-size: 0; line-height: 0; }
+    body.rbs-side-folded .rankbix-seo-nav a,
+    body.rbs-side-folded .rankbix-seo-nav-docs-link,
+    body.rbs-side-folded .rankbix-seo-side-toggle { position: relative; justify-content: center; gap: 0; padding: 10px 0; }
+    body.rbs-side-folded .rankbix-seo-sidebar .rankbix-seo-nav-icon { width: 18px; height: 18px; }
+    body.rbs-side-folded .rankbix-seo-side-arrow { transform: rotate(180deg); }
+    body.rbs-side-folded .rankbix-seo-sidebar [data-rbs-tip]:hover::after,
+    body.rbs-side-folded .rankbix-seo-sidebar [data-rbs-tip]:focus-visible::after {
+        content: attr(data-rbs-tip);
+        position: absolute;
+        left: calc(100% + 6px);
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 1000;
+        padding: 5px 9px;
+        border-radius: 6px;
+        background: #1d2327;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.3;
+        white-space: nowrap;
+        pointer-events: none;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+    }
+}
+
 /* Badge (used in sidebar brand) */
 .rankbix-seo-badge { background: var(--wp-rankbix-seo-color); color: #fff; font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 10px; letter-spacing: .5px; }
 /* PRO tag style lives in rankbix-admin.css so every screen shares it. */
 .rankbix-seo-badge--free { background: #16a34a; }
+
+/* WordPress puts a blue box-shadow ring on every focused link and button, also after a mouse click.
+   On Rank Bix screens it only shows for keyboard focus (:focus-visible), where it is needed. */
+.rankbix-seo-wrap :is(a, button, [role="button"], summary):focus:not(:focus-visible) { box-shadow: none; outline: none; }
 
 /* Main content area */
 .rankbix-seo-main {
@@ -135,6 +196,9 @@
 /* Dashboard grid */
 .rankbix-seo-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .rankbix-seo-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+/* Two columns of form fields: each column as wide as its fields (500px at most), so the second column sits next
+   to the first instead of half a card away, and rows are spaced by the fields' own margin only. */
+.rankbix-seo-row2--fields { grid-template-columns: repeat(2, minmax(0, 500px)); column-gap: 28px; row-gap: 2px; }
 @media (max-width: 782px) {
      .rankbix-seo-grid-4 { grid-template-columns: 1fr !important; }
     .rankbix-seo-row2, .rankbix-seo-row3 { grid-template-columns: 1fr; }
@@ -305,11 +369,13 @@
     transition: background-color .15s, border-color .15s, color .15s;
 }
 .rankbix-seo-btn:hover,
-.rankbix-seo-btn:focus { background: #eef5ff; border-color: #005fcb; color: #005fcb; }
+.rankbix-seo-btn:focus-visible { background: #eef5ff; border-color: #005fcb; color: #005fcb; }
+.rankbix-seo-btn:focus { outline: none; box-shadow: none; } /* a mouse click leaves no ring and no "pressed" look */
 .rankbix-seo-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(1, 106, 234, .25); }
 .rankbix-seo-btn.rankbix-seo-primary { background: var(--wp-rankbix-seo-color, #016aea); border-color: var(--wp-rankbix-seo-color, #016aea); color: #fff; }
+.rankbix-seo-btn.rankbix-seo-primary:focus { color: #fff; }
 .rankbix-seo-btn.rankbix-seo-primary:hover,
-.rankbix-seo-btn.rankbix-seo-primary:focus { background: #005fcb; border-color: #005fcb; color: #fff; }
+.rankbix-seo-btn.rankbix-seo-primary:focus-visible { background: #005fcb; border-color: #005fcb; color: #fff; }
 .rankbix-seo-btn:disabled,
 .rankbix-seo-btn.disabled,
 .rankbix-seo-btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
@@ -323,6 +389,9 @@
 .rankbix-seo-wrap input[type="file"]::file-selector-button { margin-right: 10px; min-height: 40px; padding: 0 16px; border: 1px solid var(--wp-rankbix-seo-color, #016aea); border-radius: 6px; background: #fff; color: var(--wp-rankbix-seo-color, #016aea); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .rankbix-seo-wrap input[type="file"]::file-selector-button:hover { background: #eef5ff; border-color: #005fcb; color: #005fcb; }
 /* Chrome cut off underscores in single-line fields ("%post_title%" read "%post title%"). */
+/* Placeholders too: Chrome draws them in a box that clips the underscore at normal (1x) resolution (WordPress 7.2). */
+.rankbix-seo-wrap input::placeholder,
+.rankbix-seo-wrap textarea::placeholder { overflow: visible; }
 .rankbix-seo-wrap :is(input[type="text"], input[type="url"], input[type="search"], input[type="email"], input[type="number"], input[type="tel"], input:not([type])) { line-height: 1.5; }
 /* Two-way (or few-way) switch: joined .rankbix-seo-btn buttons, the selected one .rankbix-seo-primary. */
 .rbs-seg { display: inline-flex; flex-wrap: nowrap; }
@@ -1275,12 +1344,18 @@
 /* ── SERP snippet preview (Settings > General) ──────────────────── */
 .rbs-serp-preview-wrap { margin-top: 16px; }
 .rbs-serp-label { font-size: 11px; font-weight: 700; color: #50575e; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 8px; }
-.rbs-serp-preview { background: #fff; border: 1px solid #dfe1e5; border-radius: 8px; padding: 14px 18px; max-width: 600px; font-family: Arial, sans-serif; }
-.rbs-serp-url-bar { font-size: 12px; color: #4d5156; margin-bottom: 2px; }
-.rbs-serp-title { font-size: 18px; color: #1a0dab; line-height: 1.3; margin-bottom: 4px; word-break: break-word; }
-.rbs-serp-title--long { color: #c62828; }
-.rbs-serp-desc { font-size: 13px; color: #4d5156; line-height: 1.58; }
-.rbs-serp-desc--empty { color: #aaa; font-style: italic; }
+/* Same look as the Search Preview in the post editor (meta-box.css), which this screen does not load. */
+.rbs-serp-preview { background: #fff; border: 1px solid #dfe1e5; border-radius: 8px; padding: 14px 16px 12px; max-width: 600px; font-family: arial, sans-serif; }
+.rbs-serp-preview .rbp-serp-url-row { display: flex; align-items: center; gap: 10px; margin-bottom: 5px; }
+.rbs-serp-preview .rbp-serp-favicon { width: 26px; height: 26px; border-radius: 50%; border: 1px solid #dfe1e5; background: #f8f9fa; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+.rbs-serp-preview .rbp-serp-favicon img { width: 16px; height: 16px; display: block; }
+.rbs-serp-preview .rbp-serp-url-info { flex: 1; min-width: 0; line-height: 1.3; }
+.rbs-serp-preview .rbp-serp-site-name { font-size: 14px; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rbs-serp-preview .rbp-serp-breadcrumb { font-size: 12px; color: #4d5156; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rbs-serp-preview .rbp-serp-kebab { color: #70757a; font-size: 20px; line-height: 1; flex-shrink: 0; user-select: none; }
+.rbs-serp-preview .rbp-serp-title { font-size: 20px; line-height: 1.3; color: #1a0dab; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rbs-serp-preview .rbp-serp-desc-row { font-size: 14px; color: #4d5156; line-height: 1.58; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rbs-serp-preview .rbs-serp-desc--none { color: #646970; font-style: italic; }
 
 /* ── Module Manager ──────────────────────────────────────────────────── */
 .rbs-modules-manager-grid {
@@ -1748,7 +1823,7 @@
     .rankbix-seo-muted,
     .rankbix-seo-muted-13,
     .rankbix-seo-empty,
-    .rbs-serp-desc--empty,
+    .rbs-serp-preview .rbs-serp-desc--none,
     .rbx-rtxt-sec-lbl,
     .rbx-rtxt-sec-sub { color: #3c434a; }
     /* Stronger input borders */
@@ -2095,27 +2170,7 @@
 .rbs-tpl-pair .rankbix-seo-field-label-strong + .rbs-tpl-sub { margin-top: 2px; }
 
 /* ── Dashboard: top section (score + what to fix next) ─────────── */
-.rbs-hero { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); padding: 0; overflow: hidden; margin-top: 8px; }
-.rbs-hero-score { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 20px; border-right: 1px solid #e5e7eb; background: linear-gradient(180deg, #f7f9fc, #fff); text-align: center; }
-.rbs-ring { position: relative; width: 152px; height: 152px; }
-.rbs-ring svg { display: block; transform: rotate(-90deg); }
-.rbs-ring-track { fill: none; stroke: #e5e7eb; stroke-width: 12; }
-.rbs-ring-fill { fill: none; stroke-width: 12; stroke-linecap: round; stroke: #94a3b8; }
-.rbs-ring--good .rbs-ring-fill { stroke: #16a34a; }
-.rbs-ring--ok   .rbs-ring-fill { stroke: #d97706; }
-.rbs-ring--poor .rbs-ring-fill { stroke: #dc2626; }
-.rbs-ring-val { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.rbs-ring-num { font-size: 42px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: #1d2327; font-variant-numeric: tabular-nums; }
-.rbs-ring-of { font-size: 11.5px; color: #646970; margin-top: 2px; }
-.rbs-trend { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
-.rbs-trend--up   { background: #e8f6ee; color: #15803d; }
-.rbs-trend--down { background: #fbeaea; color: #b32d2e; }
-.rbs-hero-spark { display: block; max-width: 100%; height: auto; }
-.rbs-spark-area { fill: #016AEA; opacity: .1; }
-.rbs-spark-line { fill: none; stroke: #016AEA; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.rbs-spark-dot  { fill: #016AEA; }
-.rbs-hero-caption { margin: 0; font-size: 12px; color: #646970; line-height: 1.5; }
-.rbs-hero-caption a { white-space: nowrap; }
+.rbs-hero { padding: 0; overflow: hidden; margin-top: 8px; }
 .rbs-hero-fixes { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .rbs-hero-lede { margin: 0 0 2px; font-size: 16px; font-weight: 600; color: #1d2327; line-height: 1.35; }
 .rbs-fix { display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 12px 10px 0; border: 1px solid #eef1f6; border-radius: 10px; background: #fff; transition: border-color .15s, box-shadow .15s; }
@@ -2140,10 +2195,6 @@
 .rbs-review-body p { margin: 0; color: #50575e; font-size: 13px; max-width: 70ch; }
 .rbs-review-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; }
 .rbs-review-help { color: #646970; font-size: 13px; }
-@media (max-width: 960px) {
-    .rbs-hero { grid-template-columns: minmax(0, 1fr); }
-    .rbs-hero-score { border-right: 0; border-bottom: 1px solid #e5e7eb; }
-}
 @media (max-width: 600px) {
     .rbs-fix { grid-template-columns: 4px minmax(0, 1fr); }
     .rbs-fix-cta.rankbix-seo-btn { grid-column: 2; justify-self: start; }
@@ -2157,6 +2208,7 @@
 .rbs-dash-stat-num { font-size: 22px; margin: 0; color: #1d2327; font-variant-numeric: tabular-nums; }
 .rbs-dash-stat--warn .rbs-dash-stat-num { color: #b45309; }
 .rbs-dash-stat-lbl { font-size: 10.5px; }
+.rbs-dash-stat-sub { grid-column: 2; margin-top: 3px; font-size: 12px; color: #646970; line-height: 1.35; } /* the average score, next to the count it covers */
 .rbs-dash-stat--link:hover { transform: none; box-shadow: 0 4px 12px rgba(16, 24, 40, .08); border-color: #c9d7ef; border-left-color: var(--rbs-accent, #016AEA); }
 
 /* ── Dashboard: module status as chips ──────────────────────────── */
@@ -2183,9 +2235,6 @@
 .rbs-cmd .rbs-cmd-empty { color: #646970; justify-content: center; cursor: default; padding: 18px; }
 .rbs-cmd-foot { display: flex; gap: 14px; padding: 8px 14px; border-top: 1px solid #e5e7eb; background: #f7f9fc; color: #646970; font-size: 11.5px; }
 
-@media (prefers-reduced-motion: no-preference) {
-    .rbs-ring-fill { transition: stroke-dashoffset 1s cubic-bezier(.2, .8, .2, 1); }
-}
 .wp-core-ui .rbs-dash-stat { border-top-color: #e5e7eb; }
 
 /* Page header tools: search field and light / dark switch */

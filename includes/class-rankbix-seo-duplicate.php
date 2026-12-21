@@ -232,6 +232,12 @@ class RankBixSEO_Duplicate {
             update_post_meta( $new_post_id, '_rankbix_seo_noindex', '1' );
         }
 
+        // The score saved when the copy was created came before its image, categories and fields were copied:
+        // work it out again from the finished copy, so lists show the same score as the SEO box.
+        if ( class_exists( 'RankBixSEO_Meta' ) ) {
+            RankBixSEO_Meta::refresh_stored_scores( $new_post_id );
+        }
+
         /**
          * Fires after RankBix SEO duplicates a post.
          *

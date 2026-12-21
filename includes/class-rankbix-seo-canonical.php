@@ -65,6 +65,10 @@ class RankBixSEO_Canonical {
     }
 
     public function output_canonical(): void {
+        if ( ! RankBixSEO_Meta::frontend_enabled() ) {
+            rel_canonical(); // WordPress's own canonical, which Rank Bix normally replaces
+            return;
+        }
         $url = self::current_url();
         if ( $url ) {
             echo '<link rel="canonical" href="' . esc_url( $url ) . '">' . "\n";
