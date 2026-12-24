@@ -3137,7 +3137,7 @@ class RankBixSEO_Meta {
                 ?>
                 <div class="rbs-post-redirect-row">
                     <label class="screen-reader-text" for="rankbix_seo_redirect_to"><?php esc_html_e( 'Redirect to', 'rankbix-seo' ); ?></label>
-                    <input type="text" id="rankbix_seo_redirect_to" name="rankbix_seo_redirect_to" value="<?php echo esc_attr( $row ? (string) $row->to_url : '' ); ?>" placeholder="<?php esc_attr_e( '/new-page/ or https://example.com/page/', 'rankbix-seo' ); ?>" autocomplete="off">
+                    <input type="text" id="rankbix_seo_redirect_to" name="rankbix_seo_redirect_to" value="<?php echo esc_attr( $row ? (string) $row->to_url : '' ); ?>" placeholder="<?php /* translators: %s: a full address on this site */ echo esc_attr( sprintf( __( '/new-page/ or %s', 'rankbix-seo' ), home_url( '/page/' ) ) ); ?>" autocomplete="off">
                     <label class="screen-reader-text" for="rankbix_seo_redirect_type"><?php esc_html_e( 'Redirect type', 'rankbix-seo' ); ?></label>
                     <select id="rankbix_seo_redirect_type" name="rankbix_seo_redirect_type">
                         <?php foreach ( $types as $code => $label ) : ?>

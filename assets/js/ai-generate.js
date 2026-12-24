@@ -18,6 +18,13 @@
     }
 
     function $(id) { return document.getElementById(id); }
+
+    // A keyword with more words than this reads like a headline (same limit as the server, KW_MAX_WORDS).
+    var KW_MAX = parseInt(cfg.kwMaxWords, 10) || 5;
+    function tooLong(k) {
+        k = (k || '').trim();
+        return k !== '' && (k.split(/\s+/).length > KW_MAX || k.length > 60);
+    }
     function el(tag, cls, text) {
         var n = document.createElement(tag);
         if (cls) n.className = cls;
@@ -239,6 +246,46 @@
         if (wordsIn) wordsIn.addEventListener('input', updateSummary);
         if (imagesIn) imagesIn.addEventListener('change', updateSummary);
         kw.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); start.click(); } });
+
+        /* Long keyword hint: a headline typed as the keyword fails the title, heading and density checks. */
+        var kwLong = $('rbs-gen-kw-long'), shorten = $('rbs-gen-shorten'), kwChips = $('rbs-gen-kw-chips');
+        function checkLong() {
+            if (!kwLong) return;
+            var long = tooLong(kw.value);
+            kwLong.hidden = !long;
+            if (!long) { kwChips.hidden = true; kwChips.innerHTML = ''; }
+        }
+        if (kwLong) {
+            kw.addEventListener('input', checkLong);
+            shorten.addEventListener('click', function () {
+                var phrase = kw.value.trim();
+                if (!phrase) return;
+                shorten.disabled = true;
+                say(msg, t.shortening);
+                post('keywords', { keyword: phrase }).then(function (list) {
+                    say(msg, '');
+                    kwChips.innerHTML = '';
+                    list.forEach(function (x) {
+                        var b = el('button', 'rbs-title-chip', x);
+                        b.type = 'button';
+                        b.setAttribute('role', 'option');
+                        b.setAttribute('aria-selected', 'false');
+                        b.addEventListener('click', function () {
+                            // Keep what they wrote: the long text becomes the title, unless they already chose one.
+                            var moved = !title.value.trim();
+                            if (moved) title.value = phrase;
+                            kw.value = x;
+                            checkLong();
+                            say(msg, moved ? t.kwMoved : '', moved ? 'ok' : '');
+                            kw.focus();
+                        });
+                        kwChips.appendChild(b);
+                    });
+                    kwChips.hidden = false;
+                }).catch(function (e) { say(msg, e.message, 'err'); }).then(function () { shorten.disabled = false; });
+            });
+            checkLong();
+        }
         updateSummary();
 
         var qAdd = $('rbs-q-add');
@@ -269,7 +316,15 @@
     var qLines = $('rbs-q-lines'), qCost = $('rbs-q-cost');
     if (qLines && qCost) {
         var updateCost = function () {
-            var n = qLines.value.split(/\r?\n/).filter(function (l) { return l.split('|')[0].trim(); }).length;
+            var lines = qLines.value.split(/\r?\n/).filter(function (l) { return l.split('|')[0].trim(); });
+            var n = lines.length;
+            var qLong = $('rbs-q-long');
+            if (qLong) {
+                var bad = [];
+                qLines.value.split(/\r?\n/).forEach(function (l, i) { if (tooLong(l.split('|')[0])) bad.push(i + 1); }); // real line numbers, blank lines included
+                qLong.hidden = !bad.length;
+                qLong.textContent = bad.length ? t.qLong.replace('%s', bad.slice(0, 10).join(', ') + (bad.length > 10 ? '…' : '')) : '';
+            }
             n = Math.min(n, 50);
             if (!n) { qCost.textContent = ''; if ($('rbs-q-dates')) $('rbs-q-dates').textContent = ''; return; }
             var imgs = ($('rbs-gen-images') && $('rbs-gen-images').checked ? (parseInt(cfg.perPost, 10) || 0) : 0) * n;

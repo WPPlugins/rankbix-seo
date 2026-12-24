@@ -113,7 +113,7 @@ class RankBixSEO_LLMsTxt {
         }
         WP_Filesystem();
         global $wp_filesystem;
-        $wp_filesystem->put_contents( ABSPATH . 'llms.txt', html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ), FS_CHMOD_FILE );
+        $wp_filesystem->put_contents( ABSPATH . 'llms.txt', rankbix_seo_public_urls( html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ), FS_CHMOD_FILE );
         update_option( self::OPTION_URL, home_url(), false );
     }
 
@@ -157,7 +157,7 @@ class RankBixSEO_LLMsTxt {
         header( 'X-Robots-Tag: noindex' );
         header( 'Cache-Control: public, max-age=3600' );
         $content = get_option( self::OPTION_CONTENT, '' ) ?: $this->default_content();
-        echo html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text response; entities decoded intentionally
+        echo rankbix_seo_public_urls( html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text response; entities decoded intentionally
         exit;
     }
 

@@ -95,7 +95,7 @@
 
                     '<div class="rbx-field-group">' +
                         '<label class="rbx-label" for="rbx-el-canonical">Canonical URL</label>' +
-                        '<input id="rbx-el-canonical" type="url" class="rbx-el-input" data-key="canonical" placeholder="https://example.com/page/">' +
+                        '<input id="rbx-el-canonical" type="url" class="rbx-el-input" data-key="canonical" placeholder="' + window.location.origin + '/page/">' +
                     '</div>' +
 
                     '<div class="rbx-section-hd">Robots</div>' +

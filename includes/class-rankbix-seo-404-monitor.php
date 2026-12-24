@@ -39,6 +39,14 @@ class RankBixSEO_404Monitor {
     }
 
     public function log_404(): void {
+        self::log_request();
+    }
+
+    /**
+     * Logs the current request when it is a 404: its address (REQUEST_URI) and referrer. Static so the Headless SEO
+     * endpoint can log a 404 a separate front end reports, with the query set up as that visit.
+     */
+    public static function log_request(): void {
         if ( ! is_404() ) return;
 
         global $wpdb;

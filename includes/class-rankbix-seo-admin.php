@@ -33,6 +33,7 @@ class RankBixSEO_Admin {
         add_action( 'admin_menu',            [ $this, 'add_menu' ] );
         add_action( 'admin_menu',            [ $this, 'reorder_menu' ], 9999 );
         add_action( 'admin_init',            [ $this, 'register_settings' ] );
+        add_action( 'update_option_rankbix_seo_modules', [ __CLASS__, 'headless_switched' ], 10, 2 ); // every way of saving the module switches
         add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
         add_action( 'wp_ajax_rankbix_seo_save_ai_model', [ $this, 'ajax_save_ai_model' ] );
         add_filter( 'plugin_action_links_' . RANKBIX_SEO_BASENAME, [ $this, 'plugin_links' ] );
@@ -50,8 +51,6 @@ class RankBixSEO_Admin {
         add_action( 'admin_post_rankbix_seo_review',             [ $this, 'handle_review' ] );
         add_action( 'admin_post_rankbix_seo_404_redirect',       [ $this, 'handle_404_redirect' ] );
         add_action( 'wp_ajax_rankbix_seo_onboarding_step_done', [ $this, 'ajax_onboarding_step_done' ] );
-        add_action( 'wp_ajax_rankbix_seo_tour_done',            [ $this, 'ajax_tour_done' ] );
-        add_action( 'rankbix_seo_page_intro_actions',            [ $this, 'render_tour_button' ] );
         add_action( 'rankbix_seo_page_intro_actions',            [ $this, 'render_head_tools' ], 5 );
         add_filter( 'admin_body_class',                          [ $this, 'body_class' ] );
         add_action( 'wp_ajax_rankbix_seo_set_theme',             [ $this, 'ajax_set_theme' ] );
@@ -94,13 +93,6 @@ class RankBixSEO_Admin {
         $steps   = (array) get_option( 'rankbix_seo_onboarding_steps', [] );
         $steps[] = $step;
         update_option( 'rankbix_seo_onboarding_steps', array_unique( $steps ), false );
-        wp_send_json_success();
-    }
-
-    public function ajax_tour_done(): void {
-        check_ajax_referer( 'rankbix_seo_tour', 'nonce' );
-        if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Unauthorized', 403 );
-        update_user_meta( get_current_user_id(), 'rankbix_seo_tour_done', 1 );
         wp_send_json_success();
     }
 
@@ -289,42 +281,6 @@ class RankBixSEO_Admin {
          *                     s (1 for a menu screen, which WordPress 6.9+ already lists in its own palette).
          */
         return (array) apply_filters( 'rankbix_seo_command_items', $items );
-    }
-
-    public function render_tour_button( string $active ): void {
-        if ( 'rankbix-seo' !== $active ) return;
-        echo '<button type="button" class="rankbix-seo-btn rbs-tour-launch" data-rbs-tour-start>';
-        echo '<svg class="rbs-tour-launch-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.75" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 5.5v5l4-2.5-4-2.5z" fill="currentColor"/></svg>';
-        echo esc_html__( 'Quick tour', 'rankbix-seo' );
-        echo '</button>';
-    }
-
-    private static function nav_target( string $slug ): string {
-        return '.rankbix-seo-nav a[href$="page=' . $slug . '"]';
-    }
-
-    private function tour_steps(): array {
-        return [
-            [
-                'title' => __( 'Welcome to Rank Bix SEO', 'rankbix-seo' ),
-                'text'  => __( 'A 15-second look at where to start. You can replay this any time from the Quick tour button.', 'rankbix-seo' ),
-            ],
-            [
-                'target' => '#rbs-ob-card',
-                'title'  => __( 'Start with this checklist', 'rankbix-seo' ),
-                'text'   => __( 'These are the few things every new site needs. Click "Show me" on any step and we will take you to the exact setting.', 'rankbix-seo' ),
-            ],
-            [
-                'target' => self::nav_target( 'rankbix-seo-modules' ),
-                'title'  => __( 'Turn features on or off', 'rankbix-seo' ),
-                'text'   => __( 'Redirections, 404 Monitor, Cookie Bar and more are switched on here. Anything you turn off disappears from this menu.', 'rankbix-seo' ),
-            ],
-            [
-                'target' => self::nav_target( 'rankbix-seo-settings' ),
-                'title'  => __( 'Site-wide settings', 'rankbix-seo' ),
-                'text'   => __( 'Title templates, social images, sitemaps and robots.txt. Individual posts have their own SEO box in the editor.', 'rankbix-seo' ),
-            ],
-        ];
     }
 
     /** Link that opens the right screen and highlights the field ("Show me" guide). */
@@ -1072,6 +1028,7 @@ class RankBixSEO_Admin {
         // options (AI keys and models, sending content to AI, deleting data on uninstall) stay administrator-only:
         // for anyone else their saved values are kept whatever the form sends.
         add_filter( 'option_page_capability_rankbix_seo_group', static fn() => rankbix_seo_cap( 'settings' ) );
+        add_filter( 'allowed_options', [ __CLASS__, 'keep_unshown_options' ], PHP_INT_MAX );
         if ( ! current_user_can( 'manage_options' ) ) {
             $admin_only = [ RankBixSEO_AI_Client::CUSTOM_URL_OPTION, 'rankbix_seo_ai_send_content', 'rankbix_seo_delete_on_uninstall' ];
             foreach ( RankBixSEO_AI_Client::providers() as $slug => $ai ) {
@@ -1278,17 +1235,10 @@ class RankBixSEO_Admin {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only UI hint, validated against a fixed allowlist
         $guide_key = isset( $_GET['rbs_guide'] ) ? sanitize_key( wp_unslash( $_GET['rbs_guide'] ) ) : '';
         $page_slug = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        // "Show me" guides from the Getting Started checklist (the dashboard Quick tour was removed: the setup wizard covers it).
         $tour_cfg  = null;
-        if ( current_user_can( 'manage_options' ) ) {
-            if ( 'toplevel_page_rankbix-seo' === $hook ) {
-                $tour_cfg = [
-                    'nonce' => wp_create_nonce( 'rankbix_seo_tour' ),
-                    'done'  => (bool) get_user_meta( get_current_user_id(), 'rankbix_seo_tour_done', true ),
-                    'steps' => $this->tour_steps(),
-                ];
-            } elseif ( $guide_key && ( $guide = $this->guide( $guide_key, $page_slug ) ) ) {
-                $tour_cfg = [ 'guide' => $guide ];
-            }
+        if ( current_user_can( 'manage_options' ) && $guide_key && ( $guide = $this->guide( $guide_key, $page_slug ) ) ) {
+            $tour_cfg = [ 'guide' => $guide ];
         }
         if ( $tour_cfg ) {
             wp_enqueue_script( 'rankbix-seo-tour', RANKBIX_SEO_URL . 'assets/js/tour.js', [ 'rankbix-seo-admin' ], RANKBIX_SEO_VERSION . '.' . (int) filemtime( RANKBIX_SEO_DIR . 'assets/js/tour.js' ), true );
@@ -1297,10 +1247,8 @@ class RankBixSEO_Admin {
                 'i18n'    => [
                     /* translators: 1: current step number, 2: total steps */
                     'of'     => __( '%1$d of %2$d', 'rankbix-seo' ),
-                    'start'  => __( 'Start tour', 'rankbix-seo' ),
                     'next'   => __( 'Next', 'rankbix-seo' ),
                     'back'   => __( 'Back', 'rankbix-seo' ),
-                    'skip'   => __( 'Skip tour', 'rankbix-seo' ),
                     'finish' => __( 'Finish', 'rankbix-seo' ),
                     'gotit'  => __( 'Got it', 'rankbix-seo' ),
                     'close'  => __( 'Close', 'rankbix-seo' ),
@@ -1308,6 +1256,14 @@ class RankBixSEO_Admin {
             ] );
         }
 
+        if ( 'rank-bix-seo_page_rankbix-seo-modules' === $hook ) {
+            // Toast text for the module switches (free and Pro Features pages).
+            wp_localize_script( 'rankbix-seo-admin', 'rankbixSeoModulesL10n', [
+                'enabled'  => __( 'Enabled successfully', 'rankbix-seo' ),
+                'disabled' => __( 'Disabled successfully', 'rankbix-seo' ),
+                'failed'   => __( 'Could not save. Please try again.', 'rankbix-seo' ),
+            ] );
+        }
         if ( in_array( $hook, [ 'rank-bix-seo_page_rankbix-seo-modules', 'rank-bix-seo_page_rankbix-seo-settings' ], true ) && ! class_exists( 'RankBixPro_Loader' ) ) {
             wp_localize_script( 'rankbix-seo-admin', 'rankbixFreeModules', [
                 'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
@@ -1946,8 +1902,8 @@ class RankBixSEO_Admin {
                 <div class="rbs-dash-stat-lbl"><?php esc_html_e( 'With focus keyword', 'rankbix-seo' ); ?></div>
                 <?php if ( null !== ( $health['avg'] ?? null ) && (int) ( $health['scored'] ?? 0 ) > 0 ) : ?>
                 <div class="rbs-dash-stat-sub"><?php
-                    /* translators: 1: average SEO score, 2: number of items it is the average of */
-                    echo esc_html( sprintf( _n( 'Average score %1$s/100 for this %2$s item', 'Average score %1$s/100 for these %2$s items', (int) $health['scored'], 'rankbix-seo' ), number_format_i18n( (int) $health['avg'] ), number_format_i18n( (int) $health['scored'] ) ) );
+                    /* translators: %s: average SEO score of the items counted above */
+                    echo esc_html( sprintf( __( 'Average score %s/100', 'rankbix-seo' ), number_format_i18n( (int) $health['avg'] ) ) );
                 ?></div>
                 <?php endif; ?>
             </div>
@@ -1988,11 +1944,21 @@ class RankBixSEO_Admin {
             foreach ( [
                 'yoast'    => [ '_yoast_wpseo_title',    'Yoast SEO'      ],
                 'rankmath' => [ 'rank_math_title',        'Rank Math'      ],
-                'aioseo'   => [ '_aioseop_title',         'All in One SEO' ],
+                'aioseo'   => [ '',                       'All in One SEO' ], // AIOSEO 4 keeps its data in its own table
                 'seopress' => [ '_seopress_titles_title', 'SEOPress'       ],
             ] as $ob_slug => [ $ob_key, $ob_label ] ) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-                if ( $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->postmeta} WHERE meta_key=%s LIMIT 1", $ob_key ) ) ) {
+                if ( 'aioseo' === $ob_slug ) {
+                    // The importer reads AIOSEO 4's aioseo_posts table; the old _aioseop_title meta is AIOSEO 3 only.
+                    $ob_table = $wpdb->prefix . 'aioseo_posts';
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                    $ob_found = $ob_table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $ob_table ) ) )
+                        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name built from the prefix
+                        && $wpdb->get_var( 'SELECT id FROM `' . esc_sql( $ob_table ) . "` WHERE title <> '' OR description <> '' LIMIT 1" );
+                } else {
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                    $ob_found = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$wpdb->postmeta} WHERE meta_key=%s LIMIT 1", $ob_key ) );
+                }
+                if ( $ob_found ) {
                     $ob_source = $ob_slug; $ob_source_label = $ob_label; break;
                 }
             }
@@ -2364,6 +2330,7 @@ class RankBixSEO_Admin {
             'header_footer'    => [ 'label' => 'Header & Footer',   'icon' => 'header-footer' ],
             'cookiebar'        => [ 'label' => 'Cookie Bar',         'icon' => 'cookie'        ],
             'ai_content'       => [ 'label' => 'AI Content',         'icon' => 'ai', 'default' => false ],
+            'headless'         => [ 'label' => 'Headless SEO',       'icon' => 'advanced', 'default' => false ],
         ];
         ?>
         <div class="rankbix-seo-card rbs-dash-modules-card">
@@ -2437,6 +2404,40 @@ class RankBixSEO_Admin {
     // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 
 
+    /**
+     * Prints the Settings form's fields, then a hidden list of the options they belong to. options.php empties
+     * every option of the group that the form does not send, so an option with no field on the page (the homepage
+     * title on a site with a static front page, a field another module hides) was wiped on every save.
+     * keep_unshown_options() uses the list to save only the options the form showed.
+     *
+     * @param string $html The fields, already escaped where they were made.
+     */
+    private static function echo_with_field_list( string $html ): void {
+        echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the form's own fields, escaped where they were made
+        preg_match_all( '/\sname=["\']?([A-Za-z0-9_\-]+)/', $html, $m ); // WordPress's own dropdowns write name='...'
+        $names = array_values( array_unique( $m[1] ) );
+        echo '<input type="hidden" name="rankbix_seo_form_fields" value="' . esc_attr( implode( ',', $names ) ) . '">';
+    }
+
+    /**
+     * Leaves out of the save every option of the Settings group that the form did not show (see echo_with_field_list()).
+     * A form sent without the list (an old open tab) saves as before.
+     *
+     * @param array $allowed Options each settings group may save.
+     */
+    public static function keep_unshown_options( $allowed ) {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- options.php checked the settings nonce before this filter runs; this only narrows what it saves
+        if ( ! is_array( $allowed ) || empty( $allowed['rankbix_seo_group'] ) || ! isset( $_POST['option_page'], $_POST['rankbix_seo_form_fields'] )
+            || 'rankbix_seo_group' !== sanitize_key( wp_unslash( $_POST['option_page'] ) ) ) {
+            return $allowed;
+        }
+        $shown = array_filter( array_map( 'sanitize_key', explode( ',', sanitize_text_field( wp_unslash( $_POST['rankbix_seo_form_fields'] ) ) ) ) );
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+        if ( ! $shown ) return $allowed;
+        $allowed['rankbix_seo_group'] = array_values( array_intersect( $allowed['rankbix_seo_group'], $shown ) );
+        return $allowed;
+    }
+
     // phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- All echo calls in this template use esc_html/esc_attr/esc_url; PHPCS cannot statically trace delegated helpers
     public function render_settings_page(): void {
         if ( ! rankbix_seo_can( 'settings' ) ) return;
@@ -2448,6 +2449,7 @@ class RankBixSEO_Admin {
         </div>
         <form method="post" action="options.php" novalidate>
             <?php settings_fields( 'rankbix_seo_group' ); ?>
+            <?php ob_start(); ?>
             <?php $this->render_tab_general(); ?>
             <?php $this->render_tab_social(); ?>
             <?php $this->render_tab_local(); ?>
@@ -2456,6 +2458,7 @@ class RankBixSEO_Admin {
             <?php $this->render_tab_advanced(); ?>
             <?php $this->render_tab_robots(); ?>
             <?php if ( $is_admin ) $this->render_tab_tools(); ?>
+            <?php self::echo_with_field_list( (string) ob_get_clean() ); ?>
             <div class="rbs-settings-save-bar">
                 <span class="rbs-save-bar-hint"><?php esc_html_e( 'Changes apply to all tabs', 'rankbix-seo' ); ?></span>
                 <button type="submit" name="submit" id="submit" class="rankbix-seo-btn rankbix-seo-primary"><?php esc_html_e( 'Save Settings', 'rankbix-seo' ); ?></button>
@@ -3081,6 +3084,7 @@ class RankBixSEO_Admin {
                     <label class="rankbix-seo-check-row"><input type="hidden" name="rankbix_seo_rss_source_link" value="0"><input type="checkbox" name="rankbix_seo_rss_source_link" value="1" <?php checked( get_option( 'rankbix_seo_rss_source_link', 0 ), '1' ); ?>> <?php esc_html_e( 'Add "The post ... appeared first on ..." with links to the end of each RSS item', 'rankbix-seo' ); ?></label>
                 </div>
             </div>
+            <?php if ( rankbix_seo_module( 'headless', false ) ) RankBixSEO_Headless::render_card(); ?>
         </div>
         <?php
     }
@@ -4191,10 +4195,10 @@ class RankBixSEO_Admin {
                 <?php if ($edit): ?><input type="hidden" name="redirect_id" value="<?php echo (int)$edit->id; ?>"><?php endif; ?>
                 <div class="rankbix-seo-grid-4">
                     <div class="rankbix-seo-field rankbix-seo-full"><label>From URL <span style="color:#999;font-weight:400">(e.g. /old-page/)</span></label>
-                        <input type="text" name="from_url" required placeholder="/old-page/ or https://example.com/old-page/" value="<?php echo $edit ? esc_attr( $edit->from_url ) : esc_attr( $prefill_from ); ?>">
+                        <input type="text" name="from_url" required placeholder="<?php /* translators: %s: a full address on this site */ echo esc_attr( sprintf( __( '/old-page/ or %s', 'rankbix-seo' ), home_url( '/old-page/' ) ) ); ?>" value="<?php echo $edit ? esc_attr( $edit->from_url ) : esc_attr( $prefill_from ); ?>">
                     </div>
                     <div class="rankbix-seo-field rankbix-seo-full" id="rbs-redir-to-wrap"><label>To URL <span style="color:#999;font-weight:400">(relative or absolute, not needed for 410)</span></label>
-                        <input type="text" name="to_url" placeholder="/new-page/ or https://external.com/page/" value="<?php echo $edit ? esc_attr( $edit->to_url ) : ''; ?>">
+                        <input type="text" name="to_url" placeholder="<?php esc_attr_e( '/new-page/ or a full web address on another site', 'rankbix-seo' ); ?>" value="<?php echo $edit ? esc_attr( $edit->to_url ) : ''; ?>">
                     </div>
                     <div class="rankbix-seo-field"><label>Type</label>
                         <select name="redirect_type" class="rankbix-seo-select" id="rbs-redir-type">
@@ -5128,14 +5132,21 @@ class RankBixSEO_Admin {
         return $idx;
     }
 
-    public function handle_redirects(): void {
+    /**
+     * The redirect a request address matches, worked out the same way a visit does, without sending anyone or
+     * counting a hit. Used by handle_redirects() and by the Headless SEO endpoint, which asks on a visitor's behalf.
+     *
+     * @param string $request_uri Path with optional query string, as in REQUEST_URI (it may include a subfolder install's base path).
+     * @return array{row:object,path:string}|null The matched redirect row and the site-relative path that matched.
+     */
+    public static function match_redirect( string $request_uri ): ?array {
         global $wpdb;
 
         // Turning the Redirections module off stops all redirects, not only the admin screens.
-        if ( ! rankbix_seo_module( 'redirections' ) ) return;
+        if ( ! rankbix_seo_module( 'redirections' ) ) return null;
         // Fast guard using an option flag set at activation  -  avoids a DB query on every page load.
-        if ( ! get_option( 'rankbix_seo_redirects_table_ready', false ) ) return;
-        if ( 0 === self::enabled_redirect_count() ) return;
+        if ( ! get_option( 'rankbix_seo_redirects_table_ready', false ) ) return null;
+        if ( 0 === self::enabled_redirect_count() ) return null;
 
         $table = $wpdb->prefix . 'rankbix_seo_redirects';
 
@@ -5143,9 +5154,6 @@ class RankBixSEO_Admin {
         // On subdirectory installs (e.g. localhost/mysite/) REQUEST_URI gives
         // /mysite/old-page/ but we store /old-page/  -  so we strip the base path.
         $home_path = wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ?? '/'; // e.g. '/mysite/'
-        $request_uri = isset( $_SERVER['REQUEST_URI'] )
-            ? wp_unslash( $_SERVER['REQUEST_URI'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed to wp_parse_url(), never output
-            : '/';
         $raw_path  = wp_parse_url( $request_uri, PHP_URL_PATH ) ?? '/';
 
         // Remove the home base path prefix so the remaining path is site-relative.
@@ -5183,23 +5191,16 @@ class RankBixSEO_Admin {
         if ( ! $redirect ) {
             $redirect = apply_filters( 'rankbix_seo_redirect_match_fallback', null, $path );
         }
-        if ( ! $redirect ) return;
+        return $redirect ? [ 'row' => $redirect, 'path' => $path ] : null;
+    }
 
-        // Admin debug mode: visit ?rankbix_seo_debug_redirect=1 to see match info instead of redirecting.
-        // phpcs:disable WordPress.Security.NonceVerification.Recommended
-        if ( isset( $_GET['rankbix_seo_debug_redirect'] ) && current_user_can( 'manage_options' ) ) {
-        // phpcs:enable WordPress.Security.NonceVerification.Recommended
-            wp_die(
-                '<h2>rankbix-seo Redirect Debug</h2>'
-                . '<p><strong>Matched path:</strong> ' . esc_html( $path ) . '</p>'
-                . '<p><strong>From:</strong> ' . esc_html( $redirect->from_url ) . '</p>'
-                . '<p><strong>To:</strong> ' . esc_html( $redirect->to_url ) . '</p>'
-                . '<p><strong>Type:</strong> ' . (int) $redirect->redirect_type . '</p>'
-                . '<p><strong>Enabled:</strong> ' . (int) $redirect->enabled . '</p>',
-                'rankbix-seo Redirect Debug'
-            );
-        }
-
+    /**
+     * Where a matched redirect sends the visitor, after the rankbix_seo_redirect filter: the destination with the
+     * request's query string, and the status. Null when the filter cancels it.
+     *
+     * @return array{url:string,status:int}|null
+     */
+    public static function redirect_target( object $redirect, string $path, string $request_uri ): ?array {
         $to = preg_match( '#^https?://#i', $redirect->to_url )
             ? $redirect->to_url
             : home_url( '/' . ltrim( $redirect->to_url, '/' ) );
@@ -5223,20 +5224,58 @@ class RankBixSEO_Admin {
          * @param string                       $path     The requested path, e.g. "/old-page/".
          */
         $target = apply_filters( 'rankbix_seo_redirect', [ 'url' => $to, 'status' => (int) $redirect->redirect_type ], $redirect, $path );
-        if ( ! is_array( $target ) || empty( $target['url'] ) ) return;
+        if ( ! is_array( $target ) || empty( $target['url'] ) ) return null;
         $to     = esc_url_raw( (string) $target['url'] );
         $status = (int) ( $target['status'] ?? $redirect->redirect_type );
         if ( ! in_array( $status, [ 301, 302, 303, 307, 308, 410 ], true ) ) $status = 301;
-        if ( '' === $to ) return;
+        if ( '' === $to ) return null;
+        return [ 'url' => $to, 'status' => $status ];
+    }
 
+    /** Adds one to a redirect's hit count. */
+    public static function count_redirect_hit( int $id ): void {
+        global $wpdb;
+        $table = $wpdb->prefix . 'rankbix_seo_redirects';
         // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is $wpdb->prefix + hardcoded string, not user input
         $wpdb->query(
             $wpdb->prepare(
                 "UPDATE {$table} SET hit_count = hit_count + 1 WHERE id = %d",
-                $redirect->id
+                $id
             )
         );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+    }
+
+    public function handle_redirects(): void {
+        $request_uri = isset( $_SERVER['REQUEST_URI'] )
+            ? wp_unslash( $_SERVER['REQUEST_URI'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed to wp_parse_url(), never output
+            : '/';
+        $match = self::match_redirect( $request_uri );
+        if ( ! $match ) return;
+        $redirect = $match['row'];
+        $path     = $match['path'];
+
+        // Admin debug mode: visit ?rankbix_seo_debug_redirect=1 to see match info instead of redirecting.
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended
+        if ( isset( $_GET['rankbix_seo_debug_redirect'] ) && current_user_can( 'manage_options' ) ) {
+        // phpcs:enable WordPress.Security.NonceVerification.Recommended
+            wp_die(
+                '<h2>rankbix-seo Redirect Debug</h2>'
+                . '<p><strong>Matched path:</strong> ' . esc_html( $path ) . '</p>'
+                . '<p><strong>From:</strong> ' . esc_html( $redirect->from_url ) . '</p>'
+                . '<p><strong>To:</strong> ' . esc_html( $redirect->to_url ) . '</p>'
+                . '<p><strong>Type:</strong> ' . (int) $redirect->redirect_type . '</p>'
+                . '<p><strong>Enabled:</strong> ' . (int) $redirect->enabled . '</p>',
+                'rankbix-seo Redirect Debug'
+            );
+        }
+
+        $target = self::redirect_target( $redirect, $path, $request_uri );
+        if ( ! $target ) return;
+        $to     = $target['url'];
+        $status = $target['status'];
+
+        self::count_redirect_hit( (int) $redirect->id );
 
         // 410 Gone  -  signal that the resource is permanently removed; no redirect.
         if ( 410 === $status ) {
@@ -5383,7 +5422,7 @@ class RankBixSEO_Admin {
     }
 
     public function sanitize_free_modules( $input ): array {
-        $known    = [ 'sitemap', 'breadcrumbs', 'redirections', 'indexnow', 'llmstxt', '404_monitor', 'broken_links', 'duplicate', 'toc', 'robots', 'image_audit', 'header_footer', 'cookiebar', 'ai_content' ];
+        $known    = [ 'sitemap', 'breadcrumbs', 'redirections', 'indexnow', 'llmstxt', '404_monitor', 'broken_links', 'duplicate', 'toc', 'robots', 'image_audit', 'header_footer', 'cookiebar', 'ai_content', 'headless' ];
         $current  = (array) get_option( 'rankbix_seo_modules', [] );
         foreach ( $known as $slug ) {
             $current[ $slug ] = ! empty( $input[ $slug ] ) ? 1 : 0;
@@ -5391,43 +5430,42 @@ class RankBixSEO_Admin {
         return $current;
     }
 
+    /**
+     * The llms.txt file on disk holds page addresses, written with front-end addresses while Headless SEO is on.
+     * Write it again when that module is switched on or off, so it never keeps the other module state's addresses.
+     *
+     * @param mixed $old Previous rankbix_seo_modules value.
+     * @param mixed $new New value.
+     */
+    public static function headless_switched( $old, $new ): void {
+        $was = is_array( $old ) && ! empty( $old['headless'] );
+        $now = is_array( $new ) && ! empty( $new['headless'] );
+        if ( $was === $now || ! is_array( $new ) || empty( $new['llmstxt'] ) || ! class_exists( 'RankBixSEO_LLMsTxt' ) ) return;
+        // This request loaded with the old state: hook the address change in or out for this one write.
+        $hook = [ 'RankBixSEO_Headless', 'to_frontend' ];
+        if ( $now ) add_filter( 'rankbix_seo_public_urls', $hook ); else remove_filter( 'rankbix_seo_public_urls', $hook );
+        RankBixSEO_LLMsTxt::write_file();
+    }
+
     public function ajax_toggle_free_module(): void {
         check_ajax_referer( 'rankbix_seo_modules', 'nonce' );
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_send_json_error( 'Unauthorized', 403 );
         }
-        $slug  = sanitize_key( wp_unslash( $_POST['slug'] ?? '' ) );
-        $value = ! empty( $_POST['enabled'] ) ? 1 : 0;
-        $known = [ 'sitemap', 'breadcrumbs', 'redirections', 'indexnow', 'llmstxt', '404_monitor', 'broken_links', 'duplicate', 'toc', 'robots', 'image_audit', 'header_footer' ];
-        if ( ! in_array( $slug, $known, true ) ) {
+        $slug = sanitize_key( wp_unslash( $_POST['slug'] ?? '' ) );
+        if ( ! in_array( $slug, array_column( self::free_modules(), 0 ), true ) ) {
             wp_send_json_error( 'Unknown module' );
-            return;
         }
-        $mods          = (array) get_option( 'rankbix_seo_modules', [] );
-        $mods[ $slug ] = $value;
-        update_option( 'rankbix_seo_modules', $mods );
-
-        // Keep legacy per-feature options in sync so any direct get_option() calls
-        // that pre-date the rankbix_seo_modules system always see the correct state.
-        $legacy_map = [
-            'sitemap'          => 'rankbix_seo_sitemap_enabled',
-            'indexnow'         => 'rankbix_seo_indexnow_enabled',
-            'llmstxt'          => 'rankbix_seo_llmstxt_enabled',
-            '404_monitor'      => 'rankbix_seo_404_monitor_enabled',
-            'broken_links'     => 'rankbix_seo_broken_links_enabled',
-            'duplicate'        => 'rankbix_seo_duplicate_enabled',
-        ];
-        if ( isset( $legacy_map[ $slug ] ) ) {
-            update_option( $legacy_map[ $slug ], $value );
-        }
-
+        self::save_modules( [ $slug => ! empty( $_POST['enabled'] ) ] );
         wp_send_json_success();
     }
 
-    public function render_free_modules_page(): void {
-        self::header( 'rankbix-seo-modules', __( 'Features', 'rankbix-seo' ), __( 'Enable or disable modules to customise your setup.', 'rankbix-seo' ) );
-
-        $modules = [
+    /**
+     * The free modules: [ slug, default-on, label, description, configure URL ('' = no link), button label ].
+     * Shared by the Features screen and the setup wizard, so both show and save the same list.
+     */
+    public static function free_modules(): array {
+        return [
             // [ slug, default-on, label, description, configure-url ('' = no link), btn-label (default 'Configure') ]
             [ 'sitemap',       true,  __( 'XML Sitemap', 'rankbix-seo' ),          __( 'Generate an XML sitemap index with sub-sitemaps per post type.', 'rankbix-seo' ),                                            admin_url( 'admin.php?page=rankbix-seo-settings#sitemap' )      ],
             [ 'redirections',  true,  __( 'Redirections', 'rankbix-seo' ),         __( 'Manage 301/302 URL redirects with import/export and hit counts.', 'rankbix-seo' ),                                          admin_url( 'admin.php?page=rankbix-seo-redirections' ),          __( 'Manage', 'rankbix-seo' ) ],
@@ -5443,7 +5481,47 @@ class RankBixSEO_Admin {
             [ 'header_footer', true,  __( 'Header & Footer', 'rankbix-seo' ),     __( 'Inject scripts, styles, and tracking codes into the head, body, or footer of every page.', 'rankbix-seo' ),                admin_url( 'admin.php?page=rankbix-seo-header-footer' ),         __( 'Manage', 'rankbix-seo' ) ],
             [ 'cookiebar',     false, __( 'Cookie Bar', 'rankbix-seo' ),          __( 'Cookie consent banner with Google Consent Mode v2 and Matomo. Holds Header & Footer scripts (and any script handles you list) until the visitor accepts, and lets visitors change or withdraw consent later.', 'rankbix-seo' ), admin_url( 'admin.php?page=rankbix-seo-cookie-bar' ),            __( 'Configure', 'rankbix-seo' ) ],
             [ 'ai_content',    false, __( 'AI Content', 'rankbix-seo' ),          __( 'Write SEO-ready draft posts with your own AI key, one at a time or on a schedule, with step-by-step logs.', 'rankbix-seo' ), admin_url( 'admin.php?page=rankbix-seo-ai-content' ), __( 'Configure', 'rankbix-seo' ) ],
+            [ 'headless',      false, __( 'Headless SEO', 'rankbix-seo' ),        __( 'Send SEO tags, schema and redirects to a separate front end (Next.js, Nuxt, Astro) through the REST API and WPGraphQL, with page addresses on the front end.', 'rankbix-seo' ), admin_url( 'admin.php?page=rankbix-seo-settings#advanced' ), __( 'Configure', 'rankbix-seo' ) ],
         ];
+    }
+
+    /**
+     * Switch modules on or off. Every known module keeps its current state unless it is in $changes, because
+     * the free Features form saves the whole list at once (a missing module would be switched off).
+     *
+     * @param array<string, bool|int> $changes slug => on/off.
+     */
+    public static function save_modules( array $changes ): void {
+        $mods = (array) get_option( 'rankbix_seo_modules', [] );
+        foreach ( self::free_modules() as $module ) {
+            if ( ! array_key_exists( $module[0], $mods ) ) {
+                $mods[ $module[0] ] = rankbix_seo_module( $module[0], $module[1] ) ? 1 : 0;
+            }
+        }
+        foreach ( $changes as $slug => $value ) {
+            $mods[ sanitize_key( (string) $slug ) ] = $value ? 1 : 0;
+        }
+        update_option( 'rankbix_seo_modules', $mods );
+        // Older code reads these per-feature options directly: keep them in step, as the module switches do.
+        $legacy_map = [
+            'sitemap'      => 'rankbix_seo_sitemap_enabled',
+            'indexnow'     => 'rankbix_seo_indexnow_enabled',
+            'llmstxt'      => 'rankbix_seo_llmstxt_enabled',
+            '404_monitor'  => 'rankbix_seo_404_monitor_enabled',
+            'broken_links' => 'rankbix_seo_broken_links_enabled',
+            'duplicate'    => 'rankbix_seo_duplicate_enabled',
+        ];
+        foreach ( $legacy_map as $slug => $opt ) {
+            if ( array_key_exists( $slug, $changes ) ) {
+                update_option( $opt, $changes[ $slug ] ? 1 : 0 );
+            }
+        }
+    }
+
+    public function render_free_modules_page(): void {
+        self::header( 'rankbix-seo-modules', __( 'Features', 'rankbix-seo' ), __( 'Enable or disable modules to customise your setup.', 'rankbix-seo' ) );
+
+        $modules = self::free_modules();
         ?>
         <p class="rbs-features-always-on"><?php esc_html_e( 'Always active (core): Meta Title &amp; Description, Open Graph, Schema / JSON-LD, Image SEO, Bulk SEO Editor.', 'rankbix-seo' ); ?></p>
         <form method="post" action="options.php">

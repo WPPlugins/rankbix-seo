@@ -200,8 +200,10 @@ class RankBixSEO_IndexNow {
         if ( ! $urls ) return 0;
         if ( ! self::can_submit() ) return $wait ? 'private' : 0;
 
+        // With a separate front end (Headless SEO) the addresses, host and key file are the front end's.
+        $urls = array_map( static fn( $u ) => rankbix_seo_public_urls( (string) $u ), $urls );
         $key  = $this->get_key();
-        $host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+        $host = (string) wp_parse_url( rankbix_seo_public_urls( home_url( '/' ) ), PHP_URL_HOST );
 
         $res = wp_remote_post( 'https://api.indexnow.org/indexnow', [
             'timeout'  => $wait ? 15 : 5,
@@ -210,7 +212,7 @@ class RankBixSEO_IndexNow {
             'body'     => wp_json_encode( [
                 'host'        => $host,
                 'key'         => $key,
-                'keyLocation' => home_url( "/{$key}.txt" ),
+                'keyLocation' => rankbix_seo_public_urls( home_url( "/{$key}.txt" ) ),
                 'urlList'     => $urls,
             ] ),
         ] );

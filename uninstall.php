@@ -175,6 +175,8 @@ $rankbix_seo_all_options = array(
     'rankbix_seo_serp_preview_device',
     // v1.1.1+ additions
     'rankbix_seo_onboarding_dismissed',
+    'rankbix_seo_setup_pending',
+    'rankbix_seo_setup_done',
     'rankbix_seo_version',
     'rankbix_seo_delete_on_uninstall',
     'rankbix_seo_enabled_post_types',

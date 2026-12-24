@@ -65,7 +65,7 @@ class RankBixSEO_NewsSitemap {
             $kw      = get_post_meta( $post->ID, '_rankbix_seo_focus_keyword', true );
 
             echo "  <url>\n";
-            echo '    <loc>' . esc_url( get_permalink( $post ) ) . "</loc>\n";
+            echo '    <loc>' . esc_url( rankbix_seo_public_urls( (string) get_permalink( $post ) ) ) . "</loc>\n";
             echo "    <news:news>\n";
             echo "      <news:publication>\n";
             echo '        <news:name>' . esc_xml( $site_name ) . "</news:name>\n";

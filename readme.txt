@@ -4,7 +4,7 @@ Tags: seo, ai writer, schema, xml sitemap, redirection
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.15
+Stable tag: 1.2.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Domain Path: /languages
@@ -41,6 +41,7 @@ https://www.youtube.com/watch?v=GjpguvBw_40
 * IndexNow: Bing, Yandex and other search engines are told when a page is published, updated or removed, plus bulk submit from the posts list
 * Noindex rules for search results, author and date archives, whole post types or taxonomies, and thin content under a word count you choose
 * Robots.txt editor with a URL tester, and llms.txt for AI crawlers
+* Headless SEO: SEO tags, schema, redirects and sitemaps for a Next.js, Nuxt or Astro front end, through the REST API and WPGraphQL
 
 = Schema (Structured Data) =
 
@@ -213,6 +214,10 @@ Yes. The SEO meta box appears on any post or page regardless of which builder yo
 
 IndexNow lets you notify Bing and other participating search engines the moment a page is published or updated, rather than waiting for them to crawl it on their schedule. It is optional but recommended. Enable it in **Rank Bix SEO → SEO Tools → IndexNow**.
 
+= Does it work with headless WordPress and Next.js? =
+
+Yes. Switch on **Headless SEO** in **Features**, then enter your front end's address in Settings > Advanced. One REST API request gives each page its title, description, canonical, Open Graph, schema, robots tag, redirect and status, including a ready-made Next.js metadata object. Sitemaps, robots.txt and canonical tags then point at your front end, and WPGraphQL gets the same fields. It is free, and the guide with Next.js examples is at https://rankbix.com/docs/headless-seo/.
+
 = What is LLMs.txt and do I need it? =
 
 LLMs.txt is an optional, proposed file that describes your site to AI agents. It has no effect on rankings: Google has said it does not use llms.txt. It is off by default on new sites; turn it on in **Features** if you want to offer one. Blocking or allowing AI crawlers is done in robots.txt, in Settings > Robots & Indexing.
@@ -303,6 +308,23 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 14. Duplicate Page settings: who can copy, which post types, where the link appears, and what is copied.
 
 == Changelog ==
+
+= 1.2.16 =
+
+**New**
+
+* **Setup wizard** - The first time Rank Bix is installed, a short setup wizard opens: move your settings from another SEO plugin, set the homepage title and description, choose what to keep out of search results, verify your site with Google and Bing, and optionally add an AI key. Click any step at the top to go back. It can be skipped and opened again from the dashboard.
+* **Headless SEO** - A new module, off by default, for sites that use WordPress only as the back end and show pages with Next.js, Nuxt, Astro or another front end. Enter your front-end address in Settings > Advanced and Rank Bix gives the front end everything it needs: the full head (title, meta, canonical, Open Graph and schema) for any address through the REST API, plus a ready-made Next.js metadata object, redirects and 410s, 404 logging and the site's robots.txt. Posts and terms get rankbix_head fields, and WPGraphQL gets a rankbixSeo field. Canonical links, sitemaps, robots.txt, llms.txt and IndexNow then use the front-end address, while images and files stay on WordPress. Visitors who open a WordPress page can be sent to the front end with a 301. The guide is at rankbix.com/docs/headless-seo/.
+* **Switch modules on and off at once** - The switches on the Features screen now turn a module on or off straight away, without saving or reloading the page, and the Rank Bix menu updates to match.
+
+**Improvements**
+
+* **Settings no longer emptied on save** - Saving the Settings screen emptied options that had no field on it, such as the homepage title and description on a site with a static front page. Only the fields the screen shows are saved now.
+* **Simpler start** - The Quick tour is gone. The "Show me" guides on each screen still work.
+* **Tidier header and dashboard** - The search box, light/dark switch and setup button at the top of each screen are now all the same height, and the dashboard number cards line up and keep the same height.
+* **Your own address in hints** - Example hints in fields now show your own site address instead of example.com.
+* **Focus keyword too long** - The AI Writer now says when a focus keyword is too long to rank for and suggests three shorter ones.
+* **Importer** - All in One SEO 4 is now detected correctly when moving your settings.
 
 = 1.2.15 =
 
@@ -410,49 +432,12 @@ Yes. Rank Bix SEO is compatible with WPML and Polylang. Each language version of
 * Settings tabs stay on one row (they scroll sideways on small screens), the template help is shorter, and the SEO box explains Cornerstone and noindex, with noindex highlighted while it is on.
 * Dark mode: drop-down menus show their arrow again.
 
-= 1.2.9 =
-
-**Improvements**
-
-* **robots.txt editor** - Edit the whole robots.txt in one box, like other SEO plugins, instead of only adding rules under a locked block. Leave it empty for the WordPress default, or use Reset to WordPress default. Rules you saved before are kept and shown in the editor. A What search engines see now preview shows the real file, a Sitemap line you type yourself is not added twice, rules are saved exactly as typed (codes such as %3F are kept), and Sitemap lines are kept together.
-* **Readability for every language** - The reading-ease score is now worked out from your paragraphs only (not headings, tables or code), counts syllables more accurately and splits sentences correctly between blocks. Text in Hindi, Arabic and other non-English languages gets a LIX score instead of the English-only Flesch score. The score shows how many words and sentences it measured, and long sentences are listed longest first with their word count.
-* **Page builder content** - Pages built with Kirki, Breakdance, Oxygen 6, Brizy, Thrive Architect, Zion or Themify are now read for the SEO score and analysis, so their words, headings, links and images count. The published page is read once and kept until the page changes, never while a visitor loads it.
-* **The same numbers everywhere** - The dashboard, the score breakdown and the WordPress dashboard widget count the same posts: published, not password protected, real pages of your site. Builder templates such as Elementor, Kirki, Oxygen and Divi templates are never counted, and posts without a focus keyword show as No score yet instead of lowering the average.
-* **Sitemaps in the browser** - Chrome and Edge are removing XSLT (Chrome 158, November 2026), which sitemap pages use to show their table; Chrome already shows a warning bar about it on every plugin's sitemaps. Rank Bix keeps the same table with links while the browser supports XSLT, and then falls back to a styled table instead of raw XML. The news sitemap gets the same look, and Back to Sitemap Index now works for sites in a subfolder. Search engines read the XML as before.
-* **Page numbers in titles** - Page 2 onwards of a blog, category or other list now gets "Page 2 of 5" in its title, so Search Console no longer reports duplicate titles. Use the new %page% variable to place it yourself; importing from Yoast or Rank Math keeps their page variable.
-* **Schema for every page type** - Custom post types (recipes, guides, portfolios and so on) now get WebPage schema, and the blog page gets breadcrumbs. Articles name your Organization, with its logo, as the publisher when it is set in Settings.
-* **Redirects keep tracking tags** - A visit to an old address such as /old-page/?utm_source=news keeps its utm_ and other parameters at the new address, so campaign tracking is not lost. Addresses with accents or other non-English letters match whether they are typed or copied from the address bar, in any letter case.
-* **Google Consent Mode on by default** - New sites now start with Google Consent Mode v2 switched on, so Google tags added anywhere (Tag Manager, Site Kit, page builder code) wait for consent. The setting now explains what happens when it is off. Existing settings are not changed.
-* **WooCommerce product schema** - The GTIN, MPN and condition you enter in the SEO box are now added to the Product schema.
-
-**Fixes**
-
-* Titles and descriptions showed "&ndash;" instead of the dash when the title separator was saved as an HTML code. Separators, apostrophes and other characters now show correctly in the editor, the search preview and schema.
-* JSON-LD schema showed codes such as &#8217; in titles. Schema now uses readable text.
-* LLMs.txt content saved a quote line ("> ...") as "&gt; ...". It is now saved as plain text.
-* Saving the settings while the robots.txt module was off removed your custom robots.txt rules. They are now kept.
-* WooCommerce products showed the Brand field twice in the SEO box, and a change in one could be lost.
-* The blog page (Settings > Reading > Posts page) used the homepage title and description. It now uses its own page's SEO title, description and noindex setting.
-* Page 2 of a static front page pointed its canonical to an address that does not exist (/2/ instead of /page/2/).
-* The Search Snippet Controls in Settings only reached archive pages. They now apply to posts and pages too; a post's own Max Snippet or nosnippet still wins.
-* 404 pages now carry noindex, like other SEO plugins.
-* Password protected posts: while a post is locked, its content is no longer used for the automatic meta description, schema or social image.
-* Schema no longer contains empty values (such as an empty description or phone number), which Search Console reports as errors.
-* Local Business and Pro Locations without a street or city are left out instead of output as an invalid LocalBusiness. The blog page no longer repeats the homepage's WebSite and Organization schema.
-* Product schema reads prices such as "1,299.00", "12,50" or "0" correctly ("1,299.00" was read as 1), and a Product with no price or rating is no longer output.
-* Redirections: a source typed without the first slash (old-page) was saved as a redirect from the homepage, and a destination typed the same way pointed to a broken address. Both are now saved as site paths, and a destination starting with www. becomes a link to that site.
-* Redirections: importing a CSV no longer removes %C3%A9 style codes from addresses.
-* Breadcrumbs: page 2 onwards of a category or other archive now ends with "Page 2", with the archive linking back to page 1, and a private or draft parent page is no longer shown as a link visitors cannot open.
-* Cookie Bar: the consent cookie is now marked Secure on https sites.
-* Header & Footer: on themes that do not call wp_body_open(), the "after <body>" code was never printed. It now goes into the footer instead. The Google Consent Mode defaults now come first in the page head, before any Header & Footer code.
-* IndexNow: nothing is sent from a site that is not public (Settings > Reading) or is a local or development copy, so staging addresses never reach Bing and Yandex. The bulk action says why.
-* News sitemap: the title is now the article headline (a custom SEO title could show its %variables%), titles and the site name are written as valid XML (an &nbsp; in a title broke the file), and Chinese sites get zh-cn or zh-tw as Google requires. Image titles in the XML sitemap are written as valid XML too.
-* Keyword density now finds keywords written in non-Latin scripts.
-
-
 For the full changelog see [rankbix.com/changelog/](https://rankbix.com/changelog/).
 
 == Upgrade Notice ==
+
+= 1.2.16 =
+New: a setup wizard, a Headless SEO module for Next.js and other front ends, and module switches that work without reloading. Saving Settings no longer empties fields that are not on the screen. Safe to update; your settings are unchanged.
 
 = 1.2.15 =
 New: linked schema with founder details, sharper share images, template titles shown in the posts list, and variables in descriptions now filled in. Safe to update; your settings are unchanged.

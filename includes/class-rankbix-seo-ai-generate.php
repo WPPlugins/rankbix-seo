@@ -10,9 +10,11 @@ class RankBixSEO_AI_Generate {
     const MAX_ACTIVE = 100;
     const MAX_BULK   = 50;
     const PER_PAGE   = 20;
+    /** A focus keyword longer than this reads like a headline: the composer and queue suggest a shorter one. */
+    const KW_MAX_WORDS = 5;
 
     public function __construct() {
-        foreach ( [ 'create', 'queue', 'step', 'log', 'cancel', 'retry', 'delete', 'titles', 'runqueue' ] as $a ) {
+        foreach ( [ 'create', 'queue', 'step', 'log', 'cancel', 'retry', 'delete', 'titles', 'keywords', 'runqueue' ] as $a ) {
             add_action( 'wp_ajax_rankbix_seo_ai_job_' . $a, [ $this, 'ajax_' . $a ] );
         }
         add_action( RankBixSEO_AI_Jobs::CRON_HOOK, [ 'RankBixSEO_AI_Jobs', 'run_queue' ] );
@@ -32,6 +34,7 @@ class RankBixSEO_AI_Generate {
             'historyUrl' => admin_url( 'admin.php?page=' . RankBixSEO_AI_Content::PAGE . '&tab=history' ),
             'perPost'    => self::images_per_post(),
             'dailyLimit' => RankBixSEO_AI_Jobs::daily_limit(),
+            'kwMaxWords' => self::KW_MAX_WORDS,
             'i18n'       => [
                 'starting'   => __( 'Starting…', 'rankbix-seo' ),
                 'done'       => __( 'Draft ready', 'rankbix-seo' ),
@@ -40,6 +43,10 @@ class RankBixSEO_AI_Generate {
                 'offline'    => __( 'Lost connection to the server. The job keeps running in the background; check History & logs.', 'rankbix-seo' ),
                 'needKw'     => __( 'Enter a focus keyword first.', 'rankbix-seo' ),
                 'suggesting' => __( 'Thinking of titles…', 'rankbix-seo' ),
+                'shortening' => __( 'Thinking of short keywords…', 'rankbix-seo' ),
+                'kwMoved'    => __( 'Your long text is now the title.', 'rankbix-seo' ),
+                /* translators: %s: line numbers, e.g. "2, 5" */
+                'qLong'      => __( 'Line %s: the keyword looks like a headline. Put a short keyword first, then | and the title, e.g. "start a blog | How to Start a Blog in 2027".', 'rankbix-seo' ),
                 'error'      => __( 'Something went wrong. Please try again.', 'rankbix-seo' ),
                 'confirmDel' => __( 'Delete this log entry? The generated post, if any, is kept.', 'rankbix-seo' ),
                 'score'      => __( 'SEO score', 'rankbix-seo' ),
@@ -245,6 +252,30 @@ class RankBixSEO_AI_Generate {
         $titles ? wp_send_json_success( $titles ) : wp_send_json_error( __( 'The AI did not return any titles. Please try again.', 'rankbix-seo' ) );
     }
 
+    /** Short focus keywords (2 to 5 words) for a phrase that is too long to rank for, e.g. a whole headline. */
+    public function ajax_keywords(): void {
+        self::check();
+        $phrase = sanitize_text_field( wp_unslash( $_POST['keyword'] ?? '' ) );
+        if ( '' === $phrase ) wp_send_json_error( __( 'Enter a focus keyword first.', 'rankbix-seo' ) );
+        $s        = RankBixSEO_AI_Content::get_settings();
+        $provider = RankBixSEO_AI_Content::text_provider( $s );
+        if ( '' === $provider ) wp_send_json_error( __( 'No AI provider is set up. Add an API key in Settings > Tools first.', 'rankbix-seo' ) );
+
+        $prompt = RankBixSEO_AI_Content::brief( $s, '', $phrase )
+            . sprintf( "\n\n\"%s\" is too long to use as a focus keyword. Suggest 3 different short focus keywords in %s for an article about it: 2 to 5 words each, the phrase someone would actually type into Google. Reply with JSON only: {\"keywords\": [\"...\"]}", $phrase, $s['language'] );
+        $raw = RankBixSEO_AI_Client::text( $provider, $prompt, [ 'json' => true, 'max_tokens' => 300, 'fallback' => true, 'timeout' => 45 ] );
+        if ( is_wp_error( $raw ) ) wp_send_json_error( $raw->get_error_message() );
+
+        $list = RankBixSEO_AI_Client::parse_json( $raw )['keywords'] ?? [];
+        $list = array_map( 'sanitize_text_field', array_map( 'strval', array_filter( (array) $list, 'is_scalar' ) ) );
+        // Keep the promise of "short": drop anything the AI returned that is still too long.
+        $list = array_filter( $list, static function ( $k ) {
+            return '' !== $k && count( preg_split( '/\s+/u', trim( $k ) ) ) <= self::KW_MAX_WORDS;
+        } );
+        $list = array_slice( array_values( array_unique( $list ) ), 0, 3 );
+        $list ? wp_send_json_success( $list ) : wp_send_json_error( __( 'The AI did not return any short keywords. Please try again.', 'rankbix-seo' ) );
+    }
+
     /* ---- Screens ---------------------------------------------------- */
 
     /** "This post will..." lines. Pro adds its own (internal links, publishing) through the filter. */
@@ -314,6 +345,12 @@ class RankBixSEO_AI_Generate {
                     <button type="button" class="rankbix-seo-btn rankbix-seo-primary rbs-composer-go" id="rbs-gen-start"><?php echo self::icon( 'spark' ); ?><span><?php esc_html_e( 'Generate', 'rankbix-seo' ); ?></span></button>
                 </div>
                 <p class="rbs-composer-help" id="rbs-gen-kw-help"><?php esc_html_e( 'The phrase you want to rank for. The draft is saved to Posts with its SEO title, description, focus keyword and FAQ schema filled in.', 'rankbix-seo' ); ?></p>
+                <div class="rbs-kw-long" id="rbs-gen-kw-long" role="status" hidden>
+                    <p><strong><?php esc_html_e( 'This looks like a headline, not a keyword.', 'rankbix-seo' ); ?></strong>
+                    <?php esc_html_e( 'Long keywords are rarely searched word for word, and the draft cannot fit them into the SEO title and headings, so those checks fail. Use the short phrase someone would type into Google.', 'rankbix-seo' ); ?></p>
+                    <button type="button" class="rankbix-seo-btn" id="rbs-gen-shorten"><?php echo self::icon( 'spark' ); ?><span><?php esc_html_e( 'Suggest short keywords', 'rankbix-seo' ); ?></span></button>
+                    <div id="rbs-gen-kw-chips" class="rbs-title-chips" role="listbox" aria-label="<?php esc_attr_e( 'Short keyword ideas', 'rankbix-seo' ); ?>" hidden></div>
+                </div>
 
                 <div class="rbs-composer-title">
                     <label class="screen-reader-text" for="rbs-gen-title"><?php esc_html_e( 'Title (optional)', 'rankbix-seo' ); ?></label>
@@ -403,6 +440,7 @@ class RankBixSEO_AI_Generate {
                 /* translators: %d: maximum lines */
                 echo esc_html( sprintf( __( 'Format: focus keyword | optional title. Up to %d lines. Category, length and images use the options above.', 'rankbix-seo' ), self::MAX_BULK ) );
             ?></p>
+            <p class="rbs-kw-long rbs-kw-long--queue" id="rbs-q-long" role="status" hidden></p>
             <div class="rbs-queue-bar">
                 <label class="rbs-opt-chip">
                     <span class="rbs-opt-chip-label"><?php esc_html_e( 'Start', 'rankbix-seo' ); ?></span>

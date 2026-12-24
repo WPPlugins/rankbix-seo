@@ -210,7 +210,7 @@ class RankBixSEO_Sitemap {
             header( 'Content-Type: application/xml; charset=UTF-8' );
             header( 'X-Robots-Tag: noindex' );
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            echo $this->inject_stylesheet_pi( $this->build_index_xml() );
+            echo rankbix_seo_public_urls( $this->inject_stylesheet_pi( $this->build_index_xml() ) );
             exit;
         }
 
@@ -249,7 +249,7 @@ class RankBixSEO_Sitemap {
             header( 'Content-Type: application/xml; charset=UTF-8' );
             header( 'X-Robots-Tag: noindex' );
             // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-            echo $this->inject_stylesheet_pi( $xml );
+            echo rankbix_seo_public_urls( $this->inject_stylesheet_pi( $xml ) );
             exit;
         }
 

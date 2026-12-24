@@ -1,4 +1,4 @@
-/* Rank Bix SEO - dashboard quick tour and "Show me" guides */
+/* Rank Bix SEO - "Show me" guides (open a screen and point at the right field) */
 (function () {
     var cfg = window.rankbixSeoTour;
     if (!cfg || !cfg.i18n) return;
@@ -9,10 +9,9 @@
 
     var steps = [];
     var idx = 0;
-    var mode = 'tour';
+    var mode = 'guide';
     var els = null;
     var lastFocus = null;
-    var saved = false;
     var raf = 0;
 
     function visible(node) {
@@ -40,11 +39,6 @@
             var node = find(s);
             if (node) anchored.push({ s: s, el: node });
         });
-        if (mode === 'tour') {
-            anchored.sort(function (a, b) {
-                return a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
-            });
-        }
         return intro.concat(anchored);
     }
 
@@ -78,7 +72,7 @@
 
         var foot = el('div', 'rbs-tour-foot');
         var count = el('span', 'rbs-tour-count');
-        var skip = el('button', 'rbs-tour-skip', cfg.i18n.skip);
+        var skip = el('button', 'rbs-tour-skip', cfg.i18n.close);
         skip.type = 'button';
         var nav = el('div', 'rbs-tour-nav');
         var back = el('button', 'rankbix-seo-btn rbs-tour-back', cfg.i18n.back);
@@ -184,7 +178,7 @@
         els.count.textContent = steps.length > 1 ? cfg.i18n.of.replace('%1$d', idx + 1).replace('%2$d', steps.length) : '';
         els.back.hidden = idx === 0;
         els.skip.hidden = last || mode === 'guide';
-        els.next.textContent = last ? (mode === 'guide' ? cfg.i18n.gotit : cfg.i18n.finish) : (idx === 0 && mode === 'tour' ? cfg.i18n.start : cfg.i18n.next);
+        els.next.textContent = last ? (mode === 'guide' ? cfg.i18n.gotit : cfg.i18n.finish) : cfg.i18n.next;
 
         if (step.el) {
             var r = step.el.getBoundingClientRect();
@@ -216,7 +210,7 @@
     function start(which) {
         if (els) return;
         mode = which;
-        var defs = mode === 'guide' ? cfg.guide.steps : cfg.steps;
+        var defs = cfg.guide.steps;
         if (!defs || !defs.length) return;
         if (mode === 'guide' && cfg.guide.tab && window.rmsTab) {
             var btn = document.querySelector('.rankbix-seo-tab[data-tab="' + cfg.guide.tab + '"]');
@@ -257,7 +251,6 @@
             return;
         }
         if (lastFocus && lastFocus.focus) lastFocus.focus();
-        markDone();
     }
 
     function clearGuideParam() {
@@ -268,25 +261,8 @@
         history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     }
 
-    function markDone() {
-        if (saved || cfg.done) return;
-        saved = true;
-        var fd = new FormData();
-        fd.append('action', 'rankbix_seo_tour_done');
-        fd.append('nonce', cfg.nonce);
-        fetch(cfg.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: fd }).catch(function () {});
-    }
-
-    document.addEventListener('click', function (e) {
-        var t = e.target.closest && e.target.closest('[data-rbs-tour-start]');
-        if (!t) return;
-        e.preventDefault();
-        start('tour');
-    });
-
     function boot() {
         if (cfg.guide) start('guide');
-        else if (cfg.steps && !cfg.done) start('tour');
     }
     if (document.readyState === 'complete') setTimeout(boot, 400);
     else window.addEventListener('load', function () { setTimeout(boot, 400); });

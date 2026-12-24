@@ -30,7 +30,7 @@ final class RankBixSEO_Settings_Transfer {
     public static function transferable( string $name ): bool {
         if ( ! preg_match( '/^rankbix_(seo|pro)_[a-z0-9_-]+$/', $name ) ) return false;
         $skip = '/(_key$|license|token|secret|password|oauth|^rankbix_pro_gsc_|_results$|_history$|_snapshot$|_last$|_last_checked$'
-              . '|_ready$|_version$|_db$|_db_v\d+$|_v\d*$|missing_options|onboarding|tour_|pa_last|_scan|_queue|_cache|_detected$)/'; // _detected: this site's cookie scan
+              . '|_ready$|_version$|_db$|_db_v\d+$|_v\d*$|missing_options|onboarding|setup_|tour_|pa_last|_scan|_queue|_cache|_detected$)/'; // _detected: this site's cookie scan
         $skip_names = [
             'rankbix_seo_og_default_image',    // media ID, different on every site
             'rankbix_seo_org_logo',            // media ID

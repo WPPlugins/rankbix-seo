@@ -124,4 +124,132 @@
         document.getElementById('rankbix_seo_org_logo_preview').innerHTML = '<span class="desc">No logo set</span>';
     };
 
+    /* ---------------------------------------------------------------
+     * Features page: switch a module on or off without reloading the page.
+     * After the save, the page is fetched again in the background and the menus (WordPress sidebar, the plugin
+     * menu, the toolbar) and the module cards are swapped for the fresh copy, so a new menu item shows up and a
+     * switched-off one goes straight away. The server builds the menus, so they always match the saved state.
+     * ------------------------------------------------------------- */
+    var modSaving = 0, modSeq = 0, modTimer = null;
+    var MOD_PARTS = [ '#toplevel_page_rankbix-seo', '.rankbix-seo-nav', '#wp-admin-bar-rankbix-seo-toolbar' ];
+    var MOD_CARDS = '.rbs-module-card-body, .rankbix-pro-card-body';
+    var ICON_ON   = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2,8.5 6,12.5 14,4.5"/></svg>';
+    var ICON_OFF  = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg>';
+
+    function modText(key, fallback) {
+        var l10n = window.rankbixSeoModulesL10n || {};
+        return l10n[key] || fallback;
+    }
+
+    window.rankbixSeoToast = function(name, type) {
+        var old = document.querySelector('.rbs-toast');
+        if (old) old.remove();
+        var label = type === 'enabled' ? modText('enabled', 'Enabled successfully')
+                  : type === 'failed'  ? modText('failed', 'Could not save. Please try again.')
+                  : modText('disabled', 'Disabled successfully');
+        var toast = document.createElement('div');
+        toast.className = 'rbs-toast rbs-toast--' + type;
+        toast.setAttribute('role', 'status');
+        var icon = document.createElement('span');
+        icon.className = 'rbs-toast-icon';
+        icon.innerHTML = type === 'enabled' ? ICON_ON : ICON_OFF;
+        var text = document.createElement('span');
+        text.className = 'rbs-toast-text';
+        var strong = document.createElement('strong');
+        strong.textContent = name;
+        var small = document.createElement('span');
+        small.textContent = label;
+        text.appendChild(strong);
+        text.appendChild(small);
+        toast.appendChild(icon);
+        toast.appendChild(text);
+        document.body.appendChild(toast);
+        setTimeout(function() { toast.classList.add('rbs-toast--show'); }, 20);
+        setTimeout(function() {
+            toast.classList.remove('rbs-toast--show');
+            setTimeout(function() { toast.remove(); }, 250);
+        }, 3000);
+    };
+
+    function modSwap(fresh) {
+        MOD_PARTS.forEach(function(sel) {
+            var now = document.querySelector(sel), next = fresh.querySelector(sel);
+            if (!now || !next) return;
+            if (now.tagName === 'LI') now.className = next.className; // open/current state of the WordPress menu
+            now.innerHTML = next.innerHTML;
+        });
+        var nowCards = document.querySelectorAll(MOD_CARDS), nextCards = fresh.querySelectorAll(MOD_CARDS);
+        if (nowCards.length !== nextCards.length) return;
+        nowCards.forEach(function(card, i) { card.innerHTML = nextCards[i].innerHTML; });
+    }
+
+    function modRefresh() {
+        if (modSaving > 0) return; // wait for the last save, then refresh once
+        clearTimeout(modTimer);
+        modTimer = setTimeout(function() {
+            var seq = ++modSeq;
+            fetch(window.location.href.split('#')[0], { credentials: 'same-origin' })
+                .then(function(r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+                .then(function(html) {
+                    if (seq !== modSeq || modSaving > 0) return; // a newer save or refresh is on its way
+                    modSwap(new DOMParser().parseFromString(html, 'text/html'));
+                })
+                .catch(function() {});
+        }, 120);
+    }
+
+    /**
+     * Save one module switch. o = { ajaxUrl, action, nonce, slug, enabled, name, onFail }.
+     * Used by the free Features page below and by the Pro Features page (pro.js).
+     */
+    window.rankbixSeoSaveModule = function(o) {
+        var body = new FormData();
+        body.append('action', o.action);
+        body.append('nonce', o.nonce);
+        body.append('slug', o.slug);
+        body.append('enabled', o.enabled ? '1' : '0');
+        modSaving++;
+        fetch(o.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: body })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+                if (!res || !res.success) throw new Error('save');
+                window.rankbixSeoToast(o.name, o.enabled ? 'enabled' : 'disabled');
+            })
+            .catch(function() {
+                if (o.onFail) o.onFail();
+                window.rankbixSeoToast(o.name, 'failed');
+            })
+            .then(function() {
+                modSaving = Math.max(0, modSaving - 1);
+                modRefresh();
+            });
+    };
+
+    // Free Features page: each switch saves on its own, so the Save button is only needed without JavaScript.
+    document.addEventListener('DOMContentLoaded', function() {
+        var cfg  = window.rankbixFreeModules;
+        var form = document.querySelector('form input[name="option_page"][value="rankbix_seo_modules_free_group"]');
+        form = form && form.form;
+        if (!cfg || !form || !window.fetch) return;
+        var submit = form.querySelector('p.submit');
+        if (submit) submit.hidden = true;
+        form.addEventListener('submit', function(e) { e.preventDefault(); });
+        form.addEventListener('change', function(e) {
+            var box = e.target;
+            var m   = box.type === 'checkbox' && /^rankbix_seo_modules\[([a-z0-9_]+)\]$/.exec(box.name || '');
+            if (!m) return;
+            var card  = box.closest('.rbs-module-card');
+            var title = card && card.querySelector('strong');
+            window.rankbixSeoSaveModule({
+                ajaxUrl: cfg.ajaxUrl,
+                action:  'rankbix_toggle_free_module',
+                nonce:   cfg.nonce,
+                slug:    m[1],
+                enabled: box.checked,
+                name:    title ? title.textContent.trim() : m[1],
+                onFail:  function() { box.checked = !box.checked; }
+            });
+        });
+    });
+
 })();

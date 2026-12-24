@@ -3,7 +3,7 @@
  * Plugin Name: Rank Bix SEO
  * Plugin URI:  https://rankbix.com/
  * Description: Rank Bix SEO is the lightweight WordPress SEO plugin. Meta tags, AI meta generation, XML sitemaps, schema, redirections, 404 monitoring, IndexNow, LLMs.txt, and more - without the bloat.
- * Version:     1.2.15
+ * Version:     1.2.16
  * Author:      Sumit Singh
  * Author URI:  https://profiles.wordpress.org/sumitsingh/
  * License:     GPL-2.0-or-later
@@ -59,7 +59,7 @@ if ( defined( 'RANKBIX_SEO_VERSION' ) ) {
  */
 if ( ! defined( 'RANKBIX_SEO_VERSION' ) ) {
 
-define( 'RANKBIX_SEO_VERSION',  '1.2.15' );
+define( 'RANKBIX_SEO_VERSION',  '1.2.16' );
 define( 'RANKBIX_SEO_DIR',      plugin_dir_path( __FILE__ ) );
 define( 'RANKBIX_SEO_URL',      plugin_dir_url( __FILE__ ) );
 define( 'RANKBIX_SEO_BASENAME', plugin_basename( __FILE__ ) );
@@ -227,6 +227,15 @@ function rankbix_seo_clean_output(): void {
     }
 }
 
+/**
+ * Page addresses in text Rank Bix sends out (sitemaps, robots.txt, llms.txt, IndexNow), as visitors should see them.
+ * Unchanged unless something hooks rankbix_seo_public_urls: the Headless SEO module does when the site's front end
+ * lives on another address, so search engines are sent there and not to the WordPress address.
+ */
+function rankbix_seo_public_urls( string $text ): string {
+    return (string) apply_filters( 'rankbix_seo_public_urls', $text );
+}
+
 // Classes used only by the admin, AJAX, cron or the REST API: loaded the first time they are used.
 spl_autoload_register( static function ( string $class ): void {
     static $lazy = [
@@ -242,6 +251,8 @@ spl_autoload_register( static function ( string $class ): void {
         'RankBixSEO_DashboardWidget'     => 'includes/class-rankbix-seo-dashboard-widget.php',
         'RankBixSEO_Settings_Transfer'   => 'includes/class-rankbix-seo-settings-transfer.php',
         'RankBixSEO_ContentExtract'      => 'includes/class-rankbix-seo-content-extract.php',
+        'RankBixSEO_Setup_Wizard'        => 'includes/class-rankbix-seo-setup-wizard.php',
+        'RankBixSEO_Headless'            => 'includes/class-rankbix-seo-headless.php',
     ];
     if ( isset( $lazy[ $class ] ) ) require_once RANKBIX_SEO_DIR . $lazy[ $class ];
 } );
@@ -346,6 +357,7 @@ final class RankBixSEO {
             if ( rankbix_seo_image_page() ) new RankBixSEO_ImageAudit();
             new RankBixSEO_Importer();
             new RankBixSEO_DashboardWidget();
+            RankBixSEO_Setup_Wizard::init(); // admin only; it never opens by itself
         }
 
         if ( rankbix_seo_module( 'sitemap' ) )            new RankBixSEO_Sitemap();
@@ -361,6 +373,7 @@ final class RankBixSEO {
         if ( rankbix_seo_module( 'keyword_analysis' ) )    new RankBixSEO_Keywords();
         if ( rankbix_seo_module( 'header_footer' ) )       new RankBixSEO_HeaderFooter();
         if ( rankbix_seo_module( 'cookiebar', false ) )     new RankBixSEO_CookieBar();
+        if ( rankbix_seo_module( 'headless', false ) )      RankBixSEO_Headless::init(); // REST API, WPGraphQL and front-end addresses for a separate front end
         if ( rankbix_seo_module( 'ai_content', false ) && ! rankbix_seo_is_page_view() ) new RankBixSEO_AI_Content(); // admin, AJAX and the cron queue
         if ( is_admin() )                                   RankBixSEO_AI_Providers::init();
         if ( is_admin() )                                   RankBixSEO_Settings_Transfer::init();
@@ -434,7 +447,10 @@ final class RankBixSEO {
             }
             return;
         }
-        $this->setup_site();
+        // A brand new install opens the setup wizard once, on the next admin page (see RankBixSEO_Setup_Wizard).
+        if ( $this->setup_site() && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+            set_transient( 'rankbix_seo_setup_redirect', get_current_user_id(), MINUTE_IN_SECONDS );
+        }
     }
 
     /** A site added to a network where the plugin is network-active gets the same setup. */
@@ -447,8 +463,8 @@ final class RankBixSEO {
         restore_current_blog();
     }
 
-    /** Default settings and tables for the current site. */
-    private function setup_site(): void {
+    /** Default settings and tables for the current site. Returns true on a brand new install. */
+    private function setup_site(): bool {
         $defaults = [
             'rankbix_seo_separator'        => '&ndash;',
             'rankbix_seo_site_description' => get_bloginfo( 'description' ),
@@ -478,10 +494,15 @@ final class RankBixSEO {
             'rankbix_seo_duplicate_keep_author' => 0, // a copy belongs to the person who made it
             'rankbix_seo_ai_send_content'       => 0, // AI features send only the title until the site owner allows post content
         ];
+        // A brand new install (no Rank Bix settings yet) is offered the setup wizard once, on the Plugins screen.
+        $fresh = false === get_option( 'rankbix_seo_separator' );
         foreach ( $defaults as $key => $value ) {
             if ( false === get_option( $key ) ) {
                 add_option( $key, $value );
             }
+        }
+        if ( $fresh ) {
+            add_option( 'rankbix_seo_setup_pending', 1 );
         }
 
         // Create redirects table on activation (without the admin screen's hooks, which a new network site does not need).
@@ -536,6 +557,7 @@ final class RankBixSEO {
         } else {
             flush_rewrite_rules();
         }
+        return $fresh;
     }
 
     public function deactivate(): void {
